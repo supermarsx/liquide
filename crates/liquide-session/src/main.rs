@@ -45,6 +45,10 @@ struct Cli {
     #[arg(long)]
     headless: bool,
 
+    /// On Windows, present the CPU-rendered desktop through GDI without DXGI.
+    #[arg(long, conflicts_with = "headless")]
+    cpu_only: bool,
+
     /// Maximum frames per second (0 = unlimited).
     #[arg(long, default_value = "60")]
     fps_cap: u32,
@@ -76,6 +80,8 @@ async fn main() -> Result<()> {
 }
 
 async fn run(cli: Cli) -> Result<()> {
+    #[cfg(windows)]
+    let direct_desktop = cli.session_id.is_none() && !cli.safe_mode;
     let session_id = cli.session_id.unwrap_or_else(uuid_stub);
 
     info!(
@@ -168,6 +174,7 @@ async fn run(cli: Cli) -> Result<()> {
             height = cli.height,
             fps_cap = cli.fps_cap,
             debug_perf = cli.debug_perf,
+            cpu_only = cli.cpu_only,
             "Launching desktop compositor"
         );
         run_desktop(
@@ -176,6 +183,9 @@ async fn run(cli: Cli) -> Result<()> {
             cli.fps_cap,
             cli.debug_perf,
             cli.dev_mode,
+            cli.cpu_only,
+            #[cfg(windows)]
+            direct_desktop,
         )
     }
 }
@@ -191,9 +201,23 @@ fn run_desktop(
     fps_cap: u32,
     debug_perf: bool,
     dev_mode: bool,
+    cpu_only: bool,
+    #[cfg(windows)] direct_desktop: bool,
 ) -> Result<()> {
-    let mut platform =
-        liquide_platform::create_platform().context("Failed to create platform backend")?;
+    let backend = if cpu_only {
+        #[cfg(target_os = "windows")]
+        {
+            liquide_platform::Win32Platform::new_software_present()
+                .map(|platform| Box::new(platform) as Box<dyn liquide_platform::PlatformBackend>)
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            anyhow::bail!("--cpu-only is only available on Windows");
+        }
+    } else {
+        liquide_platform::create_platform()
+    };
+    let mut platform = backend.context("Failed to create platform backend")?;
 
     info!(
         platform = platform.platform_name(),
@@ -208,6 +232,12 @@ fn run_desktop(
     // requests should perform real OS power calls (t73-session item 2). Tests
     // and headless runs leave this off and only transition state.
     desktop.set_real_runtime(true);
+    #[cfg(windows)]
+    if direct_desktop {
+        if let Some(profile) = std::env::var_os("USERPROFILE") {
+            desktop.enable_local_windows_files(profile.into());
+        }
+    }
 
     info!("Entering desktop event loop");
     desktop.run(platform.as_mut());
@@ -315,5 +345,17 @@ fn drain_audit_to_log(runtime: &mut SessionRuntime) {
                 info!(event = event.event_name(), "{:?}", event);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cpu_only_is_opt_in_and_conflicts_with_headless() {
+        assert!(!Cli::try_parse_from(["liquid-session"]).unwrap().cpu_only);
+        assert!(Cli::try_parse_from(["liquid-session", "--cpu-only"]).unwrap().cpu_only);
+        assert!(Cli::try_parse_from(["liquid-session", "--cpu-only", "--headless"]).is_err());
     }
 }

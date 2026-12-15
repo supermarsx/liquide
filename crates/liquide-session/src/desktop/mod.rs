@@ -300,6 +300,15 @@ impl DesktopCompositor {
         }
     }
 
+    /// Use read-only profile browsing for the directly launched Windows desktop.
+    /// Supervisor-managed sessions keep the default in-memory Files view.
+    #[cfg(windows)]
+    pub fn enable_local_windows_files(&mut self, profile: std::path::PathBuf) {
+        self.shell.set_app_view_factory(Box::new(move |app_id| {
+            app_views::build_local_windows_app_view(app_id, &profile)
+        }));
+    }
+
     /// Enable REAL OS power actions for host-consumed session requests.
     ///
     /// Off by default so tests/headless runs only transition shell/session

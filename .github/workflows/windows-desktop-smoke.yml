@@ -1,0 +1,86 @@
+name: Windows native desktop smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-desktop-smoke.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/**'
+      - 'assets/**'
+  pull_request:
+    paths:
+      - '.github/workflows/windows-desktop-smoke.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/**'
+      - 'assets/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-native-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  software-desktop:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      RUST_LOG: info
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Present CPU pixels to a real Win32 window without DXGI
+        run: cargo +1.100.1 test --locked -p liquide-platform --lib software_present_uses_gdi_without_a_dxgi_swap_chain
+      - name: Exercise read-only local Files navigation through its widget actions
+        run: cargo +1.100.1 test --locked -p liquide-apps-files --lib local_widget_loads_and_refreshes_directories_without_escaping_profile
+      - name: Check both desktop command-line options
+        run: |
+          cargo +1.100.1 test --locked -p liquide-session --bin liquid-session cpu_only_is_opt_in_and_conflicts_with_headless
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.100.1 test --locked -p liquide-standalone --bin liquid-standalone cpu_only_requires_the_host_window
+      - name: Build both Windows desktop entry points
+        run: cargo +1.100.1 build --locked -p liquide-session -p liquide-standalone --bins
+      - name: Boot both desktops and wait for software-presented frames
+        shell: pwsh
+        run: |
+          function Assert-DesktopPresent([string]$Name, [string]$Extra) {
+            $bin = (Resolve-Path "target/debug/$Name.exe").Path
+            $out = Join-Path $env:RUNNER_TEMP "$Name.stdout"
+            $err = Join-Path $env:RUNNER_TEMP "$Name.stderr"
+            $arguments = ("$Extra --cpu-only --width 960 --height 540 --fps-cap 30").Trim()
+            $process = Start-Process $bin -ArgumentList $arguments `
+              -WorkingDirectory $PWD -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+            try {
+              $deadline = (Get-Date).AddSeconds(90)
+              do {
+                $stderr = Get-Content -LiteralPath $err -Raw -ErrorAction SilentlyContinue
+                if ($stderr -match 'present path: hardware DXGI') { throw "$Name opened a DXGI swap chain" }
+                if ($stderr -match 'present path: GDI fallback') {
+                  $process.Refresh()
+                  if ($process.HasExited) { throw "$Name exited after presentation: $($process.ExitCode)" }
+                  Write-Host "$Name presented a frame through GDI."
+                  return
+                }
+                $process.Refresh()
+                if ($process.HasExited) { throw "$Name exited before presentation: $($process.ExitCode)" }
+                Start-Sleep -Milliseconds 250
+              } while ((Get-Date) -lt $deadline)
+              throw "$Name never presented a GDI frame"
+            } finally {
+              if (-not $process.HasExited) { Stop-Process -Id $process.Id }
+              Get-Content -LiteralPath $out -Tail 40 -ErrorAction SilentlyContinue
+              Get-Content -LiteralPath $err -Tail 40 -ErrorAction SilentlyContinue
+            }
+          }
+          Assert-DesktopPresent 'liquid-session' ''
+          Assert-DesktopPresent 'liquid-standalone' '--dev-mode'

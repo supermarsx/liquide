@@ -158,6 +158,27 @@ fn field_for_column_index(col: u32) -> Option<SortField> {
 }
 
 impl FilesRuntime {
+    fn widget_breadcrumbs(&self) -> Vec<(String, String)> {
+        let path = &self.current_listing().path;
+        let Some(root) = self.local_root() else {
+            return breadcrumb_segments(path);
+        };
+        let mut segments: Vec<_> = std::path::Path::new(path)
+            .ancestors()
+            .take_while(|path| path.starts_with(root))
+            .filter_map(|path| {
+                let label = if path == root {
+                    "Home"
+                } else {
+                    path.file_name()?.to_str()?
+                };
+                Some((label.into(), path.to_str()?.into()))
+            })
+            .collect();
+        segments.reverse();
+        segments
+    }
+
     /// Build the toolkit-free widget model from the live runtime state.
     fn build_widget_model(&self) -> AppWidgetModel {
         let listing = self.current_listing();
@@ -221,7 +242,8 @@ impl FilesRuntime {
 
         // --- breadcrumb of the current path ---------------------------------
         let crumbs = AppWidget::Breadcrumb {
-            crumbs: breadcrumb_segments(&listing.path)
+            crumbs: self
+                .widget_breadcrumbs()
                 .into_iter()
                 .map(|(label, _)| label)
                 .collect(),
@@ -290,7 +312,10 @@ impl FilesRuntime {
         };
 
         AppWidgetModel {
-            title: Some(format!("Files — {}", listing.path)),
+            title: Some(match self.navigation_error() {
+                Some(error) => format!("Files — {error}"),
+                None => format!("Files — {}", listing.path),
+            }),
             root: vec![body],
         }
     }
@@ -301,13 +326,14 @@ impl FilesRuntime {
         match action.widget.as_str() {
             // Places sidebar: navigate to the selected bookmark's path.
             PLACES_KEY => {
-                let target = action.payload.parse::<usize>().ok().and_then(|i| {
-                    self.sidebar().bookmarks().get(i).map(|b| b.path.clone())
-                });
+                let target = action
+                    .payload
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|i| self.sidebar().bookmarks().get(i).map(|b| b.path.clone()));
                 match target {
                     Some(path) if path != self.current_listing().path => {
-                        self.navigate(path, Vec::new());
-                        true
+                        self.navigate_from_widget(path)
                     }
                     _ => false,
                 }
@@ -315,7 +341,7 @@ impl FilesRuntime {
 
             // Breadcrumb: navigate to the clicked crumb's accumulated path.
             CRUMBS_KEY => {
-                let segments = breadcrumb_segments(&self.current_listing().path);
+                let segments = self.widget_breadcrumbs();
                 let target = action
                     .payload
                     .parse::<usize>()
@@ -323,22 +349,17 @@ impl FilesRuntime {
                     .and_then(|i| segments.get(i).map(|(_, full)| full.clone()));
                 match target {
                     Some(path) if path != self.current_listing().path => {
-                        self.navigate(path, Vec::new());
-                        true
+                        self.navigate_from_widget(path)
                     }
                     _ => false,
                 }
             }
 
             // Toolbar buttons drive the history / hierarchy navigation.
-            BACK_ID => self.go_back_to_listing().is_some(),
-            FORWARD_ID => self.go_forward_to_listing().is_some(),
-            UP_ID => self.go_up_to_listing().is_some(),
-            REFRESH_ID => {
-                // Re-show the current path; a no-op for the in-memory listing,
-                // but reports no change so it never spuriously redraws.
-                false
-            }
+            BACK_ID => self.widget_history(false),
+            FORWARD_ID => self.widget_history(true),
+            UP_ID => self.widget_up(),
+            REFRESH_ID => self.refresh_from_widget(),
 
             // The directory listing table: select rows or activate (open) one.
             LISTING_KEY => self.apply_listing_action(action),
@@ -383,8 +404,7 @@ impl FilesRuntime {
                 };
                 if entry.is_dir() {
                     let path = entry.path.clone();
-                    self.navigate(path, Vec::new());
-                    true
+                    self.navigate_from_widget(path)
                 } else {
                     // Opening a file selects it (no app launcher at this layer).
                     self.select_single(index)
@@ -923,5 +943,56 @@ mod tests {
         let changed = rt.apply_action(&AppWidgetAction::new(LISTING_KEY, "select", "999"));
         assert!(!changed, "an out-of-range row index must not select");
         assert!(rt.selection().is_empty());
+    }
+    #[test]
+    fn local_widget_loads_and_refreshes_directories_without_escaping_profile() {
+        let home = std::env::temp_dir().join(format!(
+            "liquide-files-widget-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(home.clone());
+        let documents = home.join("Documents");
+        std::fs::create_dir_all(&documents).unwrap();
+        std::fs::write(documents.join("notes.txt"), "unchanged").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(home.parent().unwrap(), home.join("external")).unwrap();
+
+        let mut rt = FilesRuntime::new_local(FilesConfig::default(), home.clone());
+        assert_eq!(rt.current_listing().path, home.to_str().unwrap());
+        assert_eq!(rt.current_listing().entries.len(), 1);
+        assert!(rt.apply_action(&AppWidgetAction::new(LISTING_KEY, "activate", "0")));
+        assert_eq!(rt.current_listing().path, documents.to_str().unwrap());
+        assert_eq!(rt.current_listing().entries[0].name, "notes.txt");
+        std::fs::write(documents.join("added.txt"), "new").unwrap();
+        assert!(rt.apply_action(&AppWidgetAction::new(REFRESH_ID, "click", "")));
+        assert_eq!(rt.current_listing().entries.len(), 2);
+
+        assert!(rt.apply_action(&AppWidgetAction::new(BACK_ID, "click", "")));
+        assert_eq!(rt.current_listing().entries[0].name, "Documents");
+        assert!(!rt.apply_action(&AppWidgetAction::new(UP_ID, "click", "")));
+        assert!(rt.apply_action(&AppWidgetAction::new(FORWARD_ID, "click", "")));
+        assert_eq!(rt.current_listing().entries.len(), 2);
+        assert!(rt.apply_action(&AppWidgetAction::new(CRUMBS_KEY, "navigate", "0")));
+        assert_eq!(rt.current_listing().path, home.to_str().unwrap());
+
+        let outside = home.parent().unwrap().to_str().unwrap().to_owned();
+        rt.sidebar_mut().add_bookmark("Outside".into(), outside);
+        assert!(rt.apply_action(&AppWidgetAction::new(PLACES_KEY, "select", "7")));
+        assert!(rt.navigation_error().is_some());
+        assert_eq!(rt.current_listing().path, home.to_str().unwrap());
+        assert_eq!(
+            std::fs::read_to_string(documents.join("notes.txt")).unwrap(),
+            "unchanged"
+        );
     }
 }

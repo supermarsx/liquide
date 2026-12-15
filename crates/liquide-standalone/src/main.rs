@@ -25,6 +25,10 @@ struct Cli {
     #[arg(long)]
     dev_mode: bool,
 
+    /// On Windows, present the CPU-rendered host window through GDI without DXGI.
+    #[arg(long, requires = "dev_mode")]
+    cpu_only: bool,
+
     /// VT number to use (0 = auto-allocate).
     #[arg(long, default_value = "0")]
     vt: u32,
@@ -86,8 +90,13 @@ async fn run(cli: Cli) -> Result<()> {
     use liquide_standalone::config::StandaloneConfig;
     use liquide_standalone::launcher::StandaloneLauncher;
 
+    if cli.cpu_only && !cfg!(target_os = "windows") {
+        anyhow::bail!("--cpu-only is only available on Windows");
+    }
+
     let config = StandaloneConfig {
         dev_mode: cli.dev_mode,
+        cpu_only: cli.cpu_only,
         vt_number: if cli.vt == 0 { None } else { Some(cli.vt) },
         drm_device: if cli.drm_device.is_empty() {
             None
@@ -163,4 +172,19 @@ async fn run(cli: Cli) -> Result<()> {
 
     info!("LiquiDE Standalone Compositor shut down cleanly");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cpu_only_requires_the_host_window() {
+        assert!(Cli::try_parse_from(["liquid-standalone", "--cpu-only"]).is_err());
+        assert!(
+            Cli::try_parse_from(["liquid-standalone", "--dev-mode", "--cpu-only"])
+                .unwrap()
+                .cpu_only
+        );
+    }
 }

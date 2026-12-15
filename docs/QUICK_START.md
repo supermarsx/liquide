@@ -1,5 +1,34 @@
 # Quick Start Guide
 
+## Windows desktop without GPU presentation
+
+The desktop draws its built-in effects (such as blur, shadows and gradients) on
+the CPU. Windows normally shows those finished pixels through DXGI when
+available. If hardware acceleration is unreliable, start the windowed desktop
+with:
+
+```powershell
+.\liquid-session.exe --cpu-only
+```
+
+If you use the standalone Windows host window instead, add the same option to
+your existing windowed command: `liquid-standalone.exe --dev-mode --cpu-only`.
+The standalone binary still needs `--dev-mode` on Windows for its host-window
+path; this option does not change remote or production security settings.
+
+This mode presents through GDI without creating a hardware DXGI swap chain. It
+keeps the CPU-rendered effects enabled and does not change Windows' own desktop
+composition settings. It cannot be combined with `--headless`.
+
+
+## Files on the Windows desktop
+
+In a directly started Windows desktop, Files can list your Windows profile and
+its subfolders. The toolbar can go back, forward, up, and refresh. Browsing is
+read-only: links or reparse-point directories are not followed, and opening
+documents in other applications is not supported by this path. Managed remote
+sessions do not enable this host-profile browsing.
+
 ## Cursor System
 
 ### For Application Developers

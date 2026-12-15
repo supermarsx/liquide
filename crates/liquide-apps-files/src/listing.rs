@@ -124,6 +124,18 @@ impl DirectoryListing {
     /// Reads the directory with `std::fs::read_dir`, constructs [`FileEntry`]
     /// items from metadata, and applies the current sort/filter settings.
     pub fn load_directory(&mut self, path: &std::path::Path) -> crate::Result<()> {
+        self.load_directory_inner(path, false)
+    }
+
+    pub(crate) fn load_local_directory(&mut self, path: &std::path::Path) -> crate::Result<()> {
+        self.load_directory_inner(path, true)
+    }
+
+    fn load_directory_inner(
+        &mut self,
+        path: &std::path::Path,
+        local_only: bool,
+    ) -> crate::Result<()> {
         use crate::entry::{EntryKind, guess_mime};
 
         if !path.is_dir() {
@@ -152,6 +164,9 @@ impl DirectoryListing {
                 Ok(m) => m,
                 Err(_) => continue,
             };
+            if local_only && (is_redirected(&metadata) || item.path().to_str().is_none()) {
+                continue;
+            }
             let name = item.file_name().to_string_lossy().to_string();
             let full_path = item.path().to_string_lossy().to_string();
 
@@ -217,6 +232,17 @@ impl DirectoryListing {
         self.set_entries(entries);
         Ok(())
     }
+}
+
+pub(crate) fn is_redirected(metadata: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    }
+    #[cfg(not(windows))]
+    metadata.file_type().is_symlink()
 }
 
 /// Check whether a directory entry is hidden (platform-specific).

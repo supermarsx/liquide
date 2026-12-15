@@ -5,6 +5,8 @@
 pub struct StandaloneConfig {
     /// Enable developer mode.
     pub dev_mode: bool,
+    /// Force GDI presentation in the Windows host window.
+    pub cpu_only: bool,
     /// VT number to use (None = auto-allocate).
     pub vt_number: Option<u32>,
     /// DRM device path (None = auto-detect).
@@ -30,6 +32,7 @@ impl Default for StandaloneConfig {
     fn default() -> Self {
         Self {
             dev_mode: false,
+            cpu_only: false,
             vt_number: None,
             drm_device: None,
             fps_cap: 0,

@@ -1775,6 +1775,9 @@ pub struct Win32Platform {
     /// Requested presentation behavior for lazily-created DXGI presenters.
     present_mode: dxgi::DxgiPresentMode,
 
+    /// Bypass the hardware swap chain and present CPU pixels through GDI.
+    force_gdi: bool,
+
     /// Accepted-present metadata surfaced through PlatformBackend feedback.
     present_feedback: Win32PresentFeedbackState,
 
@@ -1936,10 +1939,18 @@ impl Win32Platform {
             // genuinely need no-vsync immediate presentation (e.g. specialized
             // non-windowed paths) can opt in via `new_with_present_mode`.
             present_mode: dxgi::DxgiPresentMode::RefreshSync,
+            force_gdi: false,
             present_feedback: Win32PresentFeedbackState::default(),
             remote_present_cap_hz: Some(DEFAULT_REMOTE_PRESENT_HZ),
             remote_session_override: None,
         })
+    }
+
+    /// Create a Win32 backend that presents CPU-rendered pixels through GDI only.
+    pub fn new_software_present() -> PlatformResult<Self> {
+        let mut platform = Self::new()?;
+        platform.force_gdi = true;
+        Ok(platform)
     }
 
     /// Create a Win32 backend with an explicit DXGI present mode.
@@ -2362,6 +2373,7 @@ impl Win32Platform {
         }
 
         let present_mode = self.present_mode;
+        let force_gdi = self.force_gdi;
         // Capture remote-cadence config before borrowing `info` (the
         // remote-session query borrows `&self`). `cap_hz == None` disables
         // coalescing; a non-remote session always presents every frame.
@@ -2377,7 +2389,7 @@ impl Win32Platform {
 
         // Try DXGI presentation first.
         // Lazily initialize the DXGI presenter on first use.
-        if info.dxgi.is_none() {
+        if !force_gdi && info.dxgi.is_none() {
             match dxgi::DxgiPresenter::new_with_present_mode(hwnd, width, height, present_mode) {
                 Ok(presenter) => {
                     info.dxgi = Some(presenter);
@@ -2656,6 +2668,34 @@ impl Win32Platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn software_present_uses_gdi_without_a_dxgi_swap_chain() {
+        let mut platform = Win32Platform::new_software_present().expect("create Win32 platform");
+        platform.set_remote_session_override(Some(false));
+        let handle = platform
+            .window_host()
+            .create_window(NativeWindowParams {
+                title: "LiquiDE software present test".into(),
+                geometry: Rect::new(0.0, 0.0, 64.0, 64.0),
+                window_type: "normal".into(),
+                parent: None,
+                app_id: "com.liquide.test.software-present".into(),
+            })
+            .expect("native test window");
+        let pixels = [0x33, 0x66, 0x99, 0xff].repeat(64 * 64);
+        platform
+            .present_frame(handle, &pixels, 64, 64, 64 * 4, PixelFormat::Bgra8)
+            .expect("software-present BGRA pixels");
+        let state = &platform.window_host.windows[&handle.0];
+        assert!(state.dxgi.is_none());
+        assert!(state.gdi_back_buffer.is_some());
+        assert!(platform.take_present_feedback().is_some());
+        platform
+            .window_host()
+            .destroy_window(handle)
+            .expect("destroy test window");
+    }
 
     #[test]
     fn to_wide_ascii_string() {

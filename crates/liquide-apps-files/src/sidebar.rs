@@ -197,6 +197,29 @@ pub struct Sidebar {
 }
 
 impl Sidebar {
+    pub(crate) fn for_local_root(root: &std::path::Path) -> Self {
+        let mut manager = BookmarkManager::empty();
+        for (name, relative, icon) in [
+            ("Home", "", "folder-home"),
+            ("Desktop", "Desktop", "folder-desktop"),
+            ("Documents", "Documents", "folder-documents"),
+            ("Downloads", "Downloads", "folder-downloads"),
+            ("Music", "Music", "folder-music"),
+            ("Pictures", "Pictures", "folder-pictures"),
+            ("Videos", "Videos", "folder-videos"),
+        ] {
+            let path = if relative.is_empty() {
+                root.to_path_buf()
+            } else {
+                root.join(relative)
+            };
+            if let Some(path) = path.to_str() {
+                manager.bookmarks.push(Bookmark::system(name, path, icon));
+            }
+        }
+        Self { manager }
+    }
+
     /// Create a new sidebar with default bookmarks.
     #[must_use]
     pub fn new() -> Self {

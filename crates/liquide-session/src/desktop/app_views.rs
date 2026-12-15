@@ -72,6 +72,22 @@ pub(super) fn build_app_view(app_id: &str) -> Option<Box<dyn AppView>> {
     }
 }
 
+#[cfg(windows)]
+pub(super) fn build_local_windows_app_view(
+    app_id: &str,
+    profile: &std::path::Path,
+) -> Option<Box<dyn AppView>> {
+    match app_id {
+        "com.liquide.files" | liquide_apps_files::FILES_APP_ID => {
+            Some(Box::new(liquide_apps_files::FilesRuntime::new_local(
+                liquide_apps_files::FilesConfig::default(),
+                profile.to_path_buf(),
+            )))
+        }
+        _ => build_app_view(app_id),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

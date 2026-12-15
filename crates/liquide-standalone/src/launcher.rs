@@ -272,11 +272,18 @@ impl DevWindowBackend {
 /// `DesktopCompositor::run` event loop drives it the same way it drives the
 /// standalone backend. The window itself is created lazily by the event loop
 /// (`platform.window_host().create_window(...)`) at the requested geometry.
-fn create_dev_window_backend() -> anyhow::Result<Box<dyn PlatformBackend>> {
+fn create_dev_window_backend(cpu_only: bool) -> anyhow::Result<Box<dyn PlatformBackend>> {
+    if cpu_only && !cfg!(target_os = "windows") {
+        anyhow::bail!("software presentation selection is only available on Windows");
+    }
     #[cfg(windows)]
     {
-        let platform = liquide_platform::Win32Platform::new()
-            .map_err(|error| anyhow::anyhow!("failed to create Win32 host backend: {error}"))?;
+        let platform = if cpu_only {
+            liquide_platform::Win32Platform::new_software_present()
+        } else {
+            liquide_platform::Win32Platform::new()
+        }
+        .map_err(|error| anyhow::anyhow!("failed to create Win32 host backend: {error}"))?;
         Ok(Box::new(platform))
     }
     #[cfg(target_os = "linux")]
@@ -651,7 +658,7 @@ impl StandaloneLauncher {
             "dev mode: running compositor in host-OS window (DRM/evdev bypassed)"
         );
 
-        let mut platform = create_dev_window_backend().inspect_err(|_| {
+        let mut platform = create_dev_window_backend(self.config.cpu_only).inspect_err(|_| {
             self.running.store(false, Ordering::Release);
         })?;
 
@@ -661,6 +668,10 @@ impl StandaloneLauncher {
         // Real standalone host (windowed dev): host-consumed power requests
         // perform real OS power calls (t73-session item 2).
         desktop.set_real_runtime(true);
+        #[cfg(windows)]
+        if let Some(profile) = std::env::var_os("USERPROFILE") {
+            desktop.enable_local_windows_files(profile.into());
+        }
 
         info!(
             width = launch_plan.width,

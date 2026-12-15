@@ -7,6 +7,7 @@ use crate::listing::DirectoryListing;
 use crate::operations::OperationQueue;
 use crate::search::FileSearch;
 use crate::sidebar::Sidebar;
+use std::path::{Component, Path, PathBuf};
 
 /// Central coordinator for the file manager.
 pub struct FilesRuntime {
@@ -21,6 +22,8 @@ pub struct FilesRuntime {
     selection: Vec<usize>,
     /// Live typed-text buffer for the search bar (the text-input target).
     search_query: String,
+    local_root: Option<PathBuf>,
+    navigation_error: Option<String>,
 }
 
 impl FilesRuntime {
@@ -44,7 +47,161 @@ impl FilesRuntime {
             history_index: 0,
             selection: Vec::new(),
             search_query: String::new(),
+            local_root: None,
+            navigation_error: None,
         }
+    }
+
+    /// Browse the trusted local user's home without opening files or traversing
+    /// links/reparse points. Managed/remote sessions use the in-memory constructor.
+    pub fn new_local(mut config: FilesConfig, root: PathBuf) -> Self {
+        let path = root.to_str().map(str::to_owned);
+        if let Some(path) = &path {
+            config.initial_directory.clone_from(path);
+        }
+        let mut runtime = Self::new(config);
+        runtime.sidebar = Sidebar::for_local_root(&root);
+        runtime.local_root = Some(root);
+        if let Some(path) = path {
+            runtime.navigate_from_widget(path);
+        } else {
+            runtime.navigation_error = Some("The profile path is not representable".into());
+        }
+        runtime
+    }
+
+    pub(crate) fn local_root(&self) -> Option<&Path> {
+        self.local_root.as_deref()
+    }
+
+    pub(crate) fn navigation_error(&self) -> Option<&str> {
+        self.navigation_error.as_deref()
+    }
+
+    fn widget_entries(&self, path: &str) -> crate::Result<Vec<FileEntry>> {
+        let Some(root) = self.local_root() else {
+            return Ok(Vec::new());
+        };
+        let path = Path::new(path);
+        let denied = || crate::FilesError::PermissionDenied {
+            path: path.display().to_string(),
+        };
+        let remainder = path.strip_prefix(root).map_err(|_| denied())?;
+        if !root.is_absolute() || root.parent().is_none() {
+            return Err(denied());
+        }
+        #[cfg(windows)]
+        {
+            use std::path::Prefix;
+            if !matches!(
+                root.components().next(),
+                Some(Component::Prefix(prefix))
+                    if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+            ) {
+                return Err(denied());
+            }
+        }
+        // Canonical containment is a local UI guard, not a sandbox for hostile
+        // processes. Do not follow profile links or Windows reparse points.
+        let mut candidate = root.to_path_buf();
+        let check_directory = |directory: &Path| -> crate::Result<()> {
+            let metadata = directory
+                .symlink_metadata()
+                .map_err(|e| crate::FilesError::Io(e.to_string()))?;
+            if !metadata.is_dir() || crate::listing::is_redirected(&metadata) {
+                return Err(denied());
+            }
+            Ok(())
+        };
+        check_directory(root)?;
+        let canonical_root = root
+            .canonicalize()
+            .map_err(|e| crate::FilesError::Io(e.to_string()))?;
+        for component in remainder.components() {
+            let Component::Normal(name) = component else {
+                return Err(denied());
+            };
+            candidate.push(name);
+            check_directory(&candidate)?;
+        }
+        let canonical = candidate
+            .canonicalize()
+            .map_err(|e| crate::FilesError::Io(e.to_string()))?;
+        if !canonical.starts_with(canonical_root) {
+            return Err(denied());
+        }
+        let mut listing = DirectoryListing::new(path.display().to_string());
+        listing.show_hidden = true;
+        listing.load_local_directory(&candidate)?;
+        Ok(listing.entries)
+    }
+
+    fn entries_or_error(&mut self, path: &str) -> Option<Vec<FileEntry>> {
+        match self.widget_entries(path) {
+            Ok(entries) => {
+                self.navigation_error = None;
+                Some(entries)
+            }
+            Err(error) => {
+                self.navigation_error = Some(error.to_string());
+                None
+            }
+        }
+    }
+
+    pub(crate) fn navigate_from_widget(&mut self, path: String) -> bool {
+        if let Some(entries) = self.entries_or_error(&path) {
+            self.navigate(path, entries);
+        }
+        true // Also redraw when a directory could not be opened.
+    }
+
+    pub(crate) fn refresh_from_widget(&mut self) -> bool {
+        if self.local_root.is_none() {
+            return false;
+        }
+        let path = self.current_listing.path.clone();
+        if let Some(entries) = self.entries_or_error(&path) {
+            if self.navigation_history.is_empty() {
+                self.navigate(path, entries);
+            } else {
+                // Refresh preserves the user's current sort and filter.
+                self.set_current_entries(entries);
+            }
+        }
+        true
+    }
+
+    pub(crate) fn widget_history(&mut self, forward: bool) -> bool {
+        let index = if forward && self.can_go_forward() {
+            self.history_index + 1
+        } else if !forward && self.can_go_back() {
+            self.history_index - 1
+        } else {
+            return false;
+        };
+        let path = self.navigation_history[index].clone();
+        if let Some(entries) = self.entries_or_error(&path) {
+            self.history_index = index;
+            self.show_path(path, entries);
+        }
+        true
+    }
+
+    pub(crate) fn widget_up(&mut self) -> bool {
+        let Some(root) = self.local_root() else {
+            return self.go_up_to_listing().is_some();
+        };
+        let Some(parent) = Path::new(&self.current_listing.path).parent() else {
+            return false;
+        };
+        if !parent.starts_with(root) {
+            return false;
+        }
+        let Some(parent) = parent.to_str().map(str::to_owned) else {
+            return false;
+        };
+        self.navigate_from_widget(parent)
     }
 
     /// The live typed search-bar buffer.
@@ -92,7 +249,7 @@ impl FilesRuntime {
     pub fn navigate(&mut self, path: String, entries: Vec<FileEntry>) {
         // Push to history.
         if self.navigation_history.is_empty()
-            || self.navigation_history.last().map(|s| s.as_str()) != Some(&path)
+            || self.navigation_history.get(self.history_index) != Some(&path)
         {
             // Truncate forward history.
             self.navigation_history.truncate(self.history_index + 1);
