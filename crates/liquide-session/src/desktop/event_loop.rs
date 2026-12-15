@@ -1358,3 +1358,7 @@ mod drag_damage_tests {
         );
     }
 }
+
+#[cfg(all(test, windows))]
+#[path = "windows_latency_bench.rs"]
+mod windows_latency_bench;

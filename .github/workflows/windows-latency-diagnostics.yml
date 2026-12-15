@@ -1,0 +1,56 @@
+name: Windows native latency diagnostics
+
+on:
+  push:
+    branches: [diagnostics/windows-native-latency]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-native-latency
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: windows-2025
+    timeout-minutes: 55
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_STRIP: "none"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Record Windows host and build optimized native test
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors
+          cargo +1.100.1 test --locked --release -p liquide-session --lib --no-run
+      - name: Profile both packaged themes and retain raw traces
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force latency-results | Out-Null
+          $env:LIQUIDE_ASSETS_DIR = (Resolve-Path assets).Path
+          foreach ($case in @(@("macos-dark","1"), @("liquid-glass","1"), @("liquid-glass","2"), @("macos-dark","2"))) {
+            $env:LIQUIDE_THEME = $case[0]
+            $log = "latency-results/$($case[0])-$($case[1]).log"
+            cargo +1.100.1 test --locked --release -p liquide-session --lib native_windows_latency_bench -- --ignored --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath $log
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $paths = @(Get-ChildItem latency-results -Filter '*.log' | ForEach-Object FullName)
+          if ($paths.Count -ne 4) { throw "Expected four raw benchmark traces" }
+          python scripts/diagnostics/summarize-windows-latency.py @paths | Tee-Object -FilePath latency-results/summary.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload benchmark logs and report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-native-latency
+          path: latency-results/
+          retention-days: 7
+          if-no-files-found: warn
