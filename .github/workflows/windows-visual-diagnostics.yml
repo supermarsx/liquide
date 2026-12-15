@@ -1,0 +1,45 @@
+name: Windows visual retest
+on:
+  push:
+    branches: [diagnostics/windows-visual-after-fixes]
+permissions:
+  contents: read
+jobs:
+  visual-performance:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Build optimized compositor diagnostics
+        run: cargo +1.100.1 build --release --locked -p liquide-visual-test --bin perf_ops --bin snapshot
+      - name: Measure compositor stages by operation (excludes Win32 presentation)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force visual-results | Out-Null
+          .\target\release\perf_ops.exe --iters 60 --md visual-results\frame-times.md
+      - name: Capture the software compositor's pixels on Windows
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          if (!(Test-Path .\target\release\snapshot.exe)) { throw "Snapshot binary was not built" }
+          New-Item -ItemType Directory -Force visual-results | Out-Null
+          .\target\release\snapshot.exe --scenario desktop --width 1920 --height 1080 --out visual-results\desktop-1080p.png
+          if ($LASTEXITCODE -ne 0) { throw "desktop capture failed" }
+          foreach ($scene in @("context_menu", "launcher", "window_decorations")) {
+            .\target\release\snapshot.exe --scenario $scene --out "visual-results\$scene.png"
+            if ($LASTEXITCODE -ne 0) { throw "$scene capture failed" }
+          }
+      - name: Check menu and hover rendering
+        if: success() || failure()
+        run: cargo +1.100.1 test --release --locked -p liquide-visual-test --test e2e_hover --test visual_overlays -- --nocapture
+      - name: Preserve diagnostic evidence
+        if: success() || failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-visual-diagnostics
+          path: visual-results/
+          retention-days: 7
+          if-no-files-found: warn
