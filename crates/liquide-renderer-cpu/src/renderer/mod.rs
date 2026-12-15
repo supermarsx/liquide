@@ -332,6 +332,7 @@ pub struct SoftwareRenderer {
     layout_cache: LayoutCacheManager,
     /// Texture cache for decoded images and rendered assets.
     texture_cache: TextureCache,
+    wallpaper_samples: Option<images::WallpaperSamples>,
     /// Dirty rectangle tracking for partial redraws.
     dirty_rects: DirtyRectManager,
     /// Level of detail manager for adaptive quality.
@@ -443,6 +444,7 @@ impl SoftwareRenderer {
             options,
             layout_cache: LayoutCacheManager::new(),
             texture_cache: TextureCache::new(),
+            wallpaper_samples: None,
             dirty_rects: DirtyRectManager::new(1920, 1080),
             lod_manager: LodManager::new(1920.0, 1080.0),
             buffer_pool: ObjectPool::new(64),
@@ -884,6 +886,7 @@ impl SoftwareRenderer {
     /// Clear all cached textures.
     pub fn clear_texture_cache(&mut self) {
         self.texture_cache.clear();
+        self.wallpaper_samples = None;
     }
 
     /// Get texture cache statistics.
@@ -898,6 +901,7 @@ impl SoftwareRenderer {
             .map_err(|e| format!("Image decode error: {}", e))?;
 
         let key = crate::texture_cache::image_texture_key(image_id);
+        self.invalidate_wallpaper_samples(key);
         self.texture_cache
             .insert_by_key(key, decoded.pixels, decoded.width, decoded.height);
         Ok(())
@@ -906,7 +910,18 @@ impl SoftwareRenderer {
     /// Register a pre-decoded RGBA8 image.
     pub fn register_image_rgba(&mut self, image_id: u64, pixels: Vec<u8>, width: u32, height: u32) {
         let key = crate::texture_cache::image_texture_key(image_id);
+        self.invalidate_wallpaper_samples(key);
         self.texture_cache.insert_by_key(key, pixels, width, height);
+    }
+
+    fn invalidate_wallpaper_samples(&mut self, key: u64) {
+        if self
+            .wallpaper_samples
+            .as_ref()
+            .is_some_and(|samples| samples.texture_key == key)
+        {
+            self.wallpaper_samples = None;
+        }
     }
 
     /// Check if an image is loaded.

@@ -114,7 +114,7 @@ fn load_css(shell: &mut Shell, themes_dir: &std::path::Path) {
     // BASE_LAYER_CSS_ORDER (mod.rs:617).
     for base in ["variables.css", "components.css", "widgets.css"] {
         if let Ok(css) = std::fs::read_to_string(themes_dir.join(base)) {
-            shell.add_stylesheet(&css);
+            shell.add_base_layer_stylesheet(&css);
         }
     }
     // Split component fragments: read_dir + sort (mod.rs:719-723) for determinism.
@@ -127,7 +127,7 @@ fn load_css(shell: &mut Shell, themes_dir: &std::path::Path) {
         files.sort();
         for path in files {
             if let Ok(css) = std::fs::read_to_string(&path) {
-                shell.add_stylesheet(&css);
+                shell.add_base_layer_stylesheet(&css);
             }
         }
     }
@@ -377,7 +377,9 @@ struct StageSplit {
 
 #[derive(Clone, Copy, Default)]
 struct FrameInfo {
-    damaged_tiles: u32,
+    candidate_tiles: u32,
+    candidate_bbox_pixels: u32,
+    changed_tiles: u32,
     total_tiles: u32,
     authoritative: bool,
     incremental_flatten: bool,
@@ -385,7 +387,27 @@ struct FrameInfo {
     copied: usize,
 }
 
-/// Run the FAITHFUL live worker per-frame sequence ONCE against the PERSISTENT
+/// The nominal candidate bounding box, clipped to the framebuffer. This is
+/// not the renderer's write scissor: it excludes any raster/filtered halo.
+fn candidate_bbox_pixels(damage: &DamageSet) -> u32 {
+    if damage.is_full() {
+        return WIDTH * HEIGHT;
+    }
+    let Some(first) = damage.tiles.first() else {
+        return 0;
+    };
+    let (xmin, ymin, xmax, ymax) = damage.tiles.iter().fold(
+        (first.x, first.y, first.x, first.y),
+        |(x0, y0, x1, y1), tile| {
+            (x0.min(tile.x), y0.min(tile.y), x1.max(tile.x), y1.max(tile.y))
+        },
+    );
+    let edge = |coord: u32, limit: u32| coord.saturating_mul(damage.tile_size).min(limit);
+    (edge(xmax.saturating_add(1), WIDTH) - edge(xmin, WIDTH))
+        * (edge(ymax.saturating_add(1), HEIGHT) - edge(ymin, HEIGHT))
+}
+
+/// Run the live-worker model once against the PERSISTENT
 /// worker state and return wall time + per-stage split + frame info.
 ///
 /// `drag_old_bounds` is the dragged window's pre-event footprint (captured by the
@@ -520,6 +542,11 @@ fn live_frame(
     let trimmed =
         w.tile_hash_tracker
             .compute_damage_for_candidates(&w.fb, &damage, DamageClass::UiPrimitive);
+    let changed_tiles = if trimmed.is_full() {
+        total_tiles
+    } else {
+        trimmed.len() as u32
+    };
     let damage_for_present = if trimmed.is_empty() { damage.clone() } else { trimmed };
     let snapshot = w.recycler.snapshot(&w.fb, &damage_for_present);
     w.presented_pixels = Some(snapshot);
@@ -537,10 +564,11 @@ fn live_frame(
     }
 
     let elapsed = t.elapsed();
-    let damaged_tiles = if damage_for_present.is_full() {
+    // Measure candidate geometry outside the measured frame interval.
+    let candidate_tiles = if damage.is_full() {
         total_tiles
     } else {
-        damage_for_present.len() as u32
+        damage.len() as u32
     };
 
     (
@@ -554,7 +582,9 @@ fn live_frame(
             bookkeeping_ms,
         },
         FrameInfo {
-            damaged_tiles,
+            candidate_tiles,
+            candidate_bbox_pixels: candidate_bbox_pixels(&damage),
+            changed_tiles,
             total_tiles,
             authoritative,
             incremental_flatten: incremental,
@@ -583,6 +613,10 @@ struct Row {
     median_ms: f64,
     p95_ms: f64,
     info: FrameInfo,
+    candidate_median: f64,
+    candidate_p95: f64,
+    candidate_bbox_median: f64,
+    changed_median: f64,
     /// How many of the `iters` timed frames took the INCREMENTAL retained-flatten
     /// patch path (vs a full overwrite). The whole point of the t97 fix is that
     /// the retained buffer persists across frames, so a structurally-stable op
@@ -645,6 +679,7 @@ fn build_representative_shell(shell: &mut Shell) -> (WindowId, WindowId) {
 fn main() {
     let mut iters = 200usize;
     let mut md_path: Option<String> = None;
+    let mut selected_scenario: Option<String> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -654,6 +689,13 @@ fn main() {
                 }
             }
             "--md" => md_path = args.next(),
+            "--scenario" => {
+                let Some(name) = args.next() else {
+                    eprintln!("--scenario requires the exact operation name");
+                    std::process::exit(2);
+                };
+                selected_scenario = Some(name);
+            }
             _ => {}
         }
     }
@@ -692,7 +734,8 @@ fn main() {
     emit!("PERSISTENT cross-frame worker state (the t161 fix vs t97): ONE Shell + ONE");
     emit!("Compositor + ONE renderer + persistent retained_flat / cached_flat_nodes /");
     emit!("tile_hash_tracker / snapshot recycler / framebuffer, warmed across EVERY frame");
-    emit!("exactly like the live render_full_job worker (NOT reset per op).");
+    emit!("Caches stay warm between frames; this models the reconstructive raster path.");
+    emit!("It does not execute the production surface cache or drag blit fast paths.");
     emit!("Per frame: build_scene + take_precomputed_damage (+ drag old∪new footprint)");
     emit!("+ submit_scene + retained_flatten_into + rects->tiles + render_live(LiveFull)");
     emit!("+ end/present_frame + content_hash_damaged + tile-hash trim + snapshot recycle");
@@ -716,6 +759,32 @@ fn main() {
         }
     );
     let mut w = WorkerState::new(font_db);
+
+    // Register the exact committed Liquid Glass wallpaper off the clock.
+    // The production host loads pending CSS URLs, whereas this harness owns
+    // its renderer directly. Never turn a gray missing-image fallback into a
+    // performance result for wallpaper scaling.
+    let _ = shell.build_scene();
+    let wallpaper_path = assets.join("wallpapers/aurora.png");
+    let wallpaper = std::fs::read(&wallpaper_path).expect("committed Liquid Glass wallpaper");
+    let mut registered = 0;
+    for (id, url) in shell.pending_images() {
+        let path = url
+            .trim()
+            .strip_prefix("url(")
+            .and_then(|value| value.strip_suffix(')'))
+            .unwrap_or(url)
+            .trim()
+            .trim_matches(['"', '\'']);
+        if path == "../wallpapers/aurora.png" {
+            w.renderer
+                .register_image(*id, &wallpaper)
+                .expect("decode Liquid Glass wallpaper");
+            registered += 1;
+        }
+    }
+    assert!(registered > 0, "Liquid Glass did not reference its committed wallpaper");
+    emit!("wallpaper: committed aurora.png registered ({registered} image id(s))");
 
     // Warm-up: prime style/layout/paint caches, glyph atlas, retained flatten,
     // tile-hash baseline, snapshot recycler — exactly as the live loop warms.
@@ -963,6 +1032,13 @@ fn main() {
     // first timed frame is steady-state for the op (the scene cache settles into
     // the op's shape), but the persistent tile-hash / recycler / retained buffers
     // carry over warm, exactly like a live session transitioning between actions.
+    if let Some(selected) = selected_scenario {
+        scenarios.retain(|scenario| scenario.name == selected);
+        if scenarios.is_empty() {
+            eprintln!("Unknown operation: {selected}");
+            std::process::exit(2);
+        }
+    }
     let mut rows: Vec<Row> = Vec::new();
     for sc in &mut scenarios {
         // Warm this op's shape (build cache settles) WITHOUT resetting worker state.
@@ -992,6 +1068,9 @@ fn main() {
             Vec::with_capacity(iters),
         );
         let mut last_info = FrameInfo::default();
+        let mut candidate = Vec::with_capacity(iters);
+        let mut candidate_bbox = Vec::with_capacity(iters);
+        let mut changed = Vec::with_capacity(iters);
         let mut incremental_frames = 0usize;
         for i in 0..iters as u64 {
             let old = (sc.mutate)(&mut shell, i + 100);
@@ -1006,6 +1085,9 @@ fn main() {
             if info.incremental_flatten {
                 incremental_frames += 1;
             }
+            candidate.push(f64::from(info.candidate_tiles));
+            candidate_bbox.push(f64::from(info.candidate_bbox_pixels));
+            changed.push(f64::from(info.changed_tiles));
             last_info = info;
         }
         // Release any drag installed by this op.
@@ -1025,6 +1107,10 @@ fn main() {
             median_ms: median(&mut totals),
             p95_ms: p95(&mut totals),
             info: last_info,
+            candidate_median: median(&mut candidate),
+            candidate_p95: p95(&mut candidate),
+            candidate_bbox_median: median(&mut candidate_bbox),
+            changed_median: median(&mut changed),
             incremental_frames,
             build_ms: median(&mut b),
             flatten_ms: median(&mut f),
@@ -1040,7 +1126,7 @@ fn main() {
     emit!("");
     emit!(
         "| {:<26} | {:>9} | {:>8} | {:>7} | {:>7} | {:>13} | {:<11} |",
-        "operation", "median_ms", "p95_ms", "med_fps", "p95_fps", "damage_tiles", "dominant"
+        "operation", "median_ms", "p95_ms", "med_cap", "p95_cap", "cand_tiles", "dominant"
     );
     emit!(
         "|{:-<28}|{:-<11}|{:-<10}|{:-<9}|{:-<9}|{:-<15}|{:-<13}|",
@@ -1049,16 +1135,26 @@ fn main() {
     for r in &rows {
         let med_fps = if r.median_ms > 0.0 { 1000.0 / r.median_ms } else { 0.0 };
         let p95_fps = if r.p95_ms > 0.0 { 1000.0 / r.p95_ms } else { 0.0 };
-        let dmg = if r.info.damaged_tiles >= r.info.total_tiles {
-            format!("{}/{} FULL", r.info.damaged_tiles, r.info.total_tiles)
-        } else {
-            format!("{}/{}", r.info.damaged_tiles, r.info.total_tiles)
-        };
+        let dmg = format!("{:.0}/{}", r.candidate_median, r.info.total_tiles);
         emit!(
             "| {:<26} | {:>9.3} | {:>8.3} | {:>7.0} | {:>7.0} | {:>13} | {:<11} |",
             r.name, r.median_ms, r.p95_ms, med_fps, p95_fps, dmg, dominant_stage(r)
         );
     }
+    emit!("");
+    emit!("Throughput caps above are compute-only; actual display FPS is not measured.");
+    emit!("The steady idle row explicitly forces render calls; not background compositor work.");
+    emit!("");
+    emit!("## Candidate versus changed pixels");
+    emit!("| Operation | Candidate tiles p50 | Candidate tiles p95 | Candidate bbox pixels p50 | Changed tiles p50 |");
+    emit!("|---|---:|---:|---:|---:|");
+    for r in &rows {
+        emit!(
+            "| {} | {:.0} | {:.0} | {:.0} | {:.0} |",
+            r.name, r.candidate_median, r.candidate_p95, r.candidate_bbox_median, r.changed_median
+        );
+    }
+    emit!("Candidate area excludes raster halos. Changed tiles are counted after hashing, not drawn area.");
     emit!("");
     emit!("## Per-stage attribution (median ms) — where each op's time goes");
     emit!("");

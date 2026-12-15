@@ -72,6 +72,9 @@ jobs:
           cargo +1.100.1 test --locked -p liquide-paint --lib resolves_only_inline_source_graphic_filters
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-renderer-cpu --lib cpu_filter_group_touches_source_pixels_not_backdrop_or_later_siblings
+      - name: Verify the CPU wallpaper cache preserves exact pixels
+        if: success() || failure()
+        run: cargo +1.100.1 test --locked -p liquide-renderer-cpu --lib wallpaper
       - name: Check both desktop command-line options
         if: success() || failure()
         run: |
