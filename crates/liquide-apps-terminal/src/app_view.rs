@@ -96,6 +96,10 @@ impl AppView for TerminalRuntime {
     fn app_id(&self) -> &str {
         crate::TERMINAL_APP_ID
     }
+
+    fn tick(&mut self) -> bool {
+        TerminalRuntime::tick(self)
+    }
 }
 
 #[cfg(test)]
@@ -125,13 +129,13 @@ mod tests {
     #[test]
     fn typed_text_routes_into_grid_via_echo() {
         let mut rt = stub_runtime();
-        // Stub PTY echoes input back; route text then drain it into the grid.
-        assert!(rt.handle_text("echo"));
-        // Pump the echoed bytes through the VT parser.
-        for _ in 0..8 {
-            rt.tick();
-        }
-        let joined: String = rt
+        // Exercise the same trait object as the desktop. Calling the
+        // inherent runtime method would miss a broken AppView dispatch.
+        let view: &mut dyn AppView = &mut rt;
+        assert!(view.handle_text("echo"));
+        assert!(view.tick(), "AppView must drain queued PTY output");
+        assert!(!view.tick(), "draining the same input again is idle");
+        let joined: String = view
             .content_view(80, 24)
             .rows
             .iter()
