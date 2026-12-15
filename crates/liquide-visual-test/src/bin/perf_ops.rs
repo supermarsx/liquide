@@ -734,7 +734,8 @@ fn main() {
     emit!("PERSISTENT cross-frame worker state (the t161 fix vs t97): ONE Shell + ONE");
     emit!("Compositor + ONE renderer + persistent retained_flat / cached_flat_nodes /");
     emit!("tile_hash_tracker / snapshot recycler / framebuffer, warmed across EVERY frame");
-    emit!("exactly like the live render_full_job worker (NOT reset per op).");
+    emit!("Caches stay warm between frames; this models the reconstructive raster path.");
+    emit!("It does not execute the production surface cache or drag blit fast paths.");
     emit!("Per frame: build_scene + take_precomputed_damage (+ drag old∪new footprint)");
     emit!("+ submit_scene + retained_flatten_into + rects->tiles + render_live(LiveFull)");
     emit!("+ end/present_frame + content_hash_damaged + tile-hash trim + snapshot recycle");
@@ -758,6 +759,32 @@ fn main() {
         }
     );
     let mut w = WorkerState::new(font_db);
+
+    // Register the exact committed Liquid Glass wallpaper off the clock.
+    // The production host loads pending CSS URLs, whereas this harness owns
+    // its renderer directly. Never turn a gray missing-image fallback into a
+    // performance result for wallpaper scaling.
+    let _ = shell.build_scene();
+    let wallpaper_path = assets.join("wallpapers/aurora.png");
+    let wallpaper = std::fs::read(&wallpaper_path).expect("committed Liquid Glass wallpaper");
+    let mut registered = 0;
+    for (id, url) in shell.pending_images() {
+        let path = url
+            .trim()
+            .strip_prefix("url(")
+            .and_then(|value| value.strip_suffix(')'))
+            .unwrap_or(url)
+            .trim()
+            .trim_matches(['"', '\'']);
+        if path == "../wallpapers/aurora.png" {
+            w.renderer
+                .register_image(*id, &wallpaper)
+                .expect("decode Liquid Glass wallpaper");
+            registered += 1;
+        }
+    }
+    assert!(registered > 0, "Liquid Glass did not reference its committed wallpaper");
+    emit!("wallpaper: committed aurora.png registered ({registered} image id(s))");
 
     // Warm-up: prime style/layout/paint caches, glyph atlas, retained flatten,
     // tile-hash baseline, snapshot recycler — exactly as the live loop warms.
