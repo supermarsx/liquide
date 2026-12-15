@@ -2,7 +2,8 @@
 
 use liquide_compositor::framebuffer::FrameBuffer;
 use liquide_compositor::geometry::Rect;
-use liquide_compositor::pixel::{BlendMode, Color};
+use liquide_compositor::pixel::{BlendMode, Color, PixelFormat};
+use std::sync::{Arc, Weak};
 use liquide_compositor::scene::{BackgroundRepeat, FlatNode, SceneNodeKind};
 
 use crate::rasterizer;
@@ -10,6 +11,29 @@ use crate::rasterizer;
 use crate::texture_cache::{CachedTexture, PatternCacheKey, PatternRepeatMode, image_texture_key};
 
 use super::SoftwareRenderer;
+
+/// One full-screen image, cached after sampling into the framebuffer's native
+/// premultiplied pixel layout. The weak source is an identity/revision token,
+/// not an extra owner of the decoded texture.
+pub(super) struct WallpaperSamples {
+    source: Weak<Vec<u8>>,
+    source_size: (u32, u32),
+    src: Rect,
+    dst: Rect,
+    samples: FrameBuffer,
+    opaque: bool,
+}
+
+impl WallpaperSamples {
+    fn matches(&self, source: &CachedTexture, src: Rect, dst: Rect, fb: &FrameBuffer) -> bool {
+        self.source.as_ptr() == Arc::as_ptr(&source.data)
+            && self.source_size == (source.width, source.height)
+            && self.src == src
+            && self.dst == dst
+            && (self.samples.width, self.samples.height, self.samples.format)
+                == (fb.width, fb.height, fb.format)
+    }
+}
 
 impl SoftwareRenderer {
     /// Render an Image scene node.
@@ -95,7 +119,7 @@ impl SoftwareRenderer {
                     }
                 };
 
-                self.draw_scaled_texture(fb, &texture, src_rect, dst_rect, opacity);
+                self.draw_large_image(fb, &texture, src_rect, dst_rect, opacity);
             } else {
                 // Fallback: render placeholder when image not loaded
                 let placeholder_color = Color::new(
@@ -237,7 +261,7 @@ impl SoftwareRenderer {
                             let src = Rect::new(0.0, 0.0, tw, th);
                             match background.repeat {
                                 BackgroundRepeat::NoRepeat => {
-                                    self.draw_scaled_texture(fb, &texture, src, img_rect, opacity);
+                                    self.draw_large_image(fb, &texture, src, img_rect, opacity);
                                 }
                                 BackgroundRepeat::Repeat
                                 | BackgroundRepeat::Space
@@ -1016,6 +1040,82 @@ impl SoftwareRenderer {
         }
     }
 
+    /// Reuse samples from a large, static screen-covering image (normally
+    /// wallpaper). A move or resize drag changes the damage scissor, not the
+    /// wallpaper's sampling coordinates. Never cache small images or allocate
+    /// more than one 16 MiB native image.
+    fn draw_large_image(
+        &mut self,
+        fb: &mut FrameBuffer,
+        texture: &CachedTexture,
+        src: Rect,
+        dst: Rect,
+        opacity: f32,
+    ) {
+        let eligible = opacity == 1.0
+            && matches!(fb.format, PixelFormat::Bgra8 | PixelFormat::Rgba8)
+            && !fb.is_gpu()
+            && fb.width >= 1280
+            && fb.height >= 720
+            && fb.width as u64 * fb.height as u64 <= (16 * 1024 * 1024 / 4)
+            && dst.x <= 0.0
+            && dst.y <= 0.0
+            && dst.right() >= fb.width as f32
+            && dst.bottom() >= fb.height as f32;
+        if !eligible {
+            self.draw_scaled_texture(fb, texture, src, dst, opacity);
+            return;
+        }
+
+        let (x0, y0, x1, y1) = rasterizer::scissor_clamp_window(0, 0, fb.width, fb.height);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+
+        if !self
+            .wallpaper_samples
+            .as_ref()
+            .is_some_and(|cached| cached.matches(texture, src, dst, fb))
+        {
+            // Evict first so a different size/texture cannot transiently
+            // allocate two large cached images. Sample against transparent
+            // black: SrcOver's result is precisely the premultiplied source.
+            self.wallpaper_samples = None;
+            let mut samples = FrameBuffer::new(fb.width, fb.height, fb.format);
+            let prev_scissor = rasterizer::set_write_scissor(None);
+            self.draw_scaled_texture(&mut samples, texture, src, dst, 1.0);
+            rasterizer::set_write_scissor(prev_scissor);
+            let opaque = samples.pixels().chunks_exact(4).all(|p| p[3] == 255);
+            self.wallpaper_samples = Some(WallpaperSamples {
+                source: Arc::downgrade(&texture.data),
+                source_size: (texture.width, texture.height),
+                src,
+                dst,
+                samples,
+                opaque,
+            });
+        }
+
+        let Some(cached) = &self.wallpaper_samples else {
+            return;
+        };
+        let x = x0 as usize * 4..x1 as usize * 4;
+        for y in y0..y1 {
+            let input = cached.samples.row(y);
+            if let Some(output) = fb.row_mut(y) {
+                if cached.opaque {
+                    output[x.clone()].copy_from_slice(&input[x.clone()]);
+                } else {
+                    crate::blend::blend_scanline(
+                        &mut output[x.clone()],
+                        &input[x.clone()],
+                        BlendMode::SrcOver,
+                    );
+                }
+            }
+        }
+    }
+
     /// Draw a texture to the framebuffer with scaling.
     pub(crate) fn draw_scaled_texture(
         &mut self,
@@ -1059,6 +1159,9 @@ impl SoftwareRenderer {
             dst_x1.ceil() as u32,
             dst_y1.ceil() as u32,
         );
+        if sc_x0 >= sc_x1 || sc_y0 >= sc_y1 {
+            return;
+        }
         // Choose sampler: nearest for 1:1 blits (crisp UI sprites/icons at native
         // size), bilinear when the source is scaled to a different destination
         // size (wallpaper, scaled photos/icons). Nearest-neighbor on a non-integer
@@ -1207,6 +1310,74 @@ mod tests {
     use liquide_compositor::geometry::Affine2D;
     use liquide_compositor::pixel::PixelFormat;
     use liquide_compositor::scene::{BackgroundImage, BackgroundSize, BackgroundSpec};
+
+    #[test]
+    fn wallpaper_samples_match_legacy_with_fractional_scissor_and_changed_texture() {
+        let data = |r: u8, alpha: u8| {
+            (0..5 * 3)
+                .flat_map(|i| [r, (i * 13) as u8, (i * 7) as u8, alpha])
+                .collect::<Vec<_>>()
+        };
+        let src = Rect::new(0.0, 0.0, 5.0, 3.0);
+        let dst = Rect::new(-16.25, -3.50, 1320.75, 740.40);
+        let clips = [
+            Rect::new(87.25, 115.125, 196.5, 151.7),
+            Rect::new(941.6, 655.3, 340.1, 120.2),
+        ];
+        for fmt in [PixelFormat::Bgra8, PixelFormat::Rgba8] {
+            let mut renderer = SoftwareRenderer::new();
+            let first = CachedTexture::new(data(110, 255), 5, 3);
+            let changed = CachedTexture::new(data(182, 152), 5, 3);
+            let mut cached = FrameBuffer::with_stride(1280, 720, 1280 * 4 + 16, fmt);
+            let mut legacy = FrameBuffer::with_stride(1280, 720, 1280 * 4 + 16, fmt);
+            let mut first_ptr = None;
+
+            for (texture, clip) in [(&first, clips[0]), (&first, clips[1]), (&changed, clips[0])] {
+                let base = Color::new(17, 119, 239, 211);
+                cached.clear(base);
+                legacy.clear(base);
+                let old_scissor = rasterizer::set_write_scissor(Some(clip));
+                let normalized_scissor = rasterizer::write_scissor();
+                renderer.draw_large_image(&mut cached, texture, src, dst, 1.0);
+                assert_eq!(rasterizer::write_scissor(), normalized_scissor);
+                renderer.draw_scaled_texture(&mut legacy, texture, src, dst, 1.0);
+                rasterizer::set_write_scissor(old_scissor);
+                assert_eq!(cached.pixels(), legacy.pixels());
+                let entry = renderer.wallpaper_samples.as_ref().unwrap();
+                assert!(entry.matches(texture, src, dst, &cached));
+                assert_eq!(entry.opaque, Arc::ptr_eq(&texture.data, &first.data));
+                if Arc::ptr_eq(&texture.data, &first.data) {
+                    let ptr = entry.samples.pixels().as_ptr();
+                    assert_eq!(*first_ptr.get_or_insert(ptr), ptr);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wallpaper_cache_keeps_large_resizes_and_transitions_on_the_legacy_path() {
+        let mut renderer = SoftwareRenderer::new();
+        let texture = CachedTexture::new(vec![210, 80, 10, 255], 1, 1);
+        let src = Rect::new(0.0, 0.0, 1.0, 1.0);
+        let mut fb = FrameBuffer::new(2160, 2160, PixelFormat::Bgra8);
+        let mut legacy = FrameBuffer::new(2160, 2160, PixelFormat::Bgra8);
+        // Only a few rows need rendering to test the size guard.
+        let old_scissor = rasterizer::set_write_scissor(Some(Rect::new(4.0, 6.0, 35.0, 53.0)));
+        let dst = Rect::new(0.0, 0.0, 2160.0, 2160.0);
+        renderer.draw_large_image(&mut fb, &texture, src, dst, 1.0);
+        renderer.draw_scaled_texture(&mut legacy, &texture, src, dst, 1.0);
+        assert!(renderer.wallpaper_samples.is_none());
+        assert_eq!(fb.pixels(), legacy.pixels());
+
+        let mut fb = FrameBuffer::new(1280, 720, PixelFormat::Bgra8);
+        let mut legacy = FrameBuffer::new(1280, 720, PixelFormat::Bgra8);
+        let dst = Rect::new(0.0, 0.0, 1280.0, 720.0);
+        renderer.draw_large_image(&mut fb, &texture, src, dst, 0.5);
+        renderer.draw_scaled_texture(&mut legacy, &texture, src, dst, 0.5);
+        rasterizer::set_write_scissor(old_scissor);
+        assert!(renderer.wallpaper_samples.is_none());
+        assert_eq!(fb.pixels(), legacy.pixels());
+    }
 
     // A genuine FULL-frame damage set (clip = None), matching the real capture
     // path these image tests model. (t80: previously this only marked tile

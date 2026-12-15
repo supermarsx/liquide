@@ -1,0 +1,55 @@
+name: Windows CPU wallpaper A/B
+on:
+  push:
+    branches: [diagnostics/windows-wallpaper-ab]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2025
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Build before and after with identical optimized benchmark code
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force visual-results | Out-Null
+          $files = @('crates/liquide-renderer-cpu/src/renderer/images.rs', 'crates/liquide-renderer-cpu/src/renderer/mod.rs')
+          git restore --source 'HEAD^' -- $files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.100.1 build --release --locked -p liquide-visual-test --bin perf_ops
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item target/release/perf_ops.exe "$env:RUNNER_TEMP/perf-baseline.exe"
+          git restore --source HEAD -- $files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.100.1 build --release --locked -p liquide-visual-test --bin perf_ops
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item target/release/perf_ops.exe "$env:RUNNER_TEMP/perf-candidate.exe"
+      - name: Compare same-run A/B/B/A against committed wallpaper
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-Table
+          Remove-Item Env:LIQUIDE_PARALLEL_RASTER -ErrorAction SilentlyContinue
+          foreach ($case in @('baseline-1', 'candidate-1', 'candidate-2', 'baseline-2')) {
+            $variant = $case.Split('-')[0]
+            foreach ($op in @('window drag-move', 'window resize-drag')) {
+              $name = $op.Replace(' ', '-')
+              Write-Host "=== $case $op ==="
+              & "$env:RUNNER_TEMP/perf-$variant.exe" --iters 80 --scenario $op --md "visual-results/$case-$name.md"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+      - name: Verify native byte equality and cache guards
+        if: success() || failure()
+        run: cargo +1.100.1 test --release --locked -p liquide-renderer-cpu --lib wallpaper
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success() || failure()
+        with:
+          name: windows-wallpaper-ab
+          path: visual-results/
+          retention-days: 7
+          if-no-files-found: warn

@@ -332,6 +332,7 @@ pub struct SoftwareRenderer {
     layout_cache: LayoutCacheManager,
     /// Texture cache for decoded images and rendered assets.
     texture_cache: TextureCache,
+    wallpaper_samples: Option<images::WallpaperSamples>,
     /// Dirty rectangle tracking for partial redraws.
     dirty_rects: DirtyRectManager,
     /// Level of detail manager for adaptive quality.
@@ -443,6 +444,7 @@ impl SoftwareRenderer {
             options,
             layout_cache: LayoutCacheManager::new(),
             texture_cache: TextureCache::new(),
+            wallpaper_samples: None,
             dirty_rects: DirtyRectManager::new(1920, 1080),
             lod_manager: LodManager::new(1920.0, 1080.0),
             buffer_pool: ObjectPool::new(64),
