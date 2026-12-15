@@ -2988,10 +2988,11 @@ impl DesktopCompositor {
         };
 
         if let Some(ref tx) = self.render_tx {
+            let submitted_at = Instant::now();
             match tx.send(RenderMsg::Job(job)) {
                 Ok(()) => {
                     self.render_in_flight = true;
-                    self.render_inflight_since = Some(Instant::now());
+                    self.render_inflight_since = Some(submitted_at);
                     self.render_metrics.record_submission();
                     // Update previous cursor position so subsequent cursor-only
                     // renders know where the cursor was in this full frame.
@@ -3038,9 +3039,10 @@ impl DesktopCompositor {
         self.cursor.sync_prev();
 
         if let Some(ref tx) = self.render_tx {
+            let submitted_at = Instant::now();
             if tx.send(RenderMsg::CursorOnly(job)).is_ok() {
                 self.render_in_flight = true;
-                self.render_inflight_since = Some(Instant::now());
+                self.render_inflight_since = Some(submitted_at);
                 self.render_metrics.record_submission();
             }
         }
@@ -3066,7 +3068,8 @@ impl DesktopCompositor {
         match rx.try_recv() {
             Ok(frame) => {
                 self.render_in_flight = false;
-                self.render_inflight_since = None;
+                let submitted_at = self.render_inflight_since.take();
+                let dequeued_at = self.debug_perf.then(Instant::now);
 
                 // Bounded glyph-fill follow-up (de-choppy #1): a LiveFull frame
                 // may have painted before all its text glyphs finished
@@ -3156,6 +3159,7 @@ impl DesktopCompositor {
                 // Encode tiles for remote transmission from the completed
                 // frame snapshot before handing those same pixels to the
                 // platform present path.
+                let encode_started_at = self.debug_perf.then(Instant::now);
                 self.tiles.encode_frame(
                     &frame.pixels,
                     frame.width,
@@ -3199,7 +3203,9 @@ impl DesktopCompositor {
                     }
                     let _ = self.refresh_present_pacing(platform);
                 }
-                let present_ms = t4.elapsed().as_secs_f64() * 1000.0;
+                let present_returned_at = Instant::now();
+                let present_ms =
+                    present_returned_at.duration_since(t4).as_secs_f64() * 1000.0;
 
                 self.frame_count += 1;
 
@@ -3234,6 +3240,16 @@ impl DesktopCompositor {
                         frame_content_hash = format!("{:016x}", frame.content_hash),
                         render_ms = format!("{:.2}", frame.render_ms),
                         present_ms = format!("{:.2}", present_ms),
+                        submit_to_dequeue_ms = ?submitted_at.zip(dequeued_at).map(
+                            |(start, end)| end.duration_since(start).as_secs_f64() * 1000.0
+                        ),
+                        tile_encode_ms = ?encode_started_at.map(
+                            |start| t4.duration_since(start).as_secs_f64() * 1000.0
+                        ),
+                        submit_to_present_return_ms = ?submitted_at.map(
+                            |start| present_returned_at.duration_since(start).as_secs_f64() * 1000.0
+                        ),
+                        has_window = self.window_handle.is_some(),
                         blur = frame.blur_enabled,
                         nodes = s.total(),
                         windows = s.window_ids,

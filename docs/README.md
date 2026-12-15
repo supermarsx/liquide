@@ -7,6 +7,7 @@ This directory is the canonical home for project documentation.
 - `docs/QUICK_START.md` - Fast setup and common workflows.
 - `docs/ARCHITECTURE.md` - High-level system architecture.
 - `docs/RENDERING_PIPELINE.md` - End-to-end rendering stages.
+- [Windows input latency](INPUT_LATENCY.md) - Physical measurement target and software diagnostics.
 - `docs/GAP_ANALYSIS.md` - Current implementation gap and completion status.
 - `docs/production-readiness.md` - Current readiness notes and remaining risk areas.
 
