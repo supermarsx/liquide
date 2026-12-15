@@ -1,0 +1,44 @@
+name: Windows raster workload diagnostics
+on:
+  push:
+    branches: [diagnostics/windows-raster-workload]
+permissions:
+  contents: read
+jobs:
+  raster-diagnostics:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Build optimized compositor measurement
+        run: cargo +1.100.1 build --release --locked -p liquide-visual-test --bin perf_ops
+      - name: Compare serial and opt-in parallel raster on one runner
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force visual-results | Out-Null
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-Table
+          foreach ($case in @('serial-1', 'parallel-1', 'parallel-2', 'serial-2')) {
+            if ($case.StartsWith('parallel')) { $env:LIQUIDE_PARALLEL_RASTER = '1' }
+            else { Remove-Item Env:LIQUIDE_PARALLEL_RASTER -ErrorAction SilentlyContinue }
+            Write-Host "=== $case ==="
+            .\target\release\perf_ops.exe --iters 80 --scenario "window drag-move" --md "visual-results\$case.md"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          .\target\release\perf_ops.exe --iters 60 --md visual-results\all-operations.md
+      - name: Capture focused overlay golden failures
+        if: success() || failure()
+        run: cargo +1.100.1 test --release --locked -p liquide-visual-test --test visual_overlays -- --nocapture
+      - name: Upload timings and exact PNG differences
+        if: success() || failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-raster-workload
+          path: |
+            visual-results/
+            target/visual-test/overlay_notification_center/
+            target/visual-test/overlay_tooltip/
+          retention-days: 7
+          if-no-files-found: warn
