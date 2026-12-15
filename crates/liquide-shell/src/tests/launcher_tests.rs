@@ -973,7 +973,9 @@ fn open_app_window_consults_shell_services_registry() {
     // real spawn-free plan (the built-in apps run in-process with no Exec).
     shell.launcher_mut().add_app(make_app("term", "Terminal"));
 
-    let _wid = shell.open_app_window("term");
+    let before = shell.windows.len();
+    assert!(shell.open_app_window("term").is_none());
+    assert_eq!(shell.windows.len(), before);
 
     // The launch consulted + cached the canonical registry, and the wiring bit
     // flipped — the field is genuinely read on the live launch path.

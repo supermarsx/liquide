@@ -227,7 +227,7 @@ fn raise_window_increases_z_order() {
 #[test]
 fn open_app_window_sets_app_id() {
     let mut shell = new_shell();
-    let wid = shell.open_app_window("com.liquide.terminal");
+    let wid = shell.open_fixture_app_window("com.liquide.terminal");
 
     let win = shell.window(wid).unwrap();
     assert_eq!(win.app_id, "com.liquide.terminal");

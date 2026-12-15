@@ -470,7 +470,9 @@ fn map_tree_node(node: &liquide_interop::TreeNode) -> WTreeNode {
 pub(crate) fn behavior_for(widget: &AppWidget) -> Option<Box<dyn WidgetBehavior>> {
     let b: Box<dyn WidgetBehavior> = match widget {
         // ── static / inert ──────────────────────────────────────────────
-        AppWidget::Label { text } => Box::new(Label::new(text.clone())),
+        AppWidget::Label { text } | AppWidget::LiveLabel { text, .. } => {
+            Box::new(Label::new(text.clone()))
+        }
         AppWidget::Link { text, href } => Box::new(Link::new(text.clone(), href.clone())),
         AppWidget::Chip { label } => Box::new(Chip::new(label.clone())),
         AppWidget::Breadcrumb { crumbs } => Box::new(Breadcrumb::new(crumbs.clone())),
@@ -707,6 +709,7 @@ fn structure_into(widget: &AppWidget, out: &mut String) {
             out.push(')');
         }
         AppWidget::Label { .. } => out.push_str("L;"),
+        AppWidget::LiveLabel { key, .. } => out.push_str(&format!("Ll[{key}];")),
         AppWidget::Link { href, .. } => out.push_str(&format!("Ln[{href}];")),
         AppWidget::Chip { .. } => out.push_str("Ch;"),
         AppWidget::Breadcrumb { crumbs } => out.push_str(&format!("Bc[{}];", crumbs.len())),
@@ -1097,6 +1100,47 @@ fn mount_widget(
     let id = widget_id(window_id, &key);
     host.mount(id.clone(), behavior, doc, parent, dispatcher);
     mounted.push(id);
+}
+
+/// Keep passive, keyed app labels current without remounting other widgets.
+/// Their model may change when a different widget, keyboard event, or tick
+/// acts; re-rendering only the widget that emitted an action cannot update them.
+pub(crate) fn sync_live_labels(
+    nodes: &[AppWidget],
+    window_id: u64,
+    host: &mut WidgetHost,
+    doc: &mut Document,
+) {
+    for node in nodes {
+        match node {
+            AppWidget::LiveLabel { key, text } => {
+                let id = widget_id(window_id, key);
+                let changed = host
+                    .behavior_mut(&id)
+                    .and_then(|behavior| behavior.as_any_mut())
+                    .and_then(|behavior| behavior.downcast_mut::<Label>())
+                    .is_some_and(|label| label.set_text(text));
+                if changed {
+                    host.rerender(&id, doc);
+                }
+            }
+            AppWidget::Panel { children }
+            | AppWidget::Card { children, .. }
+            | AppWidget::GroupBox { children, .. }
+            | AppWidget::Toolbar { children } => sync_live_labels(children, window_id, host, doc),
+            AppWidget::Tabs { tabs, selected } => {
+                if let Some(tab) = tabs.get(*selected as usize) {
+                    sync_live_labels(&tab.children, window_id, host, doc);
+                }
+            }
+            AppWidget::Accordion { sections } => {
+                for section in sections.iter().filter(|section| section.expanded) {
+                    sync_live_labels(&section.children, window_id, host, doc);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Translate a toolkit [`liquide_widgets::WidgetAction`] into the plain-data

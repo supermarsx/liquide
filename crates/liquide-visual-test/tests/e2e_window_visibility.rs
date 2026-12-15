@@ -252,7 +252,7 @@ fn opening_multiple_windows_keeps_all_present() {
 
     let (frame, (count, bounds_list)) = capture_desktop_scripted_with_readback(|shell| {
         for app in apps {
-            shell.open_app_window(app);
+            shell.open_fixture_app_window(app);
         }
         let bounds: Vec<_> = {
             let mut v: Vec<_> = shell.visible_windows().iter().map(|w| w.bounds).collect();
@@ -323,8 +323,8 @@ fn focus_change_keeps_both_windows_visible() {
     // Place two windows at known, non-overlapping rects via the shell API.
     let (frame, (count, visible, a_bounds, b_bounds)) = capture_desktop_scripted_with_readback(|shell| {
         let screen = shell.screen_rect();
-        let a = shell.open_app_window("com.liquide.terminal");
-        let b = shell.open_app_window("com.liquide.files");
+        let a = shell.open_fixture_app_window("com.liquide.terminal");
+        let b = shell.open_fixture_app_window("com.liquide.files");
         // Move them to opposite corners so each has an exposed region.
         let _ = shell.move_window(a, 40.0, 80.0);
         let _ = shell.move_window(
@@ -508,8 +508,8 @@ fn overlapping_windows_both_render() {
     let front_rect = Rect::new(360.0, 280.0, 480.0, 360.0); // overlaps lower-right of back
 
     let (frame, (count, back_bounds, front_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let back = shell.open_app_window("com.liquide.terminal");
-        let front = shell.open_app_window("com.liquide.files");
+        let back = shell.open_fixture_app_window("com.liquide.terminal");
+        let front = shell.open_fixture_app_window("com.liquide.files");
         let _ = shell.move_window(back, back_rect.x, back_rect.y);
         let _ = shell.resize_window(back, back_rect.width, back_rect.height);
         let _ = shell.move_window(front, front_rect.x, front_rect.y);
@@ -554,8 +554,8 @@ fn moving_front_window_does_not_vanish_back_window() {
     let back_rect = Rect::new(120.0, 160.0, 480.0, 360.0);
 
     let (frame, (count, back_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let back = shell.open_app_window("com.liquide.terminal");
-        let front = shell.open_app_window("com.liquide.files");
+        let back = shell.open_fixture_app_window("com.liquide.terminal");
+        let front = shell.open_fixture_app_window("com.liquide.files");
         let _ = shell.move_window(back, back_rect.x, back_rect.y);
         let _ = shell.resize_window(back, back_rect.width, back_rect.height);
         // Cover the back window entirely, then move the front far away.
@@ -603,8 +603,8 @@ fn minimize_one_window_leaves_others_intact_and_restores() {
     // --- Phase 1: minimise A; check B intact, A gone. ---
     let (frame_min, (count_min, visible_min, a_visible_min, b_bounds)) =
         capture_desktop_scripted_with_readback(|shell| {
-            let a = shell.open_app_window("com.liquide.terminal");
-            let b = shell.open_app_window("com.liquide.files");
+            let a = shell.open_fixture_app_window("com.liquide.terminal");
+            let b = shell.open_fixture_app_window("com.liquide.files");
             let _ = shell.move_window(a, a_rect.x, a_rect.y);
             let _ = shell.resize_window(a, a_rect.width, a_rect.height);
             let _ = shell.move_window(b, b_rect.x, b_rect.y);
@@ -650,8 +650,8 @@ fn minimize_one_window_leaves_others_intact_and_restores() {
     // --- Phase 2: minimise then restore A; check both present. ---
     let (frame_restore, (count_r, visible_r, a_bounds_r, b_bounds_r)) =
         capture_desktop_scripted_with_readback(|shell| {
-            let a = shell.open_app_window("com.liquide.terminal");
-            let b = shell.open_app_window("com.liquide.files");
+            let a = shell.open_fixture_app_window("com.liquide.terminal");
+            let b = shell.open_fixture_app_window("com.liquide.files");
             let _ = shell.move_window(a, a_rect.x, a_rect.y);
             let _ = shell.resize_window(a, a_rect.width, a_rect.height);
             let _ = shell.move_window(b, b_rect.x, b_rect.y);
@@ -693,7 +693,7 @@ fn minimize_one_window_leaves_others_intact_and_restores() {
 fn maximize_then_restore_keeps_window() {
     // Phase 1: maximise — window fills work area, count stays 1.
     let (frame_max, (count_max, state_max, max_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let w = shell.open_app_window("com.liquide.files");
+        let w = shell.open_fixture_app_window("com.liquide.files");
         let _ = shell.maximize(w);
         (
             shell.window_count(),
@@ -709,7 +709,7 @@ fn maximize_then_restore_keeps_window() {
     // Phase 2: maximise then restore — window returns, still painted, count 1,
     // and its bounds shrink back below the maximized size.
     let (frame_restore, (count_r, state_r, restore_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let w = shell.open_app_window("com.liquide.files");
+        let w = shell.open_fixture_app_window("com.liquide.files");
         let _ = shell.maximize(w);
         let _ = shell.restore(w);
         (
@@ -752,7 +752,7 @@ fn idle_window_set_is_byte_stable_across_frames() {
     let mut bounds_seen = None;
     for pass in 0..4 {
         let (frame, bounds) = capture_desktop_scripted_with_readback(|shell| {
-            let _ = shell.open_app_window("com.liquide.files");
+            let _ = shell.open_fixture_app_window("com.liquide.files");
             shell.visible_windows().first().map(|w| w.bounds).expect("window open")
         });
         assert_window_painted(&frame, bounds, &format!("idle pass {pass}"));
@@ -802,7 +802,7 @@ fn relayout_does_not_vanish_existing_window_subtree() {
 
     // Before: only A.
     let (frame_before, a_bounds_before) = capture_desktop_scripted_with_readback(|shell| {
-        let a = shell.open_app_window("com.liquide.terminal");
+        let a = shell.open_fixture_app_window("com.liquide.terminal");
         let _ = shell.move_window(a, a_rect.x, a_rect.y);
         let _ = shell.resize_window(a, a_rect.width, a_rect.height);
         shell.window(a).ok().map(|w| w.bounds).expect("A managed")
@@ -811,11 +811,11 @@ fn relayout_does_not_vanish_existing_window_subtree() {
 
     // After: A, then open B (forces re-layout). A must remain painted.
     let (frame_after, (count, a_bounds_after)) = capture_desktop_scripted_with_readback(|shell| {
-        let a = shell.open_app_window("com.liquide.terminal");
+        let a = shell.open_fixture_app_window("com.liquide.terminal");
         let _ = shell.move_window(a, a_rect.x, a_rect.y);
         let _ = shell.resize_window(a, a_rect.width, a_rect.height);
         // Opening B triggers focus/raise/arrange — the re-layout under test.
-        let _b = shell.open_app_window("com.liquide.browser");
+        let _b = shell.open_fixture_app_window("com.liquide.browser");
         (
             shell.window_count(),
             shell.window(a).ok().map(|w| w.bounds),
@@ -871,7 +871,7 @@ fn removed_window_is_gone_from_scene_and_framebuffer() {
     let base = base_desktop();
     let (frame, (scene_nodes_after, visible_after, bounds)) =
         capture_desktop_scripted_with_readback(|shell| {
-            let _w = shell.open_app_window("com.liquide.files");
+            let _w = shell.open_fixture_app_window("com.liquide.files");
             let b = shell.visible_windows().first().map(|w| w.bounds).unwrap();
             shell.execute_action(&ShellAction::WorkspaceAdd);
             shell.execute_action(&ShellAction::WorkspaceNext);
@@ -972,7 +972,7 @@ fn presence_delta_has_teeth_for_a_present_window() {
         &scenario_options(THEME),
         |_h| Vec::new(),
         |shell| {
-            let a = shell.open_app_window("com.liquide.terminal");
+            let a = shell.open_fixture_app_window("com.liquide.terminal");
             let _ = shell.move_window(a, a_rect.x, a_rect.y);
             let _ = shell.resize_window(a, a_rect.width, a_rect.height);
         },

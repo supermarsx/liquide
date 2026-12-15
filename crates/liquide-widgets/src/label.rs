@@ -39,6 +39,15 @@ impl Label {
     pub fn text(&self) -> &str {
         &self.text
     }
+
+    /// Update the model text without disturbing the label's mount or siblings.
+    pub fn set_text(&mut self, text: &str) -> bool {
+        if self.text == text {
+            return false;
+        }
+        self.text = text.to_owned();
+        true
+    }
 }
 
 impl WidgetBehavior for Label {
@@ -70,6 +79,10 @@ impl WidgetBehavior for Label {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
     }
 }
 

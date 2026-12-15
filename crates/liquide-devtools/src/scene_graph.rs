@@ -197,6 +197,7 @@ fn kind_label(kind: &SceneNodeKind) -> String {
         SceneNodeKind::RenderLayer { .. } => "RenderLayer".into(),
         SceneNodeKind::ClipPath { .. } => "ClipPath".into(),
         SceneNodeKind::Filter { .. } => "Filter".into(),
+        SceneNodeKind::FilterGroup { .. } => "FilterGroup".into(),
         SceneNodeKind::BackdropFilter { .. } => "BackdropFilter".into(),
         SceneNodeKind::Image { image_id, .. } => format!("Image({})", image_id),
         SceneNodeKind::GradientFill { .. } => "GradientFill".into(),

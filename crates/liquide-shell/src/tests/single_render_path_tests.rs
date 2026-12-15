@@ -90,7 +90,7 @@ fn no_thread_remapped_node_ids_appear_in_the_scene() {
     // Boot a busy desktop: a window, an open launcher, and active notifications
     // — exactly the surfaces the retired imperative painters used to draw.
     let mut shell = Shell::new(1280.0, 720.0);
-    let _ = shell.open_app_window("com.liquide.files");
+    let _ = shell.open_fixture_app_window("com.liquide.files");
     shell.launcher.open();
     let _ = shell.notifications.notify(
         liquide_interop::notification::Notification::new("test", "Title"),

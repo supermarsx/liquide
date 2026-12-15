@@ -114,6 +114,11 @@ impl AppSandbox {
         self.allowed_operations.can_create_windows
     }
 
+    #[cfg(test)]
+    pub(crate) fn deny_window_creation_for_test(&mut self) {
+        self.allowed_operations.can_create_windows = false;
+    }
+
     /// Validate a DOM access request. Returns error message if denied.
     pub fn validate_dom_access(&self, write: bool) -> Result<(), String> {
         if !self.enforced {
@@ -184,7 +189,7 @@ impl SandboxManager {
         };
 
         let mut sandboxes = self.sandboxes.write().unwrap_or_else(|e| e.into_inner());
-        sandboxes.insert(app_id, sandbox);
+        sandboxes.entry(app_id).or_insert(sandbox);
     }
 
     /// Unregister an application.

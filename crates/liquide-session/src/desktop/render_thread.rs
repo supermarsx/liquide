@@ -492,65 +492,77 @@ impl FrameTileHashTracker {
     }
 }
 
-/// Recycles the per-frame pixel snapshot handed to the main/present thread,
-/// avoiding the full 8 MB `pixels().to_vec()` allocation+copy every frame
-/// (t90 Lever 3).
-///
-/// The worker's `FrameBuffer` is RETAINED between frames and rendered
-/// incrementally — only the damaged tiles are cleared+repainted, so the
-/// undamaged region carries forward correct pixels. The previous snapshot we
-/// handed out is therefore a full mirror of the previous frame, which equals
-/// the current frame everywhere EXCEPT this frame's damaged tiles. So when we
-/// can reclaim that previous snapshot (the main thread has released its `Arc`),
-/// we reconstruct the current full frame by copying ONLY the damaged tiles into
-/// it — a damage-sized copy instead of an 8 MB one.
-///
-/// Fallbacks that preserve correctness:
-/// - No previous snapshot, or the previous one is still referenced by the main
-///   thread (`Arc::try_unwrap` fails), or it is the wrong size, or the damage is
-///   full/frame-covering → full copy from the framebuffer. The result is always
-///   a complete, correct full-size buffer, so every downstream consumer
-///   (`present_frame_damaged`, tile `encode_frame`, the presented-frame
-///   snapshot, host screenshots) sees an authoritative full frame exactly as
-///   before.
+/// Retains at most two snapshots: the latest and a spare one frame older.
+/// The spare catches up with both generations of damage when the presenter
+/// still owns the latest frame. Never mutate pixels still held by a reader.
 #[derive(Default)]
-struct FrameSnapshotRecycler {
+pub struct FrameSnapshotRecycler {
+    layout: Option<(u32, u32, u32, PixelFormat, usize)>,
     prev: Option<Arc<Vec<u8>>>,
+    // Always exactly one generation behind `prev`. The damage describes
+    // the transition from this spare to `prev`.
+    spare: Option<(Arc<Vec<u8>>, DamageSet)>,
 }
 
 impl FrameSnapshotRecycler {
-    fn snapshot(&mut self, framebuf: &FrameBuffer, damage: &DamageSet) -> Arc<Vec<u8>> {
+    /// Share a complete, immutable frame with the presenter.
+    pub fn snapshot(&mut self, framebuf: &FrameBuffer, damage: &DamageSet) -> Arc<Vec<u8>> {
         let src = framebuf.pixels();
-        let needed = src.len();
+        let layout = (
+            framebuf.width,
+            framebuf.height,
+            framebuf.stride,
+            framebuf.format,
+            src.len(),
+        );
+        if self.layout != Some(layout) {
+            // Equal byte lengths do not imply equal row layouts.
+            self.prev = None;
+            self.spare = None;
+            self.layout = Some(layout);
+        }
 
-        // Try to reclaim the immediately-previous snapshot for in-place reuse.
-        let reclaimed = self
-            .prev
-            .take()
-            .and_then(|arc| Arc::try_unwrap(arc).ok())
-            .filter(|buf| buf.len() == needed);
-
-        let full_copy_needed =
-            damage.is_full() || damage_covers_frame(damage, framebuf.width, framebuf.height);
-
-        let buf = match reclaimed {
-            Some(mut buf) if !full_copy_needed => {
-                // `buf` is the previous full frame; patch only this frame's
-                // damaged tiles to reconstruct the current full frame.
-                copy_damage_tiles(&mut buf, src, framebuf.stride, framebuf.format, damage);
-                buf
-            }
-            Some(mut buf) => {
-                // Full/frame-covering damage: refresh the whole reused buffer.
-                buf.copy_from_slice(src);
-                buf
-            }
-            None => src.to_vec(),
+        let full = |set: &DamageSet| {
+            set.is_full() || damage_covers_frame(set, framebuf.width, framebuf.height)
+        };
+        let patch = |dst: &mut Vec<u8>, set: &DamageSet| {
+            copy_damage_tiles(dst, src, framebuf.stride, framebuf.format, set);
         };
 
-        let arc = Arc::new(buf);
-        self.prev = Some(Arc::clone(&arc));
-        arc
+        let mut prev = self.prev.take();
+        let mut spare = self.spare.take();
+        let next = if let Some(buf) = prev.as_mut().and_then(Arc::get_mut) {
+            if full(damage) {
+                buf.copy_from_slice(src);
+            } else {
+                patch(buf, damage);
+            }
+            prev.take().expect("reused previous snapshot")
+        } else {
+            // Keep the unavailable latest frame as the next spare. Drop the
+            // older spare if its reader still holds it rather than growing a
+            // queue or allowing an unbounded damage history.
+            self.spare = prev.map(|frame| (frame, damage.clone()));
+            match spare
+                .as_mut()
+                .and_then(|(frame, missed)| Arc::get_mut(frame).map(|buf| (buf, missed)))
+            {
+                Some((buf, missed)) => {
+                    if full(damage) || full(missed) {
+                        buf.copy_from_slice(src);
+                    } else {
+                        // Read both sets from the current pixels, so ordering
+                        // and overlap do not affect the reconstructed image.
+                        patch(buf, missed);
+                        patch(buf, damage);
+                    }
+                    spare.expect("reused older snapshot").0
+                }
+                None => Arc::new(src.to_vec()),
+            }
+        };
+        self.prev = Some(Arc::clone(&next));
+        next
     }
 }
 
@@ -694,11 +706,10 @@ fn expand_damage_for_group_layers(
     loop {
         let mut grew = false;
         for node in nodes {
-            let SceneNodeKind::RenderLayer { isolate, .. } = node.kind_ref() else {
-                continue;
-            };
-            if !*isolate || node.opacity >= 0.999 {
-                continue;
+            match node.kind_ref() {
+                SceneNodeKind::RenderLayer { isolate: true, .. } if node.opacity < 0.999 => {}
+                SceneNodeKind::FilterGroup { filters: None } => {}
+                _ => continue,
             }
             let b = &node.absolute_bounds;
             let x0 = b.x.max(0.0).min(fw);
@@ -4384,6 +4395,101 @@ mod snapshot_recycler_tests {
             "fallback full copy must be byte-correct"
         );
         drop(held);
+    }
+
+    #[test]
+    fn recycler_catches_up_a_released_spare_across_disjoint_damage() {
+        let mut rec = FrameSnapshotRecycler::default();
+        let mut fb = fb_128();
+        let first = rec.snapshot(&fb, &DamageSet::full(64, 2, 2, DamageClass::UiPrimitive));
+        let first_ptr = first.as_ptr();
+
+        fb.set_pixel(5, 5, Color::new(1, 2, 3, 255));
+        let second = rec.snapshot(&fb, &small_damage());
+        let second_ptr = second.as_ptr();
+        let second_pixels = second.to_vec();
+        drop(first);
+
+        let mut right = DamageSet::new(64);
+        right.add(DamageTile {
+            x: 1,
+            y: 1,
+            class: DamageClass::UiPrimitive,
+        });
+        fb.set_pixel(100, 100, Color::new(4, 5, 6, 255));
+        let third = rec.snapshot(&fb, &right);
+        assert_eq!(third.as_ptr(), first_ptr);
+        assert_eq!(third.as_slice(), fb.pixels());
+        assert_eq!(second.as_slice(), second_pixels);
+        drop(second);
+
+        // Steady presentation retains the latest snapshot. Both buffers
+        // alternate without another full allocation.
+        fb.set_pixel(5, 5, Color::new(7, 8, 9, 255));
+        let fourth = rec.snapshot(&fb, &small_damage());
+        assert_eq!(fourth.as_ptr(), second_ptr);
+        assert_eq!(fourth.as_slice(), fb.pixels());
+    }
+
+    #[test]
+    fn recycler_refreshes_spare_after_skipped_full_damage() {
+        let mut rec = FrameSnapshotRecycler::default();
+        let mut fb = fb_128();
+        let full = DamageSet::full(64, 2, 2, DamageClass::UiPrimitive);
+        let first = rec.snapshot(&fb, &full);
+        let first_ptr = first.as_ptr();
+        fb.clear(Color::new(32, 48, 64, 255));
+        let _second = rec.snapshot(&fb, &full);
+        drop(first);
+        fb.set_pixel(5, 5, Color::new(1, 2, 3, 255));
+        let third = rec.snapshot(&fb, &small_damage());
+        assert_eq!(third.as_ptr(), first_ptr);
+        assert_eq!(third.as_slice(), fb.pixels());
+    }
+
+    #[test]
+    fn recycler_remains_bounded_when_both_snapshots_are_held() {
+        let mut rec = FrameSnapshotRecycler::default();
+        let mut fb = fb_128();
+        let mut held = Vec::new();
+        for level in 1..8 {
+            fb.set_pixel(5, 5, Color::new(level, level, level, 255));
+            let frame = rec.snapshot(&fb, &small_damage());
+            assert_eq!(frame.as_slice(), fb.pixels());
+            held.push(frame);
+        }
+        for frame in &held[..held.len() - 2] {
+            assert_eq!(
+                Arc::strong_count(frame),
+                1,
+                "old frames belong only to the reader"
+            );
+        }
+        // The two newest are retained, and the recycler did not rewrite
+        // earlier generations still held by the consumer.
+        assert_eq!(Arc::strong_count(&held[held.len() - 2]), 2);
+        assert_eq!(Arc::strong_count(&held[held.len() - 1]), 2);
+        let pixel = 5 * fb.stride as usize + 5 * 4;
+        for (index, frame) in held.iter().enumerate() {
+            assert_eq!(frame[pixel], (index + 1) as u8);
+        }
+    }
+
+    #[test]
+    fn recycler_invalidates_old_pixels_on_same_length_resize() {
+        let mut rec = FrameSnapshotRecycler::default();
+        let mut first = fb_128();
+        first.clear(Color::new(32, 48, 64, 255));
+        drop(rec.snapshot(&first, &DamageSet::full(64, 2, 2, DamageClass::UiPrimitive)));
+
+        let mut resized = FrameBuffer::new(256, 64, PixelFormat::Bgra8);
+        resized.clear(Color::new(1, 2, 3, 255));
+        assert_eq!(first.pixels().len(), resized.pixels().len());
+        assert_eq!(
+            rec.snapshot(&resized, &small_damage()).as_slice(),
+            resized.pixels()
+        );
+        assert!(rec.spare.is_none());
     }
 
     // copy_damage_tiles must copy ONLY the damaged tile region and leave the rest

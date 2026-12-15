@@ -167,7 +167,7 @@ fn boot_and_drive() -> WiringReport {
         shell.tick(16_000);
 
         // 2. Open an application window — drives window class/groups/tree/effects.
-        shell.open_app_window("com.liquide.files");
+        assert!(shell.open_app_window("com.liquide.files").is_some());
 
         // 3. Post a notification — drives the canonical notification daemon.
         let mut notif =

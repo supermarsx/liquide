@@ -27,6 +27,8 @@ pub mod lockfree_queue;
 mod multimon;
 mod paint_state;
 mod render_thread;
+#[doc(hidden)]
+pub use render_thread::FrameSnapshotRecycler;
 mod scene_split;
 mod screenshot;
 mod session_actions;

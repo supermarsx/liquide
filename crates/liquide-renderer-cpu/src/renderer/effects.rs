@@ -414,86 +414,92 @@ impl SoftwareRenderer {
     }
 
     /// Render a Filter scene node.
-    pub(crate) fn render_filter_node(&mut self, node: &FlatNode, fb: &mut FrameBuffer) {
-        let bounds = node.absolute_bounds;
-        let opacity = node.opacity;
-
-        if let SceneNodeKind::Filter { filters } = node.kind_ref() {
-            use liquide_compositor::scene::FilterSpec;
-            for filter in filters {
-                match filter {
-                    FilterSpec::Blur { radius } => {
-                        let r = (*radius as u32).min(40);
-                        if r > 0 {
-                            crate::blur::blur_region(fb, bounds, r);
-                        }
+    pub(crate) fn apply_filters(
+        &mut self,
+        filters: &[liquide_compositor::scene::FilterSpec],
+        bounds: Rect,
+        opacity: f32,
+        fb: &mut FrameBuffer,
+    ) {
+        use liquide_compositor::scene::FilterSpec;
+        for filter in filters {
+            match filter {
+                FilterSpec::Blur { radius } => {
+                    let r = (*radius as u32).min(40);
+                    if r > 0 {
+                        crate::blur::blur_region(fb, bounds, r);
                     }
-                    FilterSpec::Brightness(b) => {
-                        crate::filter::PixelFilter::Brightness(*b).apply(fb, bounds);
+                }
+                FilterSpec::Brightness(b) => {
+                    crate::filter::PixelFilter::Brightness(*b).apply(fb, bounds);
+                }
+                FilterSpec::Contrast(c) => {
+                    crate::filter::PixelFilter::Contrast(*c).apply(fb, bounds);
+                }
+                FilterSpec::Saturate(s) => {
+                    crate::filter::PixelFilter::Saturate(*s).apply(fb, bounds);
+                }
+                FilterSpec::HueRotate(deg) => {
+                    crate::filter::PixelFilter::HueRotate(*deg).apply(fb, bounds);
+                }
+                FilterSpec::Grayscale(amount) => {
+                    if *amount >= 0.99 {
+                        crate::filter::PixelFilter::Grayscale.apply(fb, bounds);
+                    } else {
+                        crate::filter::PixelFilter::Saturate(1.0 - amount).apply(fb, bounds);
                     }
-                    FilterSpec::Contrast(c) => {
-                        crate::filter::PixelFilter::Contrast(*c).apply(fb, bounds);
+                }
+                FilterSpec::Sepia(amount) => {
+                    if *amount >= 0.99 {
+                        crate::filter::PixelFilter::Sepia.apply(fb, bounds);
+                    } else if *amount > 0.001 {
+                        crate::filter::PixelFilter::ColorMatrix(partial_sepia_matrix(*amount))
+                            .apply(fb, bounds);
                     }
-                    FilterSpec::Saturate(s) => {
-                        crate::filter::PixelFilter::Saturate(*s).apply(fb, bounds);
+                }
+                FilterSpec::Invert(amount) => {
+                    if *amount >= 0.99 {
+                        crate::filter::PixelFilter::Invert.apply(fb, bounds);
+                    } else if *amount > 0.001 {
+                        crate::filter::PixelFilter::ColorMatrix(partial_invert_matrix(*amount))
+                            .apply(fb, bounds);
                     }
-                    FilterSpec::HueRotate(deg) => {
-                        crate::filter::PixelFilter::HueRotate(*deg).apply(fb, bounds);
+                }
+                FilterSpec::Opacity(o) => {
+                    crate::filter::PixelFilter::Opacity(*o).apply(fb, bounds);
+                }
+                FilterSpec::DropShadow {
+                    offset_x,
+                    offset_y,
+                    blur,
+                    color,
+                } => {
+                    let shadow_color = Color::new(
+                        color.r,
+                        color.g,
+                        color.b,
+                        (color.a as f32 * opacity + 0.5) as u8,
+                    );
+                    let params = ShadowParams {
+                        surface_rect: bounds,
+                        corner_radius: 0.0,
+                        spread: 0.0,
+                        blur_radius: (*blur as u32).min(40),
+                        offset_x: *offset_x,
+                        offset_y: *offset_y,
+                        shadow_color,
+                    };
+                    if let Some(mask) =
+                        BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
+                    {
+                        BoxShadow::composite_shadow_mask(fb, &mask);
                     }
-                    FilterSpec::Grayscale(amount) => {
-                        if *amount >= 0.99 {
-                            crate::filter::PixelFilter::Grayscale.apply(fb, bounds);
-                        } else {
-                            crate::filter::PixelFilter::Saturate(1.0 - amount).apply(fb, bounds);
-                        }
-                    }
-                    FilterSpec::Sepia(amount) => {
-                        if *amount >= 0.99 {
-                            crate::filter::PixelFilter::Sepia.apply(fb, bounds);
-                        } else if *amount > 0.001 {
-                            crate::filter::PixelFilter::ColorMatrix(partial_sepia_matrix(*amount))
-                                .apply(fb, bounds);
-                        }
-                    }
-                    FilterSpec::Invert(amount) => {
-                        if *amount >= 0.99 {
-                            crate::filter::PixelFilter::Invert.apply(fb, bounds);
-                        } else if *amount > 0.001 {
-                            crate::filter::PixelFilter::ColorMatrix(partial_invert_matrix(*amount))
-                                .apply(fb, bounds);
-                        }
-                    }
-                    FilterSpec::Opacity(o) => {
-                        crate::filter::PixelFilter::Opacity(*o).apply(fb, bounds);
-                    }
-                    FilterSpec::DropShadow {
-                        offset_x,
-                        offset_y,
-                        blur,
-                        color,
-                    } => {
-                        let shadow_color = Color::new(
-                            color.r,
-                            color.g,
-                            color.b,
-                            (color.a as f32 * opacity + 0.5) as u8,
-                        );
-                        let params = ShadowParams {
-                            surface_rect: bounds,
-                            corner_radius: 0.0,
-                            spread: 0.0,
-                            blur_radius: (*blur as u32).min(40),
-                            offset_x: *offset_x,
-                            offset_y: *offset_y,
-                            shadow_color,
-                        };
-                        if let Some(mask) =
-                            BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
-                        {
-                            BoxShadow::composite_shadow_mask(fb, &mask);
-                        }
-                    }
-                    FilterSpec::Url(_) => {} // SVG filter refs unsupported
+                }
+                FilterSpec::Url(_) => {
+                    static WARNED: std::sync::Once = std::sync::Once::new();
+                    WARNED.call_once(|| {
+                        tracing::warn!("Unresolved SVG filter reference; keeping source pixels")
+                    });
                 }
             }
         }
@@ -980,6 +986,50 @@ mod tests {
             corner_radius: (0.0, 0.0, 0.0, 0.0),
             clip_radius: (0.0, 0.0, 0.0, 0.0),
         }
+    }
+
+    #[test]
+    fn cpu_filter_group_touches_source_pixels_not_backdrop_or_later_siblings() {
+        use liquide_compositor::scene::FilterSpec;
+
+        let mut renderer = SoftwareRenderer::new();
+        let mut fb = FrameBuffer::new(8, 8, PixelFormat::Bgra8);
+        let all = Rect::new(0.0, 0.0, 8.0, 8.0);
+        let group = Rect::new(1.0, 1.0, 6.0, 6.0);
+        let node = |id, bounds, kind: SceneNodeKind| {
+            let mut n = glass_node(id, bounds, 0);
+            n.kind = kind.into();
+            n
+        };
+        let background = Color::new(20, 40, 100, 255);
+        let source = Color::new(200, 80, 60, 255);
+        let sibling = Color::new(15, 70, 130, 255);
+        let nodes = [
+            node(1, all, SceneNodeKind::Background { color: background }),
+            node(2, group, SceneNodeKind::FilterGroup { filters: None }),
+            node(
+                3,
+                Rect::new(3.0, 3.0, 2.0, 2.0),
+                SceneNodeKind::Background { color: source },
+            ),
+            node(
+                4,
+                group,
+                SceneNodeKind::FilterGroup {
+                    filters: Some(vec![FilterSpec::Opacity(0.0)]),
+                },
+            ),
+            node(
+                5,
+                Rect::new(4.0, 4.0, 1.0, 1.0),
+                SceneNodeKind::Background { color: sibling },
+            ),
+        ];
+        renderer.render_nodes_in_order(&nodes, &mut fb, None);
+        assert_eq!(fb.get_pixel(0, 0), background);
+        assert_eq!(fb.get_pixel(2, 2), background);
+        assert_eq!(fb.get_pixel(3, 3), background);
+        assert_eq!(fb.get_pixel(4, 4), sibling);
     }
 
     /// Spin until the worker has delivered enough blurs to reach `target`

@@ -64,6 +64,7 @@ impl DesktopPipeline {
             group_opacity_start_idx: Option<usize>,
             /// Reserved z for the layer node so it sorts BEFORE the subtree's draws.
             group_opacity_start_z: Option<u32>,
+            filter_group: Option<(usize, u32, Vec<liquide_compositor::scene::FilterSpec>)>,
         }
 
         impl Default for PipelineState {
@@ -80,6 +81,7 @@ impl DesktopPipeline {
                     group_opacity: None,
                     group_opacity_start_idx: None,
                     group_opacity_start_z: None,
+                    filter_group: None,
                 }
             }
         }
@@ -309,32 +311,43 @@ impl DesktopPipeline {
                 // ── New state ops: filter, backdrop-filter, mask, save/restore ──
                 DisplayItem::PushFilter { filters } => {
                     stack.push(current.clone());
-                    // Emit a Filter scene node so the renderer can apply CSS filter effects
-                    if !filters.is_empty() {
-                        let filter_specs = filters
-                            .iter()
-                            .filter_map(|f| filter_op_to_spec(f))
-                            .collect::<Vec<_>>();
-                        if !filter_specs.is_empty() {
-                            let id = self.alloc_id();
-                            let filter_bounds = current
-                                .clip
-                                .unwrap_or(CRect::new(0.0, 0.0, 99999.0, 99999.0));
-                            let node = SceneNode::new(
-                                id,
-                                SceneNodeKind::Filter {
-                                    filters: filter_specs,
-                                },
-                                NodeProperties::new(filter_bounds).with_z_order(z),
-                            );
-                            nodes.push(node);
-                            z += 1;
-                        }
+                    let specs: Vec<_> = filters.iter().filter_map(filter_op_to_spec).collect();
+                    current.filter_group = (!specs.is_empty()).then_some((nodes.len(), z, specs));
+                    if current.filter_group.is_some() {
+                        z += 1;
                     }
                 }
                 DisplayItem::PopFilter => {
+                    let group = current.filter_group.take();
                     if let Some(prev) = stack.pop() {
                         current = prev;
+                    }
+                    if let Some((start, start_z, filters)) = group
+                        && let Some(bounds) = union_bounds(&nodes[start..])
+                    {
+                        let halo = filter_halo(&filters);
+                        let bounds = CRect::new(
+                            bounds.x - halo,
+                            bounds.y - halo,
+                            bounds.width + halo * 2.0,
+                            bounds.height + halo * 2.0,
+                        );
+                        nodes.insert(
+                            start,
+                            SceneNode::new(
+                                self.alloc_id(),
+                                SceneNodeKind::FilterGroup { filters: None },
+                                NodeProperties::new(bounds).with_z_order(start_z),
+                            ),
+                        );
+                        nodes.push(SceneNode::new(
+                            self.alloc_id(),
+                            SceneNodeKind::FilterGroup {
+                                filters: Some(filters),
+                            },
+                            NodeProperties::new(bounds).with_z_order(z),
+                        ));
+                        z += 1;
                     }
                 }
 
@@ -1116,6 +1129,23 @@ impl DesktopPipeline {
             }
         }
     }
+}
+
+fn filter_halo(filters: &[liquide_compositor::scene::FilterSpec]) -> f32 {
+    use liquide_compositor::scene::FilterSpec;
+    filters
+        .iter()
+        .map(|f| match f {
+            FilterSpec::Blur { radius } => radius.clamp(0.0, 40.0).ceil(),
+            FilterSpec::DropShadow {
+                offset_x,
+                offset_y,
+                blur,
+                ..
+            } => offset_x.abs().max(offset_y.abs()).ceil() + blur.clamp(0.0, 40.0).ceil(),
+            _ => 0.0,
+        })
+        .sum()
 }
 
 /// Smallest rect (in the bridge's emit coordinate space) that contains every

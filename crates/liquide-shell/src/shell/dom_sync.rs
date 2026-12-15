@@ -1615,6 +1615,13 @@ impl Shell {
                 );
                 self.app_widget_hosts.insert(st.id, host);
                 self.app_widget_sigs.insert(st.id, st.sig);
+            } else if let Some(host) = self.app_widget_hosts.get_mut(&st.id) {
+                crate::app_widgets::sync_live_labels(
+                    &st.model.root,
+                    st.id.0,
+                    host,
+                    &mut self.desktop_dom.doc,
+                );
             }
         }
 
@@ -1895,6 +1902,8 @@ impl Shell {
                 ctx.set("pos_left", &format!("{}px", menu_bounds.x.round() as i32));
                 ctx.set("pos_top", &format!("{}px", menu_bounds.y.round() as i32));
                 self.apply_overlay_template("app-menu", "app-menu", &ctx);
+                self.desktop_dom
+                    .set_menu_hover("app-menu", self.app_menu_hover_index);
             } else {
                 self.remove_overlay("app-menu");
                 self.template_cache.remove("app-menu");

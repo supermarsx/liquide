@@ -114,7 +114,8 @@ pub fn layout_positioned<TM: TextMeasurer + ?Sized, IM: ImageMeasurer + ?Sized>(
     // are explicit, because we need the resulting position to know where the
     // element would have been placed in normal flow.  That in-flow position
     // is used as the base for sticky clamping.
-    let needs_intrinsic = width.is_none() && !(left.is_some() && right.is_some());
+    let needs_intrinsic_width = width.is_none() && !(left.is_some() && right.is_some());
+    let needs_intrinsic_height = height.is_none() && !(top.is_some() && bottom.is_some());
 
     // For shrink-to-fit sizing, compute the available width based on which
     // offsets are specified, then use fit-content (CSS 2.1 §10.3.7):
@@ -123,7 +124,7 @@ pub fn layout_positioned<TM: TextMeasurer + ?Sized, IM: ImageMeasurer + ?Sized>(
     // Apply min-width / max-width constraints early so the intrinsic layout
     // pass uses the correct constrained width (otherwise children are laid
     // out at the unconstrained width and overflow after clamping).
-    let shrink_to_fit_w = if needs_intrinsic {
+    let shrink_to_fit_w = if needs_intrinsic_width {
         let available = match (left, right) {
             (Some(l), _) => cb.width - l,
             (_, Some(r)) => cb.width - r,
@@ -162,9 +163,23 @@ pub fn layout_positioned<TM: TextMeasurer + ?Sized, IM: ImageMeasurer + ?Sized>(
     // children to measure content and determine the normal-flow position.
     // When shrink-to-fit applies, use the computed shrink-to-fit width instead
     // of the full containing block width so the layout produces correctly sized boxes.
-    let intrinsic_box = if needs_intrinsic || is_sticky {
-        let layout_w = shrink_to_fit_w.unwrap_or(cb.width);
-        Some(crate::block::layout_block(
+    let intrinsic_box = if needs_intrinsic_width || needs_intrinsic_height || is_sticky {
+        // An explicitly wide popup still needs its children's natural
+        // height. Without this pass it collapses to zero height and can clip
+        // every row, even though its children have layout boxes.
+        let stretched_width = match (width, left, right) {
+            (None, Some(left), Some(right)) => Some(cb.width - left - right),
+            _ => None,
+        };
+        let layout_w = shrink_to_fit_w.or(stretched_width).unwrap_or(cb.width).max(0.0);
+        let layout = if style.is_flex_container() && !is_sticky {
+            crate::flex::layout_flex::<TM, IM>
+        } else if style.is_grid_container() && !is_sticky {
+            crate::grid::layout_grid::<TM, IM>
+        } else {
+            crate::block::layout_block::<TM, IM>
+        };
+        Some(layout(
             doc,
             node_id,
             styles,
@@ -331,7 +346,7 @@ pub fn layout_positioned<TM: TextMeasurer + ?Sized, IM: ImageMeasurer + ?Sized>(
 
     // ── Create (or reuse) the positioned box ────────────────────────────
     //
-    // When an intrinsic-measurement pass ran (`needs_intrinsic`/sticky), it
+    // When an intrinsic-measurement pass ran (auto-sized/sticky), it
     // already allocated a box for `node_id` via `layout_block`, with the
     // element's children laid out in local coordinates.  We REUSE that box as
     // the canonical positioned box rather than allocating a second one and

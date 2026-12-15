@@ -298,7 +298,7 @@ impl Painter {
             let ops: Vec<FilterOp> = style
                 .filter
                 .iter()
-                .filter_map(|f| filter_spec_to_op(f))
+                .filter_map(|f| filter_spec_to_op(f, doc, layout_box.node))
                 .collect();
             if !ops.is_empty() {
                 list.push(DisplayItem::PushFilter { filters: ops });

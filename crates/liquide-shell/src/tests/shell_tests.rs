@@ -913,7 +913,7 @@ mod fg_text_input {
         shell.cursor_blink_on = true;
         shell.cursor_blink_time_us = u64::MAX;
         // Mirror the e5 scenario: open the Files app (first dock item) window.
-        let id = shell.open_app_window("com.liquide.files");
+        let id = shell.open_fixture_app_window("com.liquide.files");
         let _ = shell.set_focus(id);
         for key in [KeyCode::H, KeyCode::E, KeyCode::L, KeyCode::L, KeyCode::O] {
             shell.handle_platform_event(&type_key(key, Modifiers::new()));

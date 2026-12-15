@@ -121,6 +121,11 @@ struct ClipScope {
     snapshot: Vec<Color>,
 }
 
+struct FilterGroupScope {
+    layer: Option<LayerScope>,
+    opacity_layer_depth: usize,
+}
+
 /// An OPEN isolated render layer (group opacity / isolation).
 ///
 /// A `RenderLayer { isolate: true }` scene node marks the start of a compositing
@@ -355,6 +360,7 @@ pub struct SoftwareRenderer {
     /// underneath it (the pre-t149 flat mask zeroed those too). Each entry holds the
     /// scope identity (to pair begin↔apply) plus the snapshot window + pixels.
     clip_scopes: Vec<ClipScope>,
+    filter_groups: Vec<FilterGroupScope>,
     /// Stack of OPEN isolated render layers (group opacity / isolation). A
     /// `RenderLayer { isolate: true }` with group opacity < 1 opens a layer here:
     /// the backdrop under the layer window is snapshotted and the window cleared
@@ -445,6 +451,7 @@ impl SoftwareRenderer {
             prewarmed_fonts: std::collections::HashSet::new(),
             active_blend_mode: BlendMode::SrcOver,
             clip_scopes: Vec::new(),
+            filter_groups: Vec::new(),
             layer_scopes: Vec::new(),
             cursor_theme: cursors::CursorTheme::default(),
             raster_clip: None,
@@ -1384,6 +1391,7 @@ impl SoftwareRenderer {
         // markers are balanced within a frame; clearing here also guards against
         // an unbalanced list leaking a snapshot into the next frame.
         self.clip_scopes.clear();
+        self.filter_groups.clear();
         // Likewise start with no open render layers; any opened during the walk
         // are drained (composited) by `finish_layers` after the loop.
         self.layer_scopes.clear();
@@ -1401,8 +1409,8 @@ impl SoftwareRenderer {
             // bounds confined to the active raster clip — outside the clip
             // nothing is written anyway) is ENTIRELY covered by the union of
             // later fully-opaque occluder rects, it is invisible. Skip it.
-            if let Some(test_rect) =
-                occlusion::cullable_paint_rect(node, self.raster_clip)
+            if self.filter_groups.is_empty()
+                && let Some(test_rect) = occlusion::cullable_paint_rect(node, self.raster_clip)
             {
                 if occlusion::is_fully_covered_by_later(test_rect, i, &occluders) {
                     #[cfg(test)]
@@ -1421,6 +1429,11 @@ impl SoftwareRenderer {
         // innermost first, over their saved backdrops. The flat node list has no
         // end-of-layer marker, so layers that were not closed by a later
         // same/shallower layer are closed here at walk end.
+        // An internal producer must balance the markers. Restore any saved
+        // backdrop even if it did not, so an incomplete list cannot erase it.
+        while let Some(group) = self.filter_groups.pop() {
+            self.finish_filter_group(group, &[], fb);
+        }
         self.finish_layers(fb);
     }
 
@@ -1529,6 +1542,7 @@ impl SoftwareRenderer {
             | SceneNodeKind::RenderLayer { .. }
             | SceneNodeKind::ClipPath { .. }
             | SceneNodeKind::Filter { .. }
+            | SceneNodeKind::FilterGroup { .. }
             | SceneNodeKind::BackdropFilter { .. } => None,
             _ => Some(DamageClass::UiPrimitive),
         }
@@ -1720,9 +1734,26 @@ impl SoftwareRenderer {
                 self.render_backdrop_filter_node(node, fb, lod_level, quality_factor);
             }
 
-            SceneNodeKind::Filter { .. } => {
-                self.render_filter_node(node, fb);
+            SceneNodeKind::Filter { filters } => {
+                self.apply_filters(filters, bounds, opacity, fb);
             }
+
+            SceneNodeKind::FilterGroup { filters } => match filters {
+                None => {
+                    let layer = self
+                        .clamped_window(&bounds, fb)
+                        .map(|w| Self::isolate_layer(w, 1.0, fb));
+                    self.filter_groups.push(FilterGroupScope {
+                        layer,
+                        opacity_layer_depth: self.layer_scopes.len(),
+                    });
+                }
+                Some(filters) => {
+                    if let Some(group) = self.filter_groups.pop() {
+                        self.finish_filter_group(group, filters, fb);
+                    }
+                }
+            },
 
             SceneNodeKind::GradientFill { gradient } => {
                 self.render_gradient(fb, bounds, gradient, opacity, node.corner_radius);
@@ -1976,13 +2007,27 @@ impl SoftwareRenderer {
 
         // Close any open layers that this new layer is NOT nested inside (their
         // content has ended). Containment is by pixel window.
-        while let Some(top) = self.layer_scopes.last() {
+        let floor = self
+            .filter_groups
+            .last()
+            .map_or(0, |g| g.opacity_layer_depth);
+        while self.layer_scopes.len() > floor
+            && let Some(top) = self.layer_scopes.last()
+        {
             if window_contains(top.window, window) {
                 break;
             }
             self.close_top_layer(fb);
         }
+        self.layer_scopes
+            .push(Self::isolate_layer(window, opacity, fb));
+    }
 
+    fn isolate_layer(
+        window: (u32, u32, u32, u32),
+        opacity: f32,
+        fb: &mut FrameBuffer,
+    ) -> LayerScope {
         let (x0, y0, x1, y1) = window;
         let w = (x1 - x0) as usize;
         let h = (y1 - y0) as usize;
@@ -2004,11 +2049,11 @@ impl SoftwareRenderer {
                 fb.set_pixel(x, y, clear);
             }
         }
-        self.layer_scopes.push(LayerScope {
+        LayerScope {
             window,
             backdrop,
             opacity: opacity.clamp(0.0, 1.0),
-        });
+        }
     }
 
     /// Close (composite) the top open layer: blend the layer's merged content over
@@ -2018,6 +2063,31 @@ impl SoftwareRenderer {
         let Some(scope) = self.layer_scopes.pop() else {
             return;
         };
+        Self::composite_isolated_layer(scope, fb);
+    }
+
+    fn finish_filter_group(
+        &mut self,
+        group: FilterGroupScope,
+        filters: &[liquide_compositor::scene::FilterSpec],
+        fb: &mut FrameBuffer,
+    ) {
+        while self.layer_scopes.len() > group.opacity_layer_depth {
+            self.close_top_layer(fb);
+        }
+        if let Some(layer) = group.layer {
+            let (x0, y0, x1, y1) = layer.window;
+            let bounds = Rect::new(x0 as f32, y0 as f32, (x1 - x0) as f32, (y1 - y0) as f32);
+            // Spatial filters must only read/write the isolated pixels; the
+            // surrounding framebuffer is the backdrop, not SourceGraphic.
+            let prev = rasterizer::set_write_scissor(Some(bounds));
+            self.apply_filters(filters, bounds, 1.0, fb);
+            rasterizer::set_write_scissor(prev);
+            Self::composite_isolated_layer(layer, fb);
+        }
+    }
+
+    fn composite_isolated_layer(scope: LayerScope, fb: &mut FrameBuffer) {
         let (x0, y0, x1, _y1) = scope.window;
         let w = (x1 - x0) as usize;
         for y in y0..scope.window.3 {

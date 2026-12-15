@@ -1331,22 +1331,6 @@ impl Shell {
         flipped
     }
 
-    /// Construct + register the real app view for a freshly opened window via
-    /// the host factory, if one is installed and backs `app_id` (t70-s6).
-    pub(crate) fn install_app_view(&mut self, wid: WindowId, app_id: &str) {
-        if self.app_views.contains_key(&wid) {
-            return;
-        }
-        let Some(factory) = self.app_view_factory.take() else {
-            return;
-        };
-        let view = factory(app_id);
-        self.app_view_factory = Some(factory);
-        if let Some(view) = view {
-            self.register_app_view(wid, view);
-        }
-    }
-
     /// Map a `KeyCode` to a lowercase character for text input.
     pub(crate) fn keycode_to_char(key: liquide_input::keyboard::KeyCode) -> Option<char> {
         use liquide_input::keyboard::KeyCode;

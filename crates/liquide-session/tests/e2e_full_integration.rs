@@ -20,7 +20,7 @@ fn full_workflow_app_window_dock_devtools() {
     devtools.set_screen_size(1920.0, 1080.0);
 
     // --- Step 1: Open an app window ---
-    let wid = shell.open_app_window("com.liquide.terminal");
+    let wid = shell.open_fixture_app_window("com.liquide.terminal");
     let win = shell.window(wid).expect("terminal window should exist");
     assert_eq!(win.app_id, "com.liquide.terminal");
     assert!(win.visible);
@@ -94,9 +94,9 @@ fn multiple_apps_tracked_in_dock() {
     let mut shell = new_shell();
 
     // Open windows for different apps using open_app_window which updates dock
-    let w_terminal = shell.open_app_window("com.liquide.terminal");
-    let w_browser = shell.open_app_window("com.liquide.browser");
-    let w_files = shell.open_app_window("com.liquide.files");
+    let w_terminal = shell.open_fixture_app_window("com.liquide.terminal");
+    let w_browser = shell.open_fixture_app_window("com.liquide.browser");
+    let w_files = shell.open_fixture_app_window("com.liquide.files");
 
     assert_eq!(shell.window_count(), 3);
 
@@ -322,7 +322,7 @@ fn focused_window_has_higher_z_in_scene() {
 #[test]
 fn dom_tree_has_content_after_app_window_open() {
     let mut shell = new_shell();
-    let _wid = shell.open_app_window("com.liquide.terminal");
+    let _wid = shell.open_fixture_app_window("com.liquide.terminal");
     let _scene = shell.build_scene();
 
     let doc = shell.document();
@@ -346,7 +346,7 @@ fn dom_tree_has_content_after_app_window_open() {
 #[test]
 fn select_inspector_node_updates_devtools() {
     let mut shell = new_shell();
-    let _wid = shell.open_app_window("com.liquide.terminal");
+    let _wid = shell.open_fixture_app_window("com.liquide.terminal");
     let _scene = shell.build_scene();
 
     let mut devtools = DevToolsPanel::with_defaults();
@@ -376,7 +376,7 @@ fn scene_flattening_includes_all_visible_window_types() {
 
     // Open different types of windows
     let _w_normal = shell.open_window("Normal", bounds);
-    let _w_app = shell.open_app_window("com.liquide.terminal");
+    let _w_app = shell.open_fixture_app_window("com.liquide.terminal");
 
     let scene = shell.build_scene();
     let flat = scene.flatten();

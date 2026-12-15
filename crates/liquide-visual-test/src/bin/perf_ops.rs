@@ -44,7 +44,7 @@
 //!   | `clear_damage_tiles` + `render_live(LiveFull)`     | `SoftwareRenderer::render_live(LiveFull)`         |
 //!   | `framebuf.content_hash_damaged(&damage)`           | `FrameBuffer::content_hash_damaged` (same call)   |
 //!   | `tile_hash_tracker.trim_damage(…)`                 | `DamageTracker::compute_damage_for_candidates`*   |
-//!   | `snapshot_recycler.snapshot(framebuf,&damage)`     | reconstructed `Arc` damage-sized snapshot below   |
+//!   | `snapshot_recycler.snapshot(framebuf,&damage)`     | production snapshot recycler with a held frame   |
 //!   | `damage_present_rects(Some(&damage),…)`            | reproduced verbatim below                         |
 //!
 //!   (*) `DamageTracker::compute_damage_for_candidates` is the PUBLIC compositor
@@ -52,7 +52,7 @@
 //!   are t90 Lever 2: damage-scoped CRC-32C re-hash of only the candidate tiles).
 //!
 //! Where a private worker helper is reproduced (`precomputed_damage_to_tiles`,
-//! `damage_present_rects`, `retained_flatten_into`, the snapshot recycler), it is
+//! `damage_present_rects`, `retained_flatten_into`), it is
 //! a byte-faithful copy kept in lock-step with the cited render_thread.rs source.
 //!
 //! ### Approximations stated explicitly
@@ -78,6 +78,8 @@
 //! A debug build prints a loud warning; its numbers must NOT be quoted as fps.
 
 use std::sync::Arc;
+
+use liquide_session::desktop::FrameSnapshotRecycler;
 use std::time::{Duration, Instant};
 
 use liquide_compositor::damage::{DamageClass, DamageSet, DamageTracker};
@@ -324,76 +326,6 @@ fn clear_damage_tiles(framebuf: &mut FrameBuffer, damage: &DamageSet) {
     }
 }
 
-/// Reconstruction of `FrameSnapshotRecycler::snapshot` (render_thread.rs): hand
-/// the present thread a full-frame pixel snapshot, reusing the previous `Arc`
-/// buffer when uniquely owned and patching only the damaged tiles (a damage-sized
-/// memcpy instead of an 8 MB copy). Same cost profile. PERSISTENT across frames.
-#[derive(Default)]
-struct FrameSnapshotRecycler {
-    prev: Option<Arc<Vec<u8>>>,
-}
-
-impl FrameSnapshotRecycler {
-    fn snapshot(&mut self, framebuf: &FrameBuffer, damage: &DamageSet) -> Arc<Vec<u8>> {
-        let src = framebuf.pixels();
-        let needed = src.len();
-        let reclaimed = self
-            .prev
-            .take()
-            .and_then(|arc| Arc::try_unwrap(arc).ok())
-            .filter(|buf| buf.len() == needed);
-        let full_copy_needed =
-            damage.is_full() || damage_covers_frame(damage, framebuf.width, framebuf.height);
-        let buf = match reclaimed {
-            Some(mut buf) if !full_copy_needed => {
-                copy_damage_tiles(&mut buf, src, framebuf.stride, framebuf.format, damage);
-                buf
-            }
-            Some(mut buf) => {
-                buf.copy_from_slice(src);
-                buf
-            }
-            None => src.to_vec(),
-        };
-        let arc = Arc::new(buf);
-        self.prev = Some(Arc::clone(&arc));
-        arc
-    }
-}
-
-/// Mirror of `copy_damage_tiles` (render_thread.rs).
-fn copy_damage_tiles(
-    dst: &mut [u8],
-    src: &[u8],
-    stride: u32,
-    format: PixelFormat,
-    damage: &DamageSet,
-) {
-    let bpp = format.bytes_per_pixel();
-    let stride_us = stride as usize;
-    let height = if stride_us == 0 { 0 } else { src.len() / stride_us };
-    let width_px = if bpp == 0 { 0 } else { stride / bpp };
-    let mut copy_tile = |tx: u32, ty: u32| {
-        let x0 = tx.saturating_mul(damage.tile_size).min(width_px);
-        let y0 = ty.saturating_mul(damage.tile_size);
-        let x1 = x0.saturating_add(damage.tile_size).min(width_px);
-        let y1 = (y0 + damage.tile_size).min(height as u32);
-        let row_start = (x0 * bpp) as usize;
-        let row_end = (x1 * bpp) as usize;
-        for y in y0..y1 {
-            let base = y as usize * stride_us;
-            let s = base + row_start;
-            let e = base + row_end;
-            if e <= src.len() && e <= dst.len() {
-                dst[s..e].copy_from_slice(&src[s..e]);
-            }
-        }
-    };
-    for tile in &damage.tiles {
-        copy_tile(tile.x, tile.y);
-    }
-}
-
 // ── The PERSISTENT worker state (the t161 fix) ──────────────────────────────
 //
 // Exactly the state `render_full_job` carries across every frame. NEVER reset
@@ -411,8 +343,9 @@ struct WorkerState {
     cached_flat_nodes: Option<Vec<FlatNode>>,
     /// Persistent tile-hash baseline (the t90 Lever 2 trim source).
     tile_hash_tracker: DamageTracker,
-    /// Persistent snapshot recycler (reuses the prior Arc buffer).
     recycler: FrameSnapshotRecycler,
+    /// Simulate the presenter keeping the latest snapshot until a replacement.
+    presented_pixels: Option<Arc<Vec<u8>>>,
 }
 
 impl WorkerState {
@@ -426,6 +359,7 @@ impl WorkerState {
             cached_flat_nodes: None,
             tile_hash_tracker: DamageTracker::new(TILE, WIDTH, HEIGHT),
             recycler: FrameSnapshotRecycler::default(),
+            presented_pixels: None,
         }
     }
 }
@@ -587,7 +521,8 @@ fn live_frame(
         w.tile_hash_tracker
             .compute_damage_for_candidates(&w.fb, &damage, DamageClass::UiPrimitive);
     let damage_for_present = if trimmed.is_empty() { damage.clone() } else { trimmed };
-    let _snapshot = w.recycler.snapshot(&w.fb, &damage_for_present);
+    let snapshot = w.recycler.snapshot(&w.fb, &damage_for_present);
+    w.presented_pixels = Some(snapshot);
     let _present_rects = damage_present_rects(&damage_for_present, WIDTH, HEIGHT);
     let bookkeeping_ms = t_book.elapsed().as_secs_f64() * 1e3;
 
@@ -844,7 +779,7 @@ fn main() {
     });
 
     scenarios.push(Scenario {
-        name: "menu open/close",
+        name: "launcher open/close",
         note: "launcher overlay toggled open/closed; large glass surface enters/leaves scene",
         mutate: Box::new(|s, i| {
             if i % 2 == 0 {

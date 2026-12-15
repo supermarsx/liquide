@@ -16,20 +16,28 @@
 //! canonical `com.liquide.apps.*` constants. The factory accepts BOTH spellings
 //! so registration succeeds regardless of which id the launch path used.
 
+mod calculator;
+
 use liquide_interop::AppView;
 
 /// Build the per-window [`AppView`] for `app_id`, or `None` if this host does
-/// not back the id with a real built-in app (e.g. browser/calculator have no
-/// app crate yet → the shell keeps its placeholder painting for those).
+/// not back the id with a real built-in app (e.g. browser has no
+/// app backend yet).
 pub(super) fn build_app_view(app_id: &str) -> Option<Box<dyn AppView>> {
     match app_id {
+        "com.liquide.calculator" | calculator::APP_ID => {
+            Some(Box::<calculator::Calculator>::default())
+        }
         // Terminal — start a real tab so the PTY/VT grid is live.
         "com.liquide.terminal" | liquide_apps_terminal::TERMINAL_APP_ID => {
             let mut rt = liquide_apps_terminal::TerminalRuntime::new(
                 liquide_apps_terminal::TerminalConfig::default(),
             );
             // Start a real PTY-backed tab so the window has a live VT grid.
-            let _ = rt.new_tab(None);
+            if let Err(error) = rt.new_tab(None) {
+                tracing::warn!(%error, "Terminal PTY could not start");
+                return None;
+            }
             Some(Box::new(rt))
         }
         // Text editor — open an empty document to type into.
@@ -93,7 +101,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn factory_backs_all_six_apps_by_short_id() {
+    fn factory_backs_all_apps_by_short_id() {
         for id in [
             "com.liquide.terminal",
             "com.liquide.text-editor",
@@ -101,6 +109,7 @@ mod tests {
             "com.liquide.settings",
             "com.liquide.taskmanager",
             "com.liquide.software-center",
+            "com.liquide.calculator",
         ] {
             let view = build_app_view(id);
             assert!(view.is_some(), "factory should back {id}");
@@ -108,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn factory_backs_all_six_apps_by_canonical_id() {
+    fn factory_backs_all_apps_by_canonical_id() {
         for id in [
             liquide_apps_terminal::TERMINAL_APP_ID,
             liquide_apps_text_editor::APP_ID,
@@ -116,6 +125,7 @@ mod tests {
             liquide_apps_settings::SETTINGS_APP_ID,
             liquide_apps_task_manager::APP_ID,
             liquide_apps_software_center::APP_ID,
+            calculator::APP_ID,
         ] {
             assert!(build_app_view(id).is_some(), "factory should back {id}");
         }
@@ -124,7 +134,40 @@ mod tests {
     #[test]
     fn factory_returns_none_for_unbacked_app() {
         assert!(build_app_view("com.liquide.browser").is_none());
-        assert!(build_app_view("com.liquide.calculator").is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn production_terminal_returns_real_conpty_output_on_windows() {
+        use liquide_interop::AppKey;
+        use std::time::{Duration, Instant};
+
+        let mut shell = liquide_shell::Shell::new(960.0, 540.0);
+        shell.set_app_view_factory(Box::new(build_app_view));
+        let window = shell
+            .open_app_window("com.liquide.terminal")
+            .expect("production Terminal starts");
+        let view = shell.app_view_mut(window).expect("live app view");
+        assert!(view.handle_text("set LD_SMOKE=PTY_123"));
+        assert!(view.handle_key(&AppKey::Enter));
+        assert!(view.handle_text("echo LIQUIDE_%LD_SMOKE%"));
+        assert!(view.handle_key(&AppKey::Enter));
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < deadline {
+            view.tick();
+            if view
+                .content_view(80, 24)
+                .rows
+                .iter()
+                .any(|row| row.text.trim() == "LIQUIDE_PTY_123")
+            {
+                let _ = view.handle_text("exit");
+                let _ = view.handle_key(&AppKey::Enter);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("ConPTY did not return the expanded command output");
     }
 
     #[test]

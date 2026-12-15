@@ -1788,22 +1788,13 @@ fn macos_dropdown_menu_is_dark_translucent_with_graphite_hover() {
     );
 }
 
-/// Menu PAINT == HIT: each painted `<menu-item>` row must be exactly as tall as
-/// the value the menu hit-test arithmetic reads (`--menu-item-height`), so the
-/// Nth painted row's box lines up with the Nth click zone. The split menus.css
-/// paints `menu-item { height: var(--menu-item-height) }` precisely so the
-/// painted row tracks the token the hit-test divides by (events.rs:
-/// `idx = rel_y / menu_item_height`).
-///
-/// TEETH: paint the row at a fixed height that diverges from
-/// `--menu-item-height` (the drift §0.4 warns about) and this goes RED — the
-/// painted box no longer matches the click zone.
+/// The default menu theme still uses its row-height token; input targets
+/// the actual layout and does not require themes to preserve this height.
 #[test]
-fn macos_menu_item_painted_height_matches_hit_test_token() {
+fn macos_menu_item_painted_height_matches_theme_token() {
     let mut pipeline = macos_dark_chrome_pipeline();
 
-    // The value the hit-test reads (accessors.rs::menu_item_height →
-    // resolve_css_length_var("--menu-item-height")).
+    // Resolve the default row-height token from the live stylesheet.
     let token = pipeline
         .style_engine
         .resolve_variable("--menu-item-height")
@@ -1832,9 +1823,7 @@ fn macos_menu_item_painted_height_matches_hit_test_token() {
 
     assert!(
         (painted_h - token).abs() <= 1.0,
-        "PAINT must equal HIT: the painted menu-item row height ({painted_h}) must \
-         match the hit-test token --menu-item-height ({token}); a mismatch drifts \
-         the Nth click zone away from the Nth painted row (§0.4)"
+        "Default painted row height ({painted_h}) must match --menu-item-height ({token})"
     );
 }
 
@@ -1875,6 +1864,45 @@ fn macos_dialog_and_popover_carry_dark_vibrancy_material() {
              got backdrop_filter={:?} blur_radius={}",
             style.backdrop_filter,
             style.x_blur_radius
+        );
+    }
+}
+
+#[test]
+fn liquid_glass_launcher_children_fit_the_padded_panel() {
+    let mut pipeline = DesktopPipeline::new(&PipelineConfig {
+        width: 1280.0,
+        height: 720.0,
+        ..PipelineConfig::default()
+    });
+    pipeline.add_base_layer(VARIABLES_CSS);
+    pipeline.add_base_layer(COMPONENTS_CSS);
+    pipeline.add_base_layer(WIDGETS_CSS);
+    pipeline.add_base_layer(include_str!("../../../../assets/themes/components/launcher.css"));
+    pipeline.set_theme(theme_loader::default_liquid_glass_css());
+    let mut desktop = DesktopDocument::from_html(
+        r#"<launcher-overlay id="launcher-overlay"><launcher id="shell-launcher">
+          <launcher-search id="launcher-search"><launcher-search-placeholder>Search applications...</launcher-search-placeholder></launcher-search>
+          <launcher-results id="launcher-results">
+            <launcher-item id="selected-item" class="selected"><launcher-item-label>Files</launcher-item-label></launcher-item>
+            <launcher-item><launcher-item-label>Terminal</launcher-item-label></launcher-item>
+          </launcher-results>
+        </launcher></launcher-overlay>"#,
+    );
+    let (output, _) = pipeline.run(&mut desktop.doc, 16.0);
+    let bounds = |id| {
+        let node = desktop.doc.get_element_by_id(id).expect("launcher element");
+        let box_id = output.layout.find_box_id_by_node(node).expect("laid-out element");
+        output.layout.absolute_border_rect(box_id)
+    };
+    let panel = bounds("shell-launcher");
+    assert!(panel.width >= 400.0, "expected the full launcher panel: {panel:?}");
+    for id in ["launcher-search", "launcher-results", "selected-item"] {
+        let child = bounds(id);
+        assert!(child.width > 0.0 && child.height > 0.0, "{id} must be visible");
+        assert!(
+            child.x >= panel.x && child.right() <= panel.right(),
+            "{id} overflows panel: {child:?} outside {panel:?}"
         );
     }
 }

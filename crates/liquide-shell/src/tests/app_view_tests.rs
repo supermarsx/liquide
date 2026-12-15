@@ -113,7 +113,7 @@ fn scene_texts(shell: &mut Shell) -> Vec<String> {
 #[test]
 fn registered_app_view_paints_real_content_not_placeholder() {
     let mut shell = Shell::new(1280.0, 720.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     let state = Arc::new(Mutex::new(FakeAppState::default()));
     shell.register_app_view(id, Box::new(FakeApp::new(state)));
     assert!(shell.has_app_view(id));
@@ -132,7 +132,7 @@ fn registered_app_view_paints_real_content_not_placeholder() {
 #[test]
 fn typing_reaches_registered_app_model_and_repaints() {
     let mut shell = Shell::new(1280.0, 720.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     let _ = shell.set_focus(id);
     let state = Arc::new(Mutex::new(FakeAppState::default()));
     shell.register_app_view(id, Box::new(FakeApp::new(state.clone())));
@@ -153,7 +153,7 @@ fn typing_reaches_registered_app_model_and_repaints() {
 #[test]
 fn non_printable_keys_reach_registered_app() {
     let mut shell = Shell::new(1280.0, 720.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     let _ = shell.set_focus(id);
     let state = Arc::new(Mutex::new(FakeAppState::default()));
     shell.register_app_view(id, Box::new(FakeApp::new(state.clone())));
@@ -170,7 +170,7 @@ fn non_printable_keys_reach_registered_app() {
 #[test]
 fn close_window_drops_app_view() {
     let mut shell = Shell::new(1280.0, 720.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     shell.register_app_view(id, Box::new(FakeApp::new(Arc::new(Mutex::new(FakeAppState::default())))));
     assert!(shell.has_app_view(id));
     let _ = shell.close_window(id);
@@ -190,11 +190,26 @@ fn factory_constructs_and_registers_on_open() {
         }
     }));
     // Opening the backed app constructs + registers the view automatically.
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_app_window("com.liquide.terminal").expect("real view opened");
     assert!(shell.has_app_view(id), "factory should auto-register on open");
-    // An unbacked app gets no view (falls back to placeholder painting).
-    let other = shell.open_app_window("com.liquide.browser");
-    assert!(!shell.has_app_view(other));
+    // An unbacked app must not produce either a window or a running marker.
+    let before = shell.windows.len();
+    assert!(shell.open_app_window("com.liquide.browser").is_none());
+    assert_eq!(shell.windows.len(), before);
+}
+
+#[test]
+fn denied_app_launch_never_calls_factory_or_adds_window() {
+    let mut shell = Shell::new(1280.0, 720.0);
+    let id = "com.liquide.terminal";
+    shell.sandbox_manager.register_app(id.to_string());
+    shell.sandbox_manager.with_sandbox_mut(id, |sandbox| {
+        sandbox.deny_window_creation_for_test();
+    });
+    shell.set_app_view_factory(Box::new(|_| panic!("denied launch called factory")));
+    assert!(shell.open_app_window(id).is_none());
+    assert!(shell.windows.is_empty());
+    assert!(!shell.dock.items().iter().any(|item| item.app_id == id && item.running_window_count > 0));
 }
 
 #[test]
@@ -204,11 +219,11 @@ fn tick_is_called_per_app_window_and_drains_async_echo() {
     let mut shell = Shell::new(1280.0, 720.0);
 
     // Two distinct windows (distinct app_ids) so `tick` must run per-window.
-    let id_a = shell.open_app_window("com.liquide.terminal");
+    let id_a = shell.open_fixture_app_window("com.liquide.terminal");
     let state_a = Arc::new(Mutex::new(FakeAppState::default()));
     shell.register_app_view(id_a, Box::new(FakeApp::new(state_a.clone())));
 
-    let id_b = shell.open_app_window("com.liquide.files");
+    let id_b = shell.open_fixture_app_window("com.liquide.files");
     let state_b = Arc::new(Mutex::new(FakeAppState::default()));
     shell.register_app_view(id_b, Box::new(FakeApp::new(state_b.clone())));
     assert_ne!(id_a, id_b, "distinct apps open distinct windows");
@@ -245,7 +260,7 @@ fn tick_is_called_per_app_window_and_drains_async_echo() {
 fn without_factory_open_keeps_placeholder() {
     // No factory installed → legacy placeholder painting still works.
     let mut shell = Shell::new(1280.0, 720.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     assert!(!shell.has_app_view(id));
     let texts = scene_texts(&mut shell);
     assert!(

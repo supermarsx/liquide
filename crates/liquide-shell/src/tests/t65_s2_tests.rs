@@ -334,7 +334,7 @@ fn magnifier_and_zoom() {
 #[test]
 fn title_bar_menu_opens_for_focused_window() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let _id = shell.open_app_window("com.liquide.terminal");
+    let _id = shell.open_fixture_app_window("com.liquide.terminal");
     assert!(shell.execute_action(&ShellAction::TitleBarMenu));
     assert!(
         shell.app_menu_open.is_some(),
@@ -345,7 +345,7 @@ fn title_bar_menu_opens_for_focused_window() {
 #[test]
 fn move_to_monitor_shifts_focused_window() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     let x0 = shell.window(id).unwrap().bounds.x;
 
     assert!(shell.execute_action(&ShellAction::MoveToMonitorRight));

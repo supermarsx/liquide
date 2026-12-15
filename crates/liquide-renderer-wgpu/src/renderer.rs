@@ -689,6 +689,12 @@ pub fn scene_kind_coverage(kind: &SceneNodeKind) -> WgpuSceneKindCoverage {
             Unsupported,
             "filter chains need offscreen subtree rendering and scoped post-processing",
         ),
+        SceneNodeKind::FilterGroup { .. } => coverage(
+            "FilterGroup",
+            Rendered,
+            Unsupported,
+            "scoped filter groups require software compositing",
+        ),
         SceneNodeKind::BackdropFilter { filters } if filters.is_empty() => coverage(
             "BackdropFilter",
             Structural,
@@ -1264,6 +1270,7 @@ impl WgpuRenderer {
                 self.render_background_fill_node(encoder, output, node, background)
             }
             SceneNodeKind::Filter { filters } => self.render_blur_node(encoder, node, filters),
+            SceneNodeKind::FilterGroup { .. } => 0,
             SceneNodeKind::BackdropFilter { filters } => {
                 self.render_backdrop_blur_node(encoder, node, filters)
             }
@@ -2706,6 +2713,7 @@ impl WgpuRenderer {
             | SceneNodeKind::RenderLayer { .. }
             | SceneNodeKind::ClipPath { .. }
             | SceneNodeKind::Filter { .. }
+            | SceneNodeKind::FilterGroup { .. }
             | SceneNodeKind::BackdropFilter { .. } => None,
             _ => Some(DamageClass::UiPrimitive),
         }

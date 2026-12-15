@@ -131,6 +131,11 @@ impl AppView for ModelApp {
             _ => false,
         };
         if changed {
+            if action.name == "click"
+                && let Some(AppWidget::LiveLabel { text, .. }) = model.find_mut("readout")
+            {
+                *text = "42".into();
+            }
             *self.applied.lock().unwrap() += 1;
         }
         changed
@@ -234,6 +239,35 @@ fn click_on_checkbox_toggles_the_app_model() {
         ),
         "the click must flip the model's checked state to true"
     );
+}
+
+#[test]
+fn live_label_updates_after_button_click_without_remounting() {
+    let model = AppWidgetModel::with_root(vec![
+        AppWidget::LiveLabel { key: "readout".into(), text: "0".into() },
+        AppWidget::Button {
+            id: "calculate".into(),
+            label: "Calculate".into(),
+            kind: ButtonKind::Primary,
+            icon: None,
+        },
+    ]);
+    let (mut shell, wid, _, applied) = widget_shell(model);
+    let readout_id = crate::app_widgets::widget_id(wid.0, "readout");
+    let button_id = crate::app_widgets::widget_id(wid.0, "calculate");
+    let readout = shell.desktop_dom.doc.get_element_by_id(&readout_id).unwrap();
+    let button = shell.desktop_dom.doc.get_element_by_id(&button_id).unwrap();
+    let bounds = widget_box(&shell, wid, "calculate").expect("laid-out calculate button");
+
+    click(&mut shell, bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
+    let _ = shell.build_scene();
+
+    assert_eq!(*applied.lock().unwrap(), 1);
+    let doc = &shell.desktop_dom.doc;
+    assert_eq!(doc.get_element_by_id(&readout_id), Some(readout));
+    assert_eq!(doc.get_element_by_id(&button_id), Some(button));
+    let text = doc.children(readout).first().and_then(|id| doc.get(*id)).unwrap();
+    assert_eq!(text.text_content(), Some("42"));
 }
 
 /// Teeth for (c): a click OUTSIDE the laid-out box does NOT toggle the model — so

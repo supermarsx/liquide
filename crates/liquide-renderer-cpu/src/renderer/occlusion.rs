@@ -105,7 +105,17 @@ pub(super) fn occluder_rects(nodes: &[FlatNode]) -> Vec<Option<Rect>> {
     // occluder — culling a sibling beneath it by its bounds would wrongly drop
     // pixels the shape leaves visible (the clip-scope snapshot must see them).
     let mut clip_scopes: Vec<(u8, [u32; 4])> = Vec::new();
+    let mut filter_depth = 0usize;
     for node in nodes {
+        if let SceneNodeKind::FilterGroup { filters } = node.kind_ref() {
+            if filters.is_some() {
+                filter_depth = filter_depth.saturating_sub(1);
+            } else {
+                filter_depth += 1;
+            }
+            out.push(None);
+            continue;
+        }
         // A RenderLayer node sets the blend mode for SUBSEQUENT nodes (it paints
         // nothing itself), so update state AFTER deciding it is not an occluder.
         if let SceneNodeKind::RenderLayer { blend_mode, .. } = node.kind_ref() {
@@ -126,7 +136,7 @@ pub(super) fn occluder_rects(nodes: &[FlatNode]) -> Vec<Option<Rect>> {
             out.push(None); // a ClipPath marker paints no opaque rect itself
             continue;
         }
-        if clip_scopes.is_empty() {
+        if clip_scopes.is_empty() && filter_depth == 0 {
             out.push(opaque_occluder_rect(node, active_blend));
         } else {
             // Inside a clip-path scope — not a full-bounds occluder.

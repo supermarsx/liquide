@@ -20,6 +20,8 @@ launcher-overlay {
 launcher {
     display: flex;
     flex-direction: column;
+    /* The configured launcher width includes the theme's padding and border. */
+    box-sizing: border-box;
     width: var(--launcher-width);
     max-height: 70vh;
     border-radius: var(--launcher-radius);

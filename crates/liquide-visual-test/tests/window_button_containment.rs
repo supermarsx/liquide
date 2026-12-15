@@ -91,7 +91,7 @@ fn capture_window_with_geometry() -> (Frame, DecoGeom) {
             // Open one decorated app window, then build the scene so the CSS
             // pipeline lays out the window-frame subtree and populates the
             // hit-test engine (the laid-out boxes we read below).
-            let _ = shell.open_app_window("com.liquide.files");
+            let _ = shell.open_fixture_app_window("com.liquide.files");
             let _ = shell.build_scene();
 
             let wid = shell

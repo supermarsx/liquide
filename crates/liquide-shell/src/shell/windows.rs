@@ -1146,51 +1146,74 @@ impl Shell {
         registry.plan_execute(request)
     }
 
-    /// Open a new window for the given application, or focus an existing one.
-    pub fn open_app_window(&mut self, app_id: &str) -> WindowId {
-        // Consult the canonical shell-services registry to plan this launch
-        // (caches the registry in `chrome_shell_services`). For in-process
-        // built-in apps the planner has no `Exec` to spawn — that is expected and
-        // non-fatal; the in-process window path below still runs. Recording the
-        // attempt here is the live consumer that keeps `chrome_shell_services`
-        // wired (audited via the `ShellServices` wiring bit).
-        match self.plan_app_launch(app_id) {
-            Ok(plan) => {
-                tracing::debug!(
-                    app_id,
-                    command = ?plan.command,
-                    terminal = plan.terminal,
-                    "shell-services resolved launch plan",
-                );
-            }
-            Err(err) => {
-                tracing::trace!(
-                    app_id,
-                    %err,
-                    "shell-services has no spawnable plan (in-process app)",
-                );
-            }
-        }
-        self.mark_wired(crate::shell::WiringBit::ShellServices);
-
+    /// Launch a host-backed application or focus its live window. A launch
+    /// plan alone is not a running application. This entry point does not
+    /// execute external commands in any session.
+    pub fn open_app_window(&mut self, app_id: &str) -> Option<WindowId> {
         self.sandbox_manager.register_app(app_id.to_string());
-        let can_create_windows = self
+        if !self
             .sandbox_manager
             .with_sandbox(app_id, |sandbox| sandbox.can_create_windows())
-            .unwrap_or(false);
-        if !can_create_windows {
-            tracing::warn!("Sandbox denied window creation for app: {}", app_id);
-        }
-        if let Some(existing) = self
-            .windows
-            .values()
-            .find(|w| w.app_id == app_id && w.visible)
+            .unwrap_or(false)
         {
-            let wid = existing.id;
-            let _ = self.set_focus(wid);
-            let _ = self.raise_window(wid);
-            return wid;
+            self.notify_app_launch_failure(app_id, "Window creation is not permitted.");
+            return None;
         }
+        let existing = self.windows.values().find_map(|window| {
+            (window.app_id == app_id && window.visible && self.app_views.contains_key(&window.id))
+                .then_some(window.id)
+        });
+        if let Some(id) = existing {
+            let _ = self.set_focus(id);
+            let _ = self.raise_window(id);
+            return Some(id);
+        }
+
+        // Classify external registrations, without executing their plans.
+        let has_external_plan = self.plan_app_launch(app_id).is_ok();
+        self.mark_wired(crate::shell::WiringBit::ShellServices);
+
+        // Construct the view before creating the window or marking the dock
+        // item running. The host can return None when startup fails.
+        let view = self.app_view_factory.as_mut().and_then(|factory| factory(app_id));
+        let Some(view) = view else {
+            let message = if has_external_plan {
+                "This session cannot launch external applications."
+            } else {
+                "This application is unavailable or failed to start."
+            };
+            self.notify_app_launch_failure(app_id, message);
+            return None;
+        };
+        let id = self.create_app_shell_window(app_id);
+        self.register_app_view(id, view);
+        Some(id)
+    }
+
+    fn notify_app_launch_failure(&mut self, app_id: &str, message: &str) {
+        tracing::warn!(app_id, message, "Application launch rejected");
+        let mut notification = liquide_interop::notification::Notification::new(
+            "LiquiDE",
+            &format!("Could not open {app_id}"),
+        );
+        notification.body = message.to_string();
+        let _ = self.post_notification(notification, self.cursor_blink_time_us);
+    }
+
+    /// Build a synthetic window for geometry/rendering fixtures. This is not
+    /// the desktop launcher: it does not construct an application runtime.
+    #[doc(hidden)]
+    pub fn open_fixture_app_window(&mut self, app_id: &str) -> WindowId {
+        if let Some(existing) = self.windows.values().find(|w| w.app_id == app_id && w.visible) {
+            let id = existing.id;
+            let _ = self.set_focus(id);
+            let _ = self.raise_window(id);
+            return id;
+        }
+        self.create_app_shell_window(app_id)
+    }
+
+    fn create_app_shell_window(&mut self, app_id: &str) -> WindowId {
         let work = self.work_area();
         let (title, w, h): (&str, f32, f32) = match app_id {
             "com.liquide.settings" => ("Settings", 700.0, 500.0),
@@ -1212,12 +1235,6 @@ impl Shell {
             win.min_size = min;
             self.mark_window_scene_dirty();
         }
-        // t70-s6: make the window run the real app. If the host installed an
-        // app-view factory, construct + register the matching `dyn AppView` so
-        // the body paints real app content and keyboard input reaches the app's
-        // model. No factory (or an id the host does not back) → the legacy
-        // placeholder painting path still runs (so tests/legacy hosts work).
-        self.install_app_view(id, app_id);
         self.dock.add_running(app_id);
         let _ = self.set_focus(id);
         let _ = self.raise_window(id);

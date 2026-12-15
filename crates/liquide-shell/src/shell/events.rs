@@ -385,9 +385,8 @@ impl Shell {
         Some(Rect::new(menu_x, menu_y, SHELL_BAR_MENU_WIDTH, menu_h))
     }
 
-    /// Compute the on-screen bounds of the context menu panel (matching the
-    /// hover hit-test geometry in [`Self::handle_platform_event`]). `None` when
-    /// the context menu is not visible.
+    /// Estimate the panel bounds for initial anchoring and overlay damage.
+    /// Pointer targeting uses the CSS layout rather than this estimate.
     pub(crate) fn context_menu_bounds(&self) -> Option<Rect> {
         if !self.context_menu_visible {
             return None;
@@ -408,6 +407,54 @@ impl Shell {
             .min(self.screen_rect.height - ctx_h - 4.0)
             .max(0.0);
         Some(Rect::new(ctx_x, ctx_y, context_menu_width, ctx_h))
+    }
+
+    /// Match the active popup's laid-out row boxes, instead of assuming
+    /// that every row has the same height and that there are no CSS gaps.
+    /// The stable model index survives hidden/reordered rows.
+    fn menu_row_at(&self, menu_id: &str, point: Point) -> Option<usize> {
+        use liquide_style_engine::computed::{ContentVisibility, Display, PointerEvents, Visibility};
+
+        let doc = &self.desktop_dom.doc;
+        let menu = doc.get_element_by_id(menu_id)?;
+        let hit_test = self.hit_test_engine.as_ref()?;
+        let point = liquide_layout::geometry::Point::new(point.x, point.y);
+        let receives_pointer = |node| {
+            hit_test.styles().get(node).is_some_and(|style| {
+                style.display != Display::None
+                    && style.visibility == Visibility::Visible
+                    && style.content_visibility != ContentVisibility::Hidden
+                    && style.pointer_events != PointerEvents::None
+            })
+        };
+        if !receives_pointer(menu) || !hit_test.point_in_node(point, menu) {
+            return None;
+        }
+        doc.children(menu).iter().rev().copied().find_map(|row| {
+            if doc.tag_name(row).as_deref() != Some("menu-item")
+                || !receives_pointer(row)
+                || !hit_test.point_in_node(point, row)
+                || doc.get_attribute(row, "disabled").is_some()
+                || doc.get_attribute(row, "aria-disabled").as_deref() == Some("true")
+                || doc.get_attribute(row, "class").is_some_and(|classes| {
+                    classes.split_ascii_whitespace().any(|name| name == "disabled")
+                })
+            {
+                return None;
+            }
+            doc.get_attribute(row, "data-index")?.parse().ok()
+        })
+    }
+
+    fn menu_damage_bounds(&self, menu_id: &str, estimate: Rect) -> Rect {
+        let painted = self.desktop_dom.doc.get_element_by_id(menu_id).and_then(|menu| {
+            self.hit_test_engine.as_ref()?.bounds_for_node(menu)
+        });
+        painted.map_or(estimate, |bounds| {
+            // Damage still covers the initial estimate if a menu moved but
+            // the next scene has not been built yet.
+            estimate.union(&Rect::new(bounds.x, bounds.y, bounds.width, bounds.height))
+        })
     }
 
     /// Whether any pop-up menu overlay (context / session / app menu) is open.
@@ -464,16 +511,15 @@ impl Shell {
         let mut add = |rect: Rect| rects.push(rect.expand(OVERLAY_BACKDROP_MARGIN));
 
         if let Some(bounds) = self.context_menu_bounds() {
-            add(bounds);
+            add(self.menu_damage_bounds("context-menu", bounds));
         }
         if self.session_menu_visible {
-            add(self.session_menu_bounds());
+            add(self.menu_damage_bounds("session-menu", self.session_menu_bounds()));
         }
         if self.app_menu_open.is_some() {
-            // Item count mirrors `handle_platform_event`'s app-menu hover math.
             const APP_MENU_ITEMS: usize = 5;
             if let Some(bounds) = self.app_menu_bounds(APP_MENU_ITEMS) {
-                add(bounds);
+                add(self.menu_damage_bounds("app-menu", bounds));
             }
         }
         if self.dock.is_visible() {
@@ -737,7 +783,7 @@ impl Shell {
                                 self.launcher.close();
                                 self.hook_manager.dispatch(&ShellHookEvent::LauncherClosed);
                                 if let SearchResultKind::Application { ref app_id } = kind {
-                                    self.open_app_window(app_id);
+                                    let _ = self.open_app_window(app_id);
                                 }
                             } else {
                                 self.launcher.close();
@@ -904,6 +950,29 @@ impl Shell {
                     }
                     ImeOutcome::Consumed => return Some(ShellAction::Redraw),
                     ImeOutcome::Forward => {}
+                }
+
+                // Some apps have window-wide keys (e.g. arithmetic) that
+                // remain active after clicking a focusable keypad button. Keep
+                // Tab/Space and every unreserved key with the widget host.
+                if !ke.modifiers.ctrl() && !ke.modifiers.alt() && !ke.modifiers.super_key() {
+                    let shortcut = if ke.modifiers.shift() {
+                        match ke.key {
+                            KeyCode::Equal => Some(liquide_interop::AppKey::Char('+')),
+                            KeyCode::Digit8 => Some(liquide_interop::AppKey::Char('*')),
+                            _ => Self::keycode_to_app_key(ke.key),
+                        }
+                    } else {
+                        Self::keycode_to_char(ke.key)
+                            .map(liquide_interop::AppKey::Char)
+                            .or_else(|| Self::keycode_to_app_key(ke.key))
+                    };
+                    if let (Some(wid), Some(key)) = (self.focus.focused(), shortcut)
+                        && self.app_views.get(&wid).is_some_and(|view| view.reserves_widget_key(&key))
+                    {
+                        self.route_key_to_focused_app(wid, &key);
+                        return Some(ShellAction::Redraw);
+                    }
                 }
 
                 // Widget-host keyboard seam (t108-p8 Seam-2): when the focused
@@ -1240,87 +1309,20 @@ impl Shell {
             self.mark_window_scene_dirty();
         }
 
-        // Context menu hover
-        if let Some(ctx_bounds) = self.context_menu_bounds() {
-            let menu_padding = self.menu_padding();
-            let menu_item_height = self.menu_item_height();
-            let ctx_items = ContextMenuItem::defaults();
-            let ctx_y = ctx_bounds.y;
-            let prev_hover = self.context_menu_hover_index;
-            if ctx_bounds.contains(pt) {
-                let rel_y = y - ctx_y - menu_padding;
-                if rel_y >= 0.0 {
-                    let idx = (rel_y / menu_item_height) as usize;
-                    self.context_menu_hover_index = if idx < ctx_items.len() {
-                        Some(idx)
-                    } else {
-                        None
-                    };
-                } else {
-                    self.context_menu_hover_index = None;
-                }
-            } else {
-                self.context_menu_hover_index = None;
-            }
-            if self.context_menu_hover_index != prev_hover {
-                need_redraw = true;
-            }
+        if self.context_menu_visible {
+            let row = self.menu_row_at("context-menu", pt);
+            need_redraw |= self.context_menu_hover_index != row;
+            self.context_menu_hover_index = row;
         }
-
-        // Session menu hover
         if self.session_menu_visible {
-            let menu_padding = self.menu_padding();
-            let menu_item_height = self.menu_item_height();
-            let menu_bounds = self.session_menu_bounds();
-            let prev_hover = self.session_menu_hover_index;
-            if menu_bounds.contains(pt) {
-                let rel_y = y - menu_bounds.y - menu_padding;
-                if rel_y >= 0.0 {
-                    let idx = (rel_y / menu_item_height) as usize;
-                    self.session_menu_hover_index = if idx < self.session_menu_items.len() {
-                        Some(idx)
-                    } else {
-                        None
-                    };
-                } else {
-                    self.session_menu_hover_index = None;
-                }
-            } else {
-                self.session_menu_hover_index = None;
-            }
-            if self.session_menu_hover_index != prev_hover {
-                need_redraw = true;
-            }
+            let row = self.menu_row_at("session-menu", pt);
+            need_redraw |= self.session_menu_hover_index != row;
+            self.session_menu_hover_index = row;
         }
-
-        // App menu hover
         if self.app_menu_open.is_some() {
-            let menu_padding = self.menu_padding();
-            let menu_item_height = self.menu_item_height();
-            let menu_item_count = 5usize; // Minimize, Maximize, Close, Settings, About
-            let prev_hover = self.app_menu_hover_index;
-            if let Some(menu_bounds) = self.app_menu_bounds(menu_item_count) {
-                if menu_bounds.contains(pt) {
-                    let rel_y = y - menu_bounds.y - menu_padding;
-                    if rel_y >= 0.0 {
-                        let idx = (rel_y / menu_item_height) as usize;
-                        self.app_menu_hover_index = if idx < menu_item_count {
-                            Some(idx)
-                        } else {
-                            None
-                        };
-                    } else {
-                        self.app_menu_hover_index = None;
-                    };
-                } else {
-                    self.app_menu_hover_index = None;
-                }
-            } else {
-                self.app_menu_hover_index = None;
-            }
-            if self.app_menu_hover_index != prev_hover {
-                need_redraw = true;
-            }
+            let row = self.menu_row_at("app-menu", pt);
+            need_redraw |= self.app_menu_hover_index != row;
+            self.app_menu_hover_index = row;
         }
 
         // Cursor shape determination
@@ -1674,69 +1676,30 @@ impl Shell {
             return None;
         }
 
-        // Context menu click
-        if let Some(ctx_bounds) = self.context_menu_bounds() {
-            let menu_padding = self.menu_padding();
-            let menu_item_height = self.menu_item_height();
-            let ctx_items = ContextMenuItem::defaults();
-            let ctx_y = ctx_bounds.y;
-            if ctx_bounds.contains(pt) {
-                let rel_y = y - ctx_y - menu_padding;
-                self.context_menu_visible = false;
-                self.context_menu_hover_index = None;
-                if rel_y >= 0.0 {
-                    let idx = (rel_y / menu_item_height) as usize;
-                    if idx < ctx_items.len() {
-                        return Some(ctx_items[idx].action.clone());
-                    }
-                }
-                return Some(ShellAction::Redraw);
-            }
+        // A click anywhere while a menu is open dismisses it; only a hit on
+        // a rendered row activates an action. Never guess a row before layout.
+        if self.context_menu_visible {
+            let action = self.menu_row_at("context-menu", pt).and_then(|index| {
+                ContextMenuItem::defaults().get(index).map(|item| item.action.clone())
+            });
             self.context_menu_visible = false;
             self.context_menu_hover_index = None;
-            return Some(ShellAction::Redraw);
+            return Some(action.unwrap_or(ShellAction::Redraw));
         }
 
-        // Session menu click
         if self.session_menu_visible {
-            let menu_padding = self.menu_padding();
-            let menu_item_height = self.menu_item_height();
-            let menu_bounds = self.session_menu_bounds();
-            if menu_bounds.contains(pt) {
-                let rel_y = y - menu_bounds.y - menu_padding;
-                self.session_menu_visible = false;
-                self.session_menu_hover_index = None;
-                if rel_y >= 0.0 {
-                    let idx = (rel_y / menu_item_height) as usize;
-                    if idx < self.session_menu_items.len() {
-                        return Some(self.session_menu_items[idx].action.clone());
-                    }
-                }
-                return Some(ShellAction::Redraw);
-            }
+            let action = self
+                .menu_row_at("session-menu", pt)
+                .and_then(|index| self.session_menu_items.get(index))
+                .map(|item| item.action.clone());
             self.session_menu_visible = false;
             self.session_menu_hover_index = None;
-            return Some(ShellAction::Redraw);
+            return Some(action.unwrap_or(ShellAction::Redraw));
         }
 
-        // App menu click (window-specific: Minimize/Maximize/Close/Settings/About)
         if self.app_menu_open.is_some() {
-            let menu_padding = self.menu_padding();
-            let menu_item_height = self.menu_item_height();
-            let menu_item_count = 5usize;
-            if let Some(menu_bounds) = self.app_menu_bounds(menu_item_count) {
-                if menu_bounds.contains(pt) {
-                    let rel_y = y - menu_bounds.y - menu_padding;
-                    if rel_y >= 0.0 {
-                        let idx = (rel_y / menu_item_height) as usize;
-                        if idx < menu_item_count {
-                            return self.activate_app_menu_index(idx);
-                        }
-                    }
-                    self.app_menu_open = None;
-                    self.app_menu_hover_index = None;
-                    return Some(ShellAction::Redraw);
-                }
+            if let Some(index) = self.menu_row_at("app-menu", pt) {
+                return self.activate_app_menu_index(index);
             }
             self.app_menu_open = None;
             self.app_menu_hover_index = None;
@@ -1768,7 +1731,7 @@ impl Shell {
                     self.launcher.close();
                     self.hook_manager.dispatch(&ShellHookEvent::LauncherClosed);
                     if let SearchResultKind::Application { ref app_id } = kind {
-                        self.open_app_window(app_id);
+                        let _ = self.open_app_window(app_id);
                     }
                 }
                 return Some(ShellAction::Redraw);
@@ -1849,7 +1812,7 @@ impl Shell {
                     if i < items.len() {
                         let app_id = items[i].app_id.clone();
                         if !app_id.is_empty() {
-                            self.open_app_window(&app_id);
+                            let _ = self.open_app_window(&app_id);
                             return Some(ShellAction::Redraw);
                         }
                     }

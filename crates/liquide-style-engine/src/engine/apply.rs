@@ -1692,15 +1692,20 @@ impl StyleEngine {
             },
 
             // ── Filter ──
-            "filter" => {
-                if let liquide_theme_css::value::PropertyValue::Keyword(kw) = val {
-                    if kw == "none" {
-                        style.filter.clear();
-                    } else {
-                        style.filter = Self::parse_filter_list(kw);
-                    }
+            "filter" => match val {
+                liquide_theme_css::value::PropertyValue::Url(url) => {
+                    // A standalone url(...) is a typed URL, not a keyword
+                    // filter list. Keep the reference for scoped paint-time
+                    // resolution; the style engine never loads it.
+                    style.filter = vec![liquide_compositor::scene::FilterSpec::Url(
+                        url.trim().trim_matches(['\'', '"']).to_string(),
+                    )];
                 }
-            }
+                liquide_theme_css::value::PropertyValue::Keyword(kw) => {
+                    style.filter = Self::parse_filter_list(kw);
+                }
+                _ => {}
+            },
             "backdrop-filter" | "-webkit-backdrop-filter" => {
                 if let liquide_theme_css::value::PropertyValue::Keyword(kw) = val {
                     if kw == "none" {

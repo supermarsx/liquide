@@ -479,19 +479,19 @@ impl Shell {
                 true
             }
             ShellAction::OpenSettings => {
-                self.open_app_window("com.liquide.settings");
+                let _ = self.open_app_window("com.liquide.settings");
                 true
             }
             ShellAction::OpenTerminal => {
-                self.open_app_window("com.liquide.terminal");
+                let _ = self.open_app_window("com.liquide.terminal");
                 true
             }
             ShellAction::OpenFileManager => {
-                self.open_app_window("com.liquide.files");
+                let _ = self.open_app_window("com.liquide.files");
                 true
             }
             ShellAction::OpenTaskManager => {
-                self.open_app_window("com.liquide.taskmanager");
+                let _ = self.open_app_window("com.liquide.taskmanager");
                 true
             }
             ShellAction::OpenSessionMenu => {
@@ -549,7 +549,7 @@ impl Shell {
                 let app_id = self.dock.items().get(idx).map(|i| i.app_id.clone());
                 if let Some(aid) = app_id {
                     if !aid.is_empty() {
-                        self.open_app_window(&aid);
+                        let _ = self.open_app_window(&aid);
                     }
                 }
                 true

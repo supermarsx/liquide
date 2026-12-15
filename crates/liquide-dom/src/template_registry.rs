@@ -270,7 +270,7 @@ const DEFAULT_DOCK_ITEM: &str = r#"<dock-item data-app-id="{{app_id}}" data-labe
 // element is only emitted when an icon is present, so icon-less menus do not get
 // an empty gutter shifting their labels. `{{label}}` is interpolated as a
 // `String` value and is therefore HTML-escaped on output.
-const DEFAULT_MENU_ITEM: &str = r#"<menu-item data-action="{{action}}">{{#if icon}}<menu-item-icon data-icon="{{icon}}" />{{/if}}<menu-item-label>{{label}}</menu-item-label></menu-item>"#;
+const DEFAULT_MENU_ITEM: &str = r#"<menu-item data-index="{{index}}" data-action="{{action}}">{{#if icon}}<menu-item-icon data-icon="{{icon}}" />{{/if}}<menu-item-label>{{label}}</menu-item-label></menu-item>"#;
 
 const DEFAULT_TOOLTIP: &str = r#"<tooltip id="{{id}}" data-position="{{position}}" style="left: {{pos_left}}; top: {{pos_top}}">
   <tooltip-arrow />

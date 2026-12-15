@@ -64,7 +64,7 @@ fn opening_app_window_increments_running_count() {
         .unwrap_or(0);
 
     // Open an app window
-    let _wid = shell.open_app_window(&app_id);
+    let _wid = shell.open_fixture_app_window(&app_id);
 
     // Running count should have increased
     let new_count = shell
@@ -95,7 +95,7 @@ fn closing_app_window_decrements_running_count() {
             .clone()
     };
 
-    let wid = shell.open_app_window(&app_id);
+    let wid = shell.open_fixture_app_window(&app_id);
 
     let count_before_close = shell
         .dock()
@@ -205,7 +205,7 @@ fn opening_unknown_app_adds_running_item_to_dock() {
     let custom_app = "com.test.custom-app";
 
     // Use open_app_window which properly calls dock.add_running
-    let wid = shell.open_app_window(custom_app);
+    let wid = shell.open_fixture_app_window(custom_app);
 
     // Dock should have a new running entry for this app
     let has_item = shell.dock().items().iter().any(|i| i.app_id == custom_app);

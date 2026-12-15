@@ -29,6 +29,7 @@ pub(super) fn scene_node_kind_name(kind: &SceneNodeKind) -> &'static str {
         SceneNodeKind::RenderLayer { .. } => "RenderLayer",
         SceneNodeKind::ClipPath { .. } => "ClipPath",
         SceneNodeKind::Filter { .. } => "Filter",
+        SceneNodeKind::FilterGroup { .. } => "FilterGroup",
         SceneNodeKind::Image { .. } => "Image",
         SceneNodeKind::GradientFill { .. } => "GradientFill",
         SceneNodeKind::SvgPath { .. } => "SvgPath",

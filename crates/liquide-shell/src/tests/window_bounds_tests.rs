@@ -222,7 +222,7 @@ fn maximize_is_different_from_fullscreen() {
 fn app_window_centered_in_work_area() {
     let mut shell = Shell::new(1920.0, 1080.0);
     let work = shell.work_area();
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     let win = shell.window(id).unwrap();
     // Window should be within work area.
     assert!(
@@ -250,7 +250,7 @@ fn app_window_centered_in_work_area() {
 fn app_window_centered_vertically_in_work_area() {
     let mut shell = Shell::new(1920.0, 1080.0);
     let work = shell.work_area();
-    let id = shell.open_app_window("com.liquide.files");
+    let id = shell.open_fixture_app_window("com.liquide.files");
     let win = shell.window(id).unwrap();
     let center_y = win.bounds.y + win.bounds.height / 2.0;
     let work_center_y = work.y + work.height / 2.0;
@@ -265,7 +265,7 @@ fn app_window_centered_vertically_in_work_area() {
 #[test]
 fn app_window_not_centered_on_full_screen() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     let win = shell.window(id).unwrap();
     // The window Y should NOT be centered on the full screen (which would be
     // (1080 - 480) / 2 = 300). It should be offset by the statusbar.
@@ -283,7 +283,7 @@ fn app_window_not_centered_on_full_screen() {
 #[test]
 fn app_window_has_min_size() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id = shell.open_app_window("com.liquide.calculator");
+    let id = shell.open_fixture_app_window("com.liquide.calculator");
     let win = shell.window(id).unwrap();
     assert!(
         win.min_size.is_some(),
@@ -294,7 +294,7 @@ fn app_window_has_min_size() {
 #[test]
 fn calculator_has_specific_min_size() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id = shell.open_app_window("com.liquide.calculator");
+    let id = shell.open_fixture_app_window("com.liquide.calculator");
     let win = shell.window(id).unwrap();
     assert_eq!(win.min_size, Some((280.0, 320.0)));
 }
@@ -302,7 +302,7 @@ fn calculator_has_specific_min_size() {
 #[test]
 fn generic_app_has_default_min_size() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     let win = shell.window(id).unwrap();
     assert_eq!(win.min_size, Some((200.0, 150.0)));
 }
@@ -335,8 +335,8 @@ fn resize_does_not_enforce_min_size() {
 #[test]
 fn open_app_window_reuses_existing() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id1 = shell.open_app_window("com.liquide.terminal");
-    let id2 = shell.open_app_window("com.liquide.terminal");
+    let id1 = shell.open_fixture_app_window("com.liquide.terminal");
+    let id2 = shell.open_fixture_app_window("com.liquide.terminal");
     assert_eq!(id1, id2, "should reuse existing visible window");
     assert_eq!(shell.window_count(), 1);
 }
@@ -344,8 +344,8 @@ fn open_app_window_reuses_existing() {
 #[test]
 fn open_different_app_windows() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id1 = shell.open_app_window("com.liquide.terminal");
-    let id2 = shell.open_app_window("com.liquide.files");
+    let id1 = shell.open_fixture_app_window("com.liquide.terminal");
+    let id2 = shell.open_fixture_app_window("com.liquide.files");
     assert_ne!(id1, id2);
     assert_eq!(shell.window_count(), 2);
 }
@@ -383,7 +383,7 @@ fn window_lower_changes_z_order() {
 #[test]
 fn open_app_window_adds_to_dock_running() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let _id = shell.open_app_window("com.liquide.terminal");
+    let _id = shell.open_fixture_app_window("com.liquide.terminal");
     let term_item = shell
         .dock
         .items()
@@ -399,7 +399,7 @@ fn open_app_window_adds_to_dock_running() {
 #[test]
 fn window_close_decrements_dock_running() {
     let mut shell = Shell::new(1920.0, 1080.0);
-    let id = shell.open_app_window("com.liquide.terminal");
+    let id = shell.open_fixture_app_window("com.liquide.terminal");
     shell.close_window(id).unwrap();
     // After closing, dock running count should be 0 (item stays because it's pinned).
     let term_item = shell
@@ -475,7 +475,7 @@ fn all_known_apps_get_min_size() {
     ];
     for app in &apps {
         let mut s = Shell::new(1920.0, 1080.0);
-        let id = s.open_app_window(app);
+        let id = s.open_fixture_app_window(app);
         let win = s.window(id).unwrap();
         assert!(
             win.min_size.is_some(),

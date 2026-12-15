@@ -11,12 +11,9 @@
    `macos_dark.css` the `:root` overrides resolve `--menu-*` to the
    dark graphite palette; other themes keep their own look.
 
-   GEOMETRY CAUTION (hit-test): the menu hit-test arithmetic reads
-   `--menu-item-height` / `--menu-padding` / `--menu-min-width`
-   (accessors.rs → events.rs). This file consumes those tokens but
-   does NOT redefine them, so the painted rows stay aligned with the
-   click zones (paint == hit). Any change to those metrics must land
-   on the token (with a paired hit-test), not as ad-hoc padding here.
+   Pointer targeting follows the laid-out menu rows, including
+   theme-specific border, padding, and spacing. Custom properties
+   also supply an initial size estimate for edge placement.
    ═══════════════════════════════════════════════════════ */
 
 /* ── Shared dropdown surface (context / session / app menus) ── */
@@ -60,10 +57,6 @@ menu-item {
     flex-direction: row;
     align-items: center;
     gap: var(--spacing-sm);
-    /* Horizontal padding only: the ROW HEIGHT comes from
-       `--menu-item-height` (the value the hit-test reads), so the
-       painted row matches the click zone. Vertical padding here would
-       desync paint from hit. */
     padding: 0 var(--spacing-md);
     height: var(--menu-item-height);
     min-height: var(--menu-item-height);

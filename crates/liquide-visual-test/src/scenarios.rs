@@ -728,7 +728,7 @@ pub fn window_decorations(theme: &str) -> Result<Frame, VisualTestError> {
         &scenario_options(theme),
         |_handle| Vec::new(),
         |shell| {
-            let _ = shell.open_app_window("com.liquide.files");
+            let _ = shell.open_fixture_app_window("com.liquide.files");
         },
     )
 }

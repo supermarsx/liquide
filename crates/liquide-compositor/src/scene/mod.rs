@@ -380,6 +380,10 @@ pub enum SceneNodeKind {
     ClipPath { clip_kind: ClipPathKind },
     /// Post-processing filter chain applied to children.
     Filter { filters: Vec<FilterSpec> },
+    /// Brackets a CSS filter group in the flat paint order. The opening
+    /// marker is `None`; the closing marker carries the filter chain.
+    /// Both markers have the same bounds, including the filter halo.
+    FilterGroup { filters: Option<Vec<FilterSpec>> },
     /// Backdrop filter chain (blur/brightness/etc. behind element).
     BackdropFilter { filters: Vec<BackdropFilterSpec> },
     /// Decoded image content (PNG, BMP, etc.).

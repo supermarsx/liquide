@@ -264,6 +264,8 @@ pub enum AppWidget {
     // ---- text / static -----------------------------------------------------
     /// Static, non-interactive text.
     Label { text: String },
+    /// A keyed, read-only label whose text follows the current app model.
+    LiveLabel { key: String, text: String },
     /// A hyperlink.
     Link {
         text: String,
@@ -440,6 +442,7 @@ impl AppWidget {
         match self {
             AppWidget::Button { id, .. } => Some(id),
             AppWidget::Segmented { key, .. }
+            | AppWidget::LiveLabel { key, .. }
             | AppWidget::TextInput { key, .. }
             | AppWidget::TextArea { key, .. }
             | AppWidget::Checkbox { key, .. }

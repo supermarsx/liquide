@@ -204,6 +204,13 @@ pub trait AppView: AppTextInput + AppContentProvider + Send {
     /// the shell's per-`app_id` styling fallbacks).
     fn app_id(&self) -> &str;
 
+    /// Whether a key belongs to the app even when a widget has keyboard focus.
+    /// Returning true reserves it for `handle_key`; unreserved keys use normal
+    /// widget navigation and activation. The default preserves widget priority.
+    fn reserves_widget_key(&self, _key: &AppKey) -> bool {
+        false
+    }
+
     /// The current widget UI, or `None` to fall back to the text content path.
     ///
     /// Defaults to `None` (no widget UI) so un-migrated apps keep the text path.

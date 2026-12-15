@@ -121,7 +121,7 @@ fn capture_window_open_at_deltas(deltas: &[f32]) -> Vec<Frame> {
                 &opts,
                 |_handle| Vec::<PlatformEvent>::new(),
                 move |shell| {
-                    let _ = shell.open_app_window("com.liquide.files");
+                    let _ = shell.open_fixture_app_window("com.liquide.files");
                     shell.set_frame_delta_ms(d);
                 },
             )
