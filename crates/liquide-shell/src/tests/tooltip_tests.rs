@@ -311,11 +311,13 @@ fn tooltip_overlay_rendered_in_dom() {
     // Force DOM sync — this pushes tooltip state into the DOM.
     shell.sync_dom();
 
-    // The tooltip overlay should exist in the DOM.
-    let tooltip_node = shell.desktop_dom.doc.get_element_by_id("shell-tooltip");
+    // Keep the DOM state, but paint exactly one tooltip in the manual overlay.
+    let tooltip_node = shell.desktop_dom.doc.get_element_by_id("shell-tooltip")
+        .expect("tooltip should be present after sync");
+    let _ = shell.build_scene();
     assert!(
-        tooltip_node.is_some(),
-        "tooltip overlay should be in DOM after sync"
+        shell.hit_test_engine.as_ref().expect("hit-test layout").bounds_for_node(tooltip_node).is_none(),
+        "the same tooltip may not lay out and paint a second CSS copy",
     );
 }
 

@@ -1967,6 +1967,13 @@ impl Shell {
             );
 
             self.apply_overlay_template("tooltip", "shell-tooltip", &ctx);
+            // Keep the semantic DOM node but give paint ownership to the
+            // existing scene overlay. Correct intrinsic sizing can now lay
+            // out this fixed flex subtree; relying on accidental zero size
+            // would paint a second tooltip under the real one.
+            if let Some(id) = self.desktop_dom.doc.get_element_by_id("shell-tooltip") {
+                Self::set_inline_style_if_changed(&mut self.desktop_dom.doc, id, "display", "none");
+            }
         } else {
             self.remove_overlay("shell-tooltip");
             self.template_cache.remove("tooltip");

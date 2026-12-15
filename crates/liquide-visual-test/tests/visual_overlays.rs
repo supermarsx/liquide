@@ -338,5 +338,26 @@ fn tooltip_paints_near_anchor() {
         delta.differing_pixels
     );
 
+    // A filled rectangle is not a readable tooltip. The center of the
+    // "Files" bubble in this fixed-size, fixed-theme fixture must contain
+    // light glyph pixels above the dock, not just the dark fill and border.
+    let text_left = hovered.width / 2 - 93;
+    let text_top = hovered.height - 80;
+    let label = hovered.crop(text_left, text_top, 43, 17);
+    let unhovered = base.crop(text_left, text_top, 43, 17);
+    let glyph_pixels = label
+        .rgba
+        .chunks_exact(4)
+        .zip(unhovered.rgba.chunks_exact(4))
+        .filter(|(px, old)| {
+            px[..3].iter().all(|&channel| channel > 135)
+                && old[..3].iter().all(|&channel| channel < 115)
+        })
+        .count();
+    assert!(
+        glyph_pixels > 20,
+        "expected a readable tooltip label, got {glyph_pixels} light glyph pixels"
+    );
+
     assert_golden("overlay_tooltip", &after);
 }

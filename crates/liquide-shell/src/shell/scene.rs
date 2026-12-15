@@ -2428,14 +2428,9 @@ impl Shell {
         // ── Dock-hover tooltip (above chrome) ─────────────────────
         // The canonical `TooltipManager` owns the show-delay / dwell lifecycle
         // (driven each frame by `sync_tooltip_template` → `sync_tooltip_manager`).
-        // Once it reports visible we emit the tooltip bubble HERE as a manual
-        // scene overlay — mirroring the overview/lockscreen overlays above —
-        // rather than relying on the DOM/CSS overlay, which never painted (the
-        // `tooltip` element is `display:block` with no width and its fixed
-        // `left`/`top` were not laid out, so it collapsed to 0 px; t66-hover).
-        // Painting it manually puts the bubble at the already-clamped anchor
-        // (`tooltip_pos`, set above the hovered dock item in events.rs) and at a
-        // CONSTANT opacity, so a held hover is byte-stable (no fade oscillation).
+        // Once it reports visible, this manual overlay is the only tooltip
+        // painter. The DOM node remains available for shell inspection, but
+        // is excluded from layout so it cannot produce a duplicate bubble.
         if self.tooltip_manager_visible() {
             const TOOLTIP_Z_BASE: u32 = 60_000;
             self.add_tooltip_overlay(&mut root, TOOLTIP_Z_BASE);
@@ -2633,9 +2628,9 @@ impl Shell {
         // Reserved node id range for the tooltip overlay (above all chrome ids).
         const NODE_TOOLTIP_BASE: u64 = 600_000;
 
-        let font_scale = 1u32;
         let pad_x = 8.0_f32;
-        let pad_y = 5.0_f32;
+        let label_size = 12.0_f32;
+        let pad_y = (bubble.height - label_size) / 2.0;
 
         use liquide_compositor::scene::{
             BorderSide, BorderSideStyle, BorderSides, GlassParams,
@@ -2723,7 +2718,7 @@ impl Shell {
         ));
 
         // (4) The label text — correct light color from `--tooltip-text`.
-        let mut label = text_node(
+        let mut label = crate::scene_builder::rich_text_node(
             NODE_TOOLTIP_BASE + 4,
             text.clone(),
             self.theme.tooltip_text,
@@ -2731,11 +2726,26 @@ impl Shell {
                 bubble.x + pad_x,
                 bubble.y + pad_y,
                 (bubble.width - pad_x * 2.0).max(1.0),
-                bubble.height - pad_y * 2.0,
+                label_size,
             ),
             base_z + 4,
-            font_scale,
+            "Inter",
+            label_size,
+            400,
+            0.0,
+            label_size * 1.2,
         );
+        if let SceneNodeKind::Text {
+            text_align,
+            white_space,
+            text_overflow,
+            ..
+        } = &mut label.kind
+        {
+            *text_align = 1; // center short labels
+            *white_space = 1; // single line
+            *text_overflow = 1; // ellipsis for labels longer than the bubble
+        }
         label.properties.opacity = opacity;
         root.add_child(label);
     }

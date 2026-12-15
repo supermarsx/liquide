@@ -668,10 +668,9 @@ pub fn dialog_open(theme: &str) -> Result<Frame, VisualTestError> {
 /// We drive the hover via the real `PlatformEvent` pointer move (so the live
 /// hover input path sets the tooltip state), then use the mutate seam to bump
 /// `frame_delta_ms` well past the show-delay + fade-in (and below the 5 s
-/// display-duration auto-hide) before the captured render. The capture render's
-/// `sync_tooltip_manager(frame_delta_ms)` then progresses the manager
-/// Pending -> FadingIn -> Visible in that frame (cf. the F07 single-large-frame
-/// regression in `tooltip_adapter.rs`), so the tooltip actually paints.
+/// display-duration auto-hide) and build one scene to step into FadingIn.
+/// The first captured frame reaches Visible, and its normal glyph reflush
+/// can then paint the label as well as the bubble.
 pub fn tooltip_shown(theme: &str) -> Result<Frame, VisualTestError> {
     // The dock is bottom-anchored and horizontally centred; the first icon sits
     // just left of centre, ~28 px above the bottom edge.
@@ -682,10 +681,14 @@ pub fn tooltip_shown(theme: &str) -> Result<Frame, VisualTestError> {
         // Hover the first dock item through the real input path so the shell's
         // dock-hover handler sets `tooltip_text` / `tooltip_pos`.
         |handle| ScriptedScenario::new(handle).pointer_move(cx, cy).into_events(),
-        // Advance the per-frame delta past the dwell so the captured render
-        // elapses the canonical manager's show-delay + fade-in (800 ms is
-        // > show_delay 500 + fade_in 150, < display_duration 5000).
-        |shell| shell.set_frame_delta_ms(800.0),
+        |shell| {
+            // TooltipManager advances one state per frame, even when a large
+            // delta crosses both thresholds. Step Pending -> FadingIn here;
+            // the first captured frame then reaches Visible and requests its
+            // glyphs so the normal capture reflush can draw the actual label.
+            shell.set_frame_delta_ms(800.0);
+            let _ = shell.build_scene();
+        },
     )
 }
 
