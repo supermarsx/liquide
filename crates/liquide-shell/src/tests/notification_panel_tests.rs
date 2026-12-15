@@ -163,8 +163,17 @@ fn notification_center_is_one_styled_positioned_panel() {
     );
     notif.body = "An item to populate the notification center.".to_string();
     let _ = shell.post_notification(notif, 0);
+    let toast = shell.desktop_dom.doc.get_element_by_id("notification-area")
+        .expect("notification area");
+    let _ = shell.build_scene();
+    assert!(shell.hit_test_engine.as_ref().expect("hit-test layout")
+        .bounds_for_node(toast).is_some(), "toasts initially have layout");
     assert!(shell.open_notification_center());
     let _ = shell.build_scene();
+
+    assert!(shell.hit_test_engine.as_ref().expect("hit-test layout")
+        .bounds_for_node(toast).is_none(), "toasts must not cover the center or intercept clicks");
+    assert_eq!(shell.notifications.active_notifications().len(), 1, "hiding toast does not dismiss it");
 
     // Exactly ONE notification-center element exists (no duplicate track).
     let mut centers = 0usize;
@@ -218,4 +227,18 @@ fn notification_center_is_one_styled_positioned_panel() {
         b.width > 100.0 && b.height > 20.0,
         "the center panel must have panel-sized extent, got {b:?}"
     );
+    let entry = shell.desktop_dom.doc.get_element_by_id("notif-center-1")
+        .expect("first notification entry");
+    let entry_bounds = shell.hit_test_engine.as_ref().expect("hit-test layout")
+        .bounds_for_node(entry).expect("notification entry bounds");
+    assert!(
+        entry_bounds.y >= b.y && entry_bounds.bottom() <= b.bottom() + 1.0,
+        "an ordinary entry fits in the panel: entry={entry_bounds:?}, panel={b:?}"
+    );
+
+    assert!(!shell.toggle_notification_center());
+    let _ = shell.build_scene();
+    assert!(shell.hit_test_engine.as_ref().expect("hit-test layout")
+        .bounds_for_node(toast).is_some(), "unexpired toast resumes when center closes");
+
 }

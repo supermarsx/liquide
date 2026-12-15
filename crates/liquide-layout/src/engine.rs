@@ -1131,6 +1131,13 @@ impl LayoutEngine {
         for &child_id in &children {
             let child_style = styles.get(child_id).cloned().unwrap_or_default();
 
+            // The late positioned pass is independent of normal-flow layout.
+            // Prune hidden subtrees here too; otherwise fixed or absolute
+            // descendants can acquire paint and hit boxes under display:none.
+            if child_style.display == Display::None {
+                continue;
+            }
+
             if matches!(child_style.position, Position::Absolute | Position::Fixed) {
                 // For fixed positioning, use the tracked fixed_cb instead of
                 // always using viewport. layout_positioned handles this via
@@ -1813,6 +1820,32 @@ mod tests {
             "abs y = {} (expected 100)",
             r.y
         );
+    }
+
+    #[test]
+    fn display_none_excludes_fixed_nodes_and_positioned_descendants() {
+        let mut doc = Document::new();
+        let root = doc.root();
+        let hidden = doc.create_element("hidden-panel");
+        let nested = doc.create_element("nested-fixed");
+        let visible = doc.create_element("visible-fixed");
+        doc.append_child(root, hidden);
+        doc.append_child(hidden, nested);
+        doc.append_child(root, visible);
+
+        let viewport = ViewportSize { width: 800.0, height: 600.0 };
+        let mut style_engine = StyleEngine::new(viewport, 16.0);
+        style_engine.add_stylesheet(
+            "hidden-panel, nested-fixed, visible-fixed { position: fixed; width: 80px; height: 40px; }
+             hidden-panel { display: none; }",
+        );
+        let styles = style_engine.restyle_all(&doc);
+        let mut layout = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
+        let tree = layout.layout(&doc, &styles, &DefaultTextMeasurer, &DefaultImageMeasurer);
+
+        assert!(tree.find_box_id_by_node(hidden).is_none());
+        assert!(tree.find_box_id_by_node(nested).is_none());
+        assert!(tree.find_box_id_by_node(visible).is_some());
     }
 
     #[test]

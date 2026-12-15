@@ -649,6 +649,18 @@ impl Shell {
     // ══════════════════════════════════════════════════════════
 
     fn sync_notifications_template(&mut self) {
+        // The fixed toast area and notification center occupy the same screen
+        // corner. The center already includes the active notifications, so
+        // keep toast lifetimes/DOM intact without painting the same item on top
+        // of the center header or leaving invisible click targets.
+        if let Some(area) = self.desktop_dom.doc.get_element_by_id("notification-area") {
+            if self.notification_center_open() {
+                Self::set_inline_style_if_changed(&mut self.desktop_dom.doc, area, "display", "none");
+            } else if self.desktop_dom.doc.get_inline_style(area, "display").as_deref() == Some("none") {
+                self.desktop_dom.doc.remove_inline_style(area, "display");
+            }
+        }
+
         let active = self.notifications.active_notifications().to_vec();
         if active.is_empty() {
             // Clear notification area children
