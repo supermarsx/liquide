@@ -314,6 +314,7 @@ mod windows_pty {
     type WCHAR = u16;
 
     const EXTENDED_STARTUPINFO_PRESENT: DWORD = 0x00080000;
+    const STARTF_USESTDHANDLES: DWORD = 0x00000100;
     const PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE: usize = 0x00020016;
     const WAIT_OBJECT_0: DWORD = 0;
     const WAIT_TIMEOUT: DWORD = 258;
@@ -566,6 +567,11 @@ mod windows_pty {
                 // Prepare STARTUPINFOEXW.
                 let mut si: STARTUPINFOEXW = std::mem::zeroed();
                 si.startup_info.cb = std::mem::size_of::<STARTUPINFOEXW>() as DWORD;
+                // A redirected parent can otherwise leak its standard streams
+                // into a console child even with bInheritHandles = FALSE.
+                // Request explicit null streams so the child attaches to its PTY.
+                // See microsoft/terminal#11276.
+                si.startup_info.flags |= STARTF_USESTDHANDLES;
                 si.lp_attribute_list = attr_list;
 
                 // Build environment block if needed.

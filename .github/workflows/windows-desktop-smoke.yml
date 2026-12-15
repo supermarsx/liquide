@@ -43,9 +43,12 @@ jobs:
         run: cargo +1.100.1 test --locked -p liquide-platform --lib software_present_uses_gdi_without_a_dxgi_swap_chain
       - name: Exercise read-only local Files navigation through its widget actions
         run: cargo +1.100.1 test --locked -p liquide-apps-files --lib local_widget_loads_and_refreshes_directories_without_escaping_profile
+      - name: Verify the Terminal app view polls its backend
+        run: cargo +1.100.1 test --locked -p liquide-apps-terminal --lib typed_text_routes_into_grid_via_echo
       - name: Verify the real Windows Terminal returns ConPTY output
         run: cargo +1.100.1 test --locked -p liquide-session --lib production_terminal_returns_real_conpty_output_on_windows
       - name: Verify launch refusal and CSS menu hit targets
+        if: success() || failure()
         run: |
           cargo +1.100.1 test --locked -p liquide-shell --lib app_view_tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -55,25 +58,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-shell --lib liquid_glass_launcher_children_fit_the_padded_panel
       - name: Verify retained frame buffers under presenter contention
+        if: success() || failure()
         run: cargo +1.100.1 test --locked -p liquide-session --lib snapshot_recycler_tests
       - name: Verify the Calculator and live display updates
+        if: success() || failure()
         run: |
           cargo +1.100.1 test --locked -p liquide-session --lib calculator
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-shell --lib live_label_updates_after_button_click_without_remounting
       - name: Verify CSS filters affect their source and not their backdrop
+        if: success() || failure()
         run: |
           cargo +1.100.1 test --locked -p liquide-paint --lib resolves_only_inline_source_graphic_filters
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-renderer-cpu --lib cpu_filter_group_touches_source_pixels_not_backdrop_or_later_siblings
       - name: Check both desktop command-line options
+        if: success() || failure()
         run: |
           cargo +1.100.1 test --locked -p liquide-session --bin liquid-session cpu_only_is_opt_in_and_conflicts_with_headless
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-standalone --bin liquid-standalone cpu_only_requires_the_host_window
       - name: Build both Windows desktop entry points
+        if: success() || failure()
         run: cargo +1.100.1 build --locked -p liquide-session -p liquide-standalone --bins
       - name: Boot both desktops and wait for software-presented frames
+        if: success() || failure()
         shell: pwsh
         run: |
           function Assert-DesktopPresent([string]$Name, [string]$Extra) {
