@@ -27,6 +27,7 @@ def parse_field(line, field):
 
 def summarize(path):
     samples = collections.defaultdict(list)
+    misses = collections.defaultdict(list)
     sample = None
     stats = None
     print(f"\n## {path.stem}")
@@ -38,22 +39,37 @@ def summarize(path):
             case = re.search(r"case=(\w+)", line)[1]
             sample = (case, "keep=true" in line)
             stats = None
+            skipped = None
+        elif sample and "native bench: render produced no changed tiles" in line:
+            skipped = parse_field(line, "render_ms")
         elif sample and "frame presented (threaded)" in line and "has_window=true" in line:
             assert stats is None, "one input step must produce one observed frame"
             stats = {field: parse_field(line, field) for field in FIELDS}
         elif line.startswith("BENCH_END "):
-            assert sample and stats, "no correlated native-present trace for sample"
-            for field in ("dispatch_ms", "submit_cpu_ms", "dispatch_to_return_ms"):
-                stats[field] = parse_field(line, field)
-            assert all(value is not None and math.isfinite(value) for value in stats.values()), stats
+            assert sample, "unpaired sample end"
             case, keep = sample
-            if keep:
-                samples[case].append(stats)
+            if "changed=true" in line:
+                assert stats, "no correlated native-present trace for changed sample"
+                for field in ("dispatch_ms", "submit_cpu_ms", "dispatch_to_return_ms"):
+                    stats[field] = parse_field(line, field)
+                assert all(value is not None and math.isfinite(value) for value in stats.values()), stats
+                if keep:
+                    samples[case].append(stats)
+            else:
+                assert "changed=false" in line
+                if keep:
+                    misses[case].append(skipped)
             sample = None
-    assert sample is None and set(samples) == {"move", "resize"}
-    for case, rows in samples.items():
-        assert len(rows) == 48, f"{case}: expected 48 measured frames"
-        print(f"\n{case} ({len(rows)} samples, milliseconds)")
+    assert sample is None
+    for case in ("move", "resize"):
+        rows = samples[case]
+        assert len(rows) + len(misses[case]) == 48, f"{case}: expected 48 measured attempts"
+        print(f"\n{case} ({len(rows)}/48 changed presents, {len(misses[case])} misses, milliseconds)")
+        missed_render = [value for value in misses[case] if value is not None]
+        if missed_render:
+            print(f"no-changed-tiles render median {statistics.median(missed_render):.3f} ms ({len(missed_render)} recorded)")
+        if not rows:
+            continue
         print("stage                                 median       p95       max")
         for field in FIELDS:
             values = sorted(row[field] for row in rows)

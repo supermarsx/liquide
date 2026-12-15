@@ -3153,6 +3153,15 @@ impl DesktopCompositor {
                     .is_some_and(|damage| damage.is_empty());
                 let keepalive = self.present_gate_counter % PRESENT_KEEPALIVE_FRAMES == 0;
                 if damage_empty && !keepalive {
+                    if self.debug_perf {
+                        debug!(
+                            render_ms = format!("{:.2}", frame.render_ms),
+                            submit_to_dequeue_ms = ?submitted_at.zip(dequeued_at).map(
+                                |(start, end)| end.duration_since(start).as_secs_f64() * 1000.0
+                            ),
+                            "native bench: render produced no changed tiles"
+                        );
+                    }
                     return false;
                 }
 

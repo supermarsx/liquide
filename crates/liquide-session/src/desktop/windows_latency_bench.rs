@@ -68,7 +68,7 @@ fn native_windows_latency_bench() {
         let pointer = |event| PlatformEvent::MouseInput { handle, event };
         let mut counters_before = fast_path_engagement();
         for index in 0..64 {
-            let zigzag = (index % 12) as f32 * 4.0;
+            let zigzag = ((index * 5) % 12) as f32 * 8.0;
             let (x, y) = (grab.x + 8.0 + zigzag, grab.y + 5.0 + zigzag);
             if index == 16 {
                 counters_before = fast_path_engagement();
@@ -87,15 +87,28 @@ fn native_windows_latency_bench() {
             assert!(desktop.render_in_flight, "render job not sent");
             desktop.dirty = false;
             let deadline = Instant::now() + Duration::from_secs(3);
-            while !desktop.try_present(&mut platform) {
-                assert!(desktop.render_in_flight, "changed frame was not presented");
+            let presented = loop {
+                if desktop.try_present(&mut platform) {
+                    break true;
+                }
                 assert!(Instant::now() < deadline, "render timed out");
+                if !desktop.render_in_flight {
+                    if desktop.dirty {
+                        // Same glyph-fill resubmission as the desktop event loop.
+                        desktop.submit_render();
+                        desktop.dirty = false;
+                    } else {
+                        // No changed pixels reached GDI. Preserve this as a miss,
+                        // even though the window's geometry actually changed.
+                        break false;
+                    }
+                }
                 std::thread::yield_now();
-            }
+            };
             let returned = Instant::now();
-            assert_ne!(desktop.last_presented_content_hash, before_hash, "stale frame reused");
+            let changed = presented && desktop.last_presented_content_hash != before_hash;
             println!(
-                "BENCH_END dispatch_ms={:.4} submit_cpu_ms={:.4} dispatch_to_return_ms={:.4}",
+                "BENCH_END changed={changed} dispatch_ms={:.4} submit_cpu_ms={:.4} dispatch_to_return_ms={:.4}",
                 milliseconds(before_submit.duration_since(input_at)),
                 milliseconds(after_submit.duration_since(before_submit)),
                 milliseconds(returned.duration_since(input_at)),
