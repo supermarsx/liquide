@@ -4,12 +4,16 @@ use std::sync::OnceLock;
 
 use liquide_compositor::framebuffer::FrameBuffer;
 use liquide_compositor::geometry::Rect;
-use liquide_compositor::pixel::{BlendMode, Color};
+use liquide_compositor::pixel::{BlendMode, Color, PixelFormat};
 
 use crate::color::SrgbLut;
 use crate::rasterizer;
 
 use super::SoftwareRenderer;
+
+fn axis_dither_supports_format(format: PixelFormat) -> bool {
+    matches!(format, PixelFormat::Bgra8 | PixelFormat::Rgba8)
+}
 
 /// Shared sRGB LUT for gradient stop interpolation in LINEAR light.
 ///
@@ -156,11 +160,8 @@ impl SoftwareRenderer {
                 // SIMD kernel assumes alpha at byte 3), and a non-empty run. Any
                 // case the fast path can't prove identical falls through to the
                 // original scalar loop below.
-                use liquide_compositor::pixel::PixelFormat;
-                let bpp = fb.format.bytes_per_pixel() as usize;
                 let fmt = fb.format;
-                let alpha_at_3 = matches!(fmt, PixelFormat::Bgra8 | PixelFormat::Rgba8);
-                let axis_fast_eligible = !has_radius && bpp == 4 && alpha_at_3;
+                let axis_fast_eligible = !has_radius && axis_dither_supports_format(fmt);
                 // Encode a colour into the framebuffer's native byte layout, the
                 // SAME bytes `set_pixel` would write — so the SIMD scanline blend
                 // is byte-for-byte identical to the scalar get/blend/set path.
@@ -549,7 +550,6 @@ pub(crate) fn sample_gradient_stops_dithered(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use liquide_compositor::pixel::PixelFormat;
     use liquide_compositor::scene::GradientSpec;
 
     fn linear_black_white(repeating: bool, start_frac: f32, end_frac: f32) -> GradientSpec {
@@ -765,12 +765,9 @@ mod tests {
             (0.91, Color::new(42, 170, 230, 233)),
         ];
         let mut renderer = SoftwareRenderer::new();
-        for format in [
-            PixelFormat::Bgra8,
-            PixelFormat::Rgba8,
-            PixelFormat::Rgb8,
-            PixelFormat::Rgba1010102,
-        ] {
+        // Compare both accelerated formats and the supported RGB8 scalar
+        // fallback. Packed HDR has no CPU set_pixel codec (checked below).
+        for format in [PixelFormat::Bgra8, PixelFormat::Rgba8, PixelFormat::Rgb8] {
             let (w, h) = (48, 47);
             let visible = w * format.bytes_per_pixel();
             let stride = visible + 13;
@@ -837,6 +834,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn axis_dither_excludes_packed_hdr_from_the_byte_alpha_kernel() {
+        assert_eq!(PixelFormat::Rgba1010102.bytes_per_pixel(), 4);
+        assert!(!axis_dither_supports_format(PixelFormat::Rgba1010102));
+        assert!(!axis_dither_supports_format(PixelFormat::Rgb8));
+        assert!(axis_dither_supports_format(PixelFormat::Bgra8));
+        assert!(axis_dither_supports_format(PixelFormat::Rgba8));
     }
 
     #[test]
