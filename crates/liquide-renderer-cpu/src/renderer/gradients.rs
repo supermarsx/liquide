@@ -58,25 +58,30 @@ fn dither_bias(x: u32, y: u32) -> f32 {
     (cell + 0.5) / 64.0 - 0.5
 }
 
-/// Quantise a non-negative linear-light channel to an sRGB byte with an applied
-/// ordered-dither `bias` (in byte steps). The bias nudges the value across the
-/// quantisation boundary on a fixed spatial schedule, so a smooth ramp that
-/// would otherwise snap to flat bands instead alternates between the two
-/// bracketing byte values pixel-to-pixel — eliminating the banding (t188).
+/// Convert to the sRGB byte domain without rounding. Both axis-aligned paths
+/// reuse this value when the gradient position is constant across dither phases.
 #[inline]
-fn delinearize_dithered(linear: f32, bias: f32) -> u8 {
-    // Convert to the sRGB byte domain at high precision, add the sub-LSB bias,
-    // then round. The crate `SrgbLut::delinearize` rounds to the nearest
-    // 12-bit-LUT byte; to inject the bias we re-derive the sRGB float and round
-    // manually so the dither lands sub-LSB.
+fn srgb_byte_value(linear: f32) -> f32 {
     let l = linear.clamp(0.0, 1.0);
     let srgb = if l <= 0.0031308 {
         l * 12.92
     } else {
         1.055 * l.powf(1.0 / 2.4) - 0.055
     };
-    let v = srgb * 255.0 + bias;
+    srgb * 255.0
+}
+
+/// Apply the Bayer bias before rounding to the nearest byte. Keep the two
+/// additions separate: regrouping them can move values across a byte boundary.
+#[inline]
+fn quantize_dithered(srgb: f32, bias: f32) -> u8 {
+    let v = srgb + bias;
     (v + 0.5).clamp(0.0, 255.0) as u8
+}
+
+#[inline]
+fn delinearize_dithered(linear: f32, bias: f32) -> u8 {
+    quantize_dithered(srgb_byte_value(linear), bias)
 }
 
 impl SoftwareRenderer {
@@ -138,20 +143,12 @@ impl SoftwareRenderer {
 
                 // ── Win 2: axis-aligned linear gradient fast path ───────────
                 //
-                // For a vertical gradient (dx == 0 exactly) the projection
-                //   t = ((fx-sx)*dx + (fy-sy)*dy) * inv_len2
-                // collapses to `(fy-sy)*dy*inv_len2` — INDEPENDENT of x, so every
-                // pixel in a scanline computes the IDENTICAL color. For a
-                // horizontal gradient (dy == 0 exactly) t depends only on x, so
-                // the per-column color row is identical for every scanline.
-                //
-                // We therefore compute the color ONCE per row (vertical) or once
-                // for the whole run (horizontal), build a premultiplied source
-                // scanline, and SrcOver-blend it with the SIMD kernel
-                // `blend_scanline_src_over` — the same kernel the scalar
-                // `crate::blend::blend(.., SrcOver)` certifies byte-equal
-                // (b4ecb99). The per-pixel COLOR MATH is unchanged; only its
-                // redundant recomputation is hoisted.
+                // t depends on one axis only. For a vertical fill it is
+                // constant per row, and final native bytes recur every eight
+                // pixels across that row. For a horizontal fill t depends
+                // only on x, and the complete row recurs every eight rows.
+                // Thus every reuse has identical t AND identical Bayer bias.
+                // The SIMD SrcOver scanline blend is unchanged.
                 //
                 // Strictly gated: no rounded-corner mask (`!has_radius`), exact
                 // `== 0.0` axis test (any non-zero cross-axis component keeps the
@@ -175,17 +172,23 @@ impl SoftwareRenderer {
                     }
                 };
 
+                let dithered_native = |srgb: [f32; 3], a, x, y| {
+                    let bias = dither_bias(x, y);
+                    to_native(
+                        Color::new(
+                            quantize_dithered(srgb[0], bias),
+                            quantize_dithered(srgb[1], bias),
+                            quantize_dithered(srgb[2], bias),
+                            a,
+                        )
+                        .premultiply(),
+                    )
+                };
+
                 if axis_fast_eligible && dx == 0.0 && dy != 0.0 {
-                    // VERTICAL: t (and so the base linear colour + alpha) is
-                    // constant per row. The ORDERED DITHER, however, varies with
-                    // x, so the row can no longer be broadcast from a single
-                    // pixel — we sample the linear stop colour ONCE per row (the
-                    // expensive part) and then cheaply re-quantise per x with the
-                    // per-pixel Bayer bias. This stays bit-for-bit identical to a
-                    // per-pixel scalar loop (the reference in tests dithers the
-                    // same way), and still feeds the SIMD scanline blend.
                     let run = (x1 - x0) as usize;
                     let mut src_row = vec![0u8; run * 4];
+                    let period_bytes = run.min(8) * 4;
                     for y in y0..y1 {
                         let fy = y as f32 + 0.5;
                         let t = (fy - sy) * dy * inv_len2;
@@ -196,26 +199,25 @@ impl SoftwareRenderer {
                         };
                         let (linear, a) = sample_gradient_linear(stops, t_mapped, opacity);
                         if a == 0 {
-                            // Scalar path would skip the blend entirely (no-op).
                             continue;
                         }
-                        for (i, x) in (x0..x1).enumerate() {
-                            let bias = dither_bias(x, y);
-                            let color = Color::new(
-                                delinearize_dithered(linear[0], bias),
-                                delinearize_dithered(linear[1], bias),
-                                delinearize_dithered(linear[2], bias),
-                                a,
-                            );
-                            let bytes = to_native(color.premultiply());
-                            src_row[i * 4..i * 4 + 4].copy_from_slice(&bytes);
+                        let srgb = linear.map(srgb_byte_value);
+                        // Anchor phase to framebuffer x, not to the start of
+                        // the clip. This also handles runs shorter than a tile.
+                        for (i, pixel) in src_row[..period_bytes].chunks_exact_mut(4).enumerate() {
+                            pixel.copy_from_slice(&dithered_native(srgb, a, x0 + i as u32, y));
+                        }
+                        // Double the initialized prefix with bulk copies.
+                        let mut filled = period_bytes;
+                        while filled < src_row.len() {
+                            let n = filled.min(src_row.len() - filled);
+                            src_row.copy_within(..n, filled);
+                            filled += n;
                         }
                         if let Some(row) = fb.row_mut(y) {
-                            let start = x0 as usize * 4;
-                            let end = x1 as usize * 4;
                             crate::blend::blend_scanline(
-                                &mut row[start..end],
-                                &src_row[..run * 4],
+                                &mut row[x0 as usize * 4..x1 as usize * 4],
+                                &src_row,
                                 BlendMode::SrcOver,
                             );
                         }
@@ -224,18 +226,12 @@ impl SoftwareRenderer {
                 }
 
                 if axis_fast_eligible && dy == 0.0 && dx != 0.0 {
-                    // HORIZONTAL: t (and the base linear colour) depends only on
-                    // x, so the per-column LINEAR samples are computed ONCE. The
-                    // dither bias depends on (x,y), so the final quantised row is
-                    // rebuilt per scanline from the cached linear samples — the
-                    // expensive stop lookup is still hoisted, only the cheap
-                    // delinearize+dither repeats. Byte-identical to a per-pixel
-                    // scalar loop.
-                    let run = (x1 - x0) as usize;
-                    // Cache per-column (linear rgb, alpha) once.
-                    let mut col: Vec<([f32; 3], u8)> = Vec::with_capacity(run);
-                    let mut any_nonzero = false;
-                    for x in x0..x1 {
+                    let run_bytes = (x1 - x0) as usize * 4;
+                    let phase_count = (y1 - y0).min(8) as usize;
+                    // At most eight native-byte rows. Allocate only on the
+                    // first non-transparent column (all-zero alpha is a no-op).
+                    let mut rows: Vec<Vec<u8>> = Vec::new();
+                    for (i, x) in (x0..x1).enumerate() {
                         let fx = x as f32 + 0.5;
                         let t = (fx - sx) * dx * inv_len2;
                         let t_mapped = if *repeating {
@@ -243,37 +239,26 @@ impl SoftwareRenderer {
                         } else {
                             t.clamp(0.0, 1.0)
                         };
-                        let sample = sample_gradient_linear(stops, t_mapped, opacity);
-                        if sample.1 != 0 {
-                            any_nonzero = true;
+                        let (linear, a) = sample_gradient_linear(stops, t_mapped, opacity);
+                        if a == 0 {
+                            continue;
                         }
-                        col.push(sample);
+                        if rows.is_empty() {
+                            rows = (0..phase_count).map(|_| vec![0; run_bytes]).collect();
+                        }
+                        let srgb = linear.map(srgb_byte_value);
+                        for (phase, row) in rows.iter_mut().enumerate() {
+                            row[i * 4..i * 4 + 4]
+                                .copy_from_slice(&dithered_native(srgb, a, x, y0 + phase as u32));
+                        }
                     }
-                    if any_nonzero {
-                        let mut src_row = vec![0u8; run * 4];
+                    if !rows.is_empty() {
                         for y in y0..y1 {
-                            for (i, x) in (x0..x1).enumerate() {
-                                let (linear, a) = col[i];
-                                if a == 0 {
-                                    src_row[i * 4..i * 4 + 4].copy_from_slice(&[0u8; 4]);
-                                    continue;
-                                }
-                                let bias = dither_bias(x, y);
-                                let color = Color::new(
-                                    delinearize_dithered(linear[0], bias),
-                                    delinearize_dithered(linear[1], bias),
-                                    delinearize_dithered(linear[2], bias),
-                                    a,
-                                );
-                                let bytes = to_native(color.premultiply());
-                                src_row[i * 4..i * 4 + 4].copy_from_slice(&bytes);
-                            }
                             if let Some(row) = fb.row_mut(y) {
-                                let start = x0 as usize * 4;
-                                let end = x1 as usize * 4;
+                                let src = &rows[((y - y0) & 7) as usize];
                                 crate::blend::blend_scanline(
-                                    &mut row[start..end],
-                                    &src_row[..run * 4],
+                                    &mut row[x0 as usize * 4..x1 as usize * 4],
+                                    src,
                                     BlendMode::SrcOver,
                                 );
                             }
@@ -771,6 +756,112 @@ mod tests {
     }
 
     #[test]
+    fn axis_dither_preserves_absolute_phase_and_padded_framebuffers() {
+        let bounds = Rect::new(3.75, 4.5, 47.125, 45.25);
+        let stops = vec![
+            (0.12, Color::new(10, 4, 183, 0)),
+            (0.30, Color::new(20, 200, 190, 0)),
+            (0.67, Color::new(240, 1, 21, 166)),
+            (0.91, Color::new(42, 170, 230, 233)),
+        ];
+        let mut renderer = SoftwareRenderer::new();
+        for format in [
+            PixelFormat::Bgra8,
+            PixelFormat::Rgba8,
+            PixelFormat::Rgb8,
+            PixelFormat::Rgba1010102,
+        ] {
+            let (w, h) = (48, 47);
+            let visible = w * format.bytes_per_pixel();
+            let stride = visible + 13;
+            for horizontal in [false, true] {
+                let (sx, sy, ex, ey) = if horizontal {
+                    (0.81, 0.24, 0.17, 0.24)
+                } else {
+                    (0.24, 0.81, 0.24, 0.17)
+                };
+                for repeating in [false, true] {
+                    let spec = GradientSpec::Linear {
+                        start_x: sx,
+                        start_y: sy,
+                        end_x: ex,
+                        end_y: ey,
+                        stops: stops.clone(),
+                        repeating,
+                    };
+                    for clip in [
+                        None,
+                        // Non-aligned start on both axes with multiple tiles
+                        // and partial tails in the quantized run.
+                        Some(Rect::new(13.25, 9.5, 29.5, 18.75)),
+                        // Shorter than the Bayer period on either axis.
+                        Some(Rect::new(17.25, 19.5, 4.5, 3.75)),
+                        Some(Rect::new(100.0, 100.0, 1.0, 1.0)),
+                    ] {
+                        for opacity in [0.0, 0.73, 1.0] {
+                            let mut expected = FrameBuffer::with_stride(w, h, stride, format);
+                            expected.pixels_mut().unwrap().fill(0xdd);
+                            for y in 0..h {
+                                for x in 0..w {
+                                    expected.set_pixel(
+                                        x,
+                                        y,
+                                        Color::new((x * 5) as u8, 66, (y * 5) as u8, 167)
+                                            .premultiply(),
+                                    );
+                                }
+                            }
+                            let mut actual = FrameBuffer::with_stride(w, h, stride, format);
+                            actual.pixels_mut().unwrap().copy_from_slice(expected.pixels());
+                            let old = rasterizer::set_write_scissor(clip);
+                            // The scalar reference iterates the original bounds
+                            // and lets set_pixel enforce the scissor.
+                            scalar_linear_reference(&mut expected, bounds, &spec, opacity);
+                            renderer.render_gradient(
+                                &mut actual,
+                                bounds,
+                                &spec,
+                                opacity,
+                                (0.0, 0.0, 0.0, 0.0),
+                            );
+                            rasterizer::set_write_scissor(old);
+                            assert!(
+                                actual.pixels() == expected.pixels(),
+                                "{format:?}, horizontal={horizontal}, repeating={repeating}, clip={clip:?}, opacity={opacity}"
+                            );
+                            for row in actual.pixels().chunks_exact(stride as usize) {
+                                assert!(row[visible as usize..].iter().all(|&b| b == 0xdd));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hoisted_srgb_math_preserves_scalar_rounding() {
+        for linear in (0..=4096)
+            .map(|i| i as f32 / 4096.0)
+            .chain([0.0031308, -0.02, 1.02])
+        {
+            for y in 0..8 {
+                for x in 0..8 {
+                    let bias = dither_bias(x, y);
+                    let l = linear.clamp(0.0, 1.0);
+                    let srgb = if l <= 0.0031308 {
+                        l * 12.92
+                    } else {
+                        1.055 * l.powf(1.0 / 2.4) - 0.055
+                    };
+                    let expected = (srgb * 255.0 + bias + 0.5).clamp(0.0, 255.0) as u8;
+                    assert_eq!(quantize_dithered(srgb_byte_value(linear), bias), expected);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn sabotage_mis_hoisted_color_diverges() {
         // TEETH: a vertical "fast path" that computes the per-row color from the
         // WRONG scanline (off by one row) must diverge from the scalar loop —
@@ -870,6 +961,50 @@ mod tests {
             slow - base,
             fast - base
         );
+    }
+
+    #[test]
+    #[ignore = "release microbenchmark: cargo test -p liquide-renderer-cpu --release bench_axis_dither -- --ignored --nocapture"]
+    fn bench_axis_dither() {
+        use std::{hint::black_box, time::Instant};
+
+        let mut renderer = SoftwareRenderer::new();
+        let stops = vec![
+            (0.0, Color::new(23, 55, 121, 218)),
+            (0.43, Color::new(93, 118, 210, 187)),
+            (1.0, Color::new(230, 120, 27, 247)),
+        ];
+        for (case, w, h, horizontal, frames) in [
+            ("bar vertical", 1948, 40, false, 32),
+            ("bar horizontal", 1948, 40, true, 32),
+            ("wall vertical", 1366, 768, false, 8),
+            ("wall horizontal", 1366, 768, true, 8),
+        ] {
+            let (ex, ey) = if horizontal { (1.0, 0.0) } else { (0.0, 1.0) };
+            let spec = lin(0.0, 0.0, ex, ey, stops.clone());
+            let mut fb = gradient_dst(w, h);
+            let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+            let mut render = || {
+                renderer.render_gradient(&mut fb, bounds, &spec, 0.91, (0.0, 0.0, 0.0, 0.0));
+                black_box(fb.pixels());
+            };
+            for _ in 0..4 {
+                render();
+            }
+
+            // framebuffer initialization and renderer creation are outside
+            // the timed regions; allocation inside render_gradient is timed.
+            let mut runs = [0.0_f64; 7];
+            for run in &mut runs {
+                let start = Instant::now();
+                for _ in 0..frames {
+                    render();
+                }
+                *run = start.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
+            }
+            runs.sort_by(f64::total_cmp);
+            eprintln!("{case} {w}x{h}: median {:.3}ms/frame, range {:.3}–{:.3}ms", runs[3], runs[0], runs[6]);
+        }
     }
 
     #[test]
