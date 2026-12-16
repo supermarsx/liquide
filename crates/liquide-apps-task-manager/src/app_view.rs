@@ -85,8 +85,16 @@ impl TaskManagerRuntime {
                 vec![
                     p.name.clone(),
                     p.pid.to_string(),
-                    format!("{:.1}%", p.cpu_percent),
-                    format!("{} MB", p.mem_working_bytes / (1024 * 1024)),
+                    if self.is_live() && !self.process_cpu_available(p.pid) {
+                        "—".into()
+                    } else {
+                        format!("{:.1}%", p.cpu_percent)
+                    },
+                    if self.is_live() && cfg!(target_os = "macos") {
+                        "—".into()
+                    } else {
+                        format!("{} MB", p.mem_working_bytes / (1024 * 1024))
+                    },
                 ]
             })
             .collect();
@@ -131,7 +139,11 @@ impl TaskManagerRuntime {
             ],
             rows,
             sort: Some(sort),
-            selection_mode: SelectionMode::Single,
+            selection_mode: if self.is_live() {
+                SelectionMode::None
+            } else {
+                SelectionMode::Single
+            },
             selected,
         }
     }
@@ -143,7 +155,15 @@ impl TaskManagerRuntime {
 
         // The End-task button only appears when a row is selected.
         let mut processes_body = vec![table];
-        if self.selected_pid().is_some() {
+        if self.is_live() {
+            processes_body.push(AppWidget::Label {
+                text: if self.sampling_available() {
+                    "Read only: native process controls are not available yet."
+                } else {
+                    "Live process sampling is unavailable."
+                }.into(),
+            });
+        } else if self.selected_pid().is_some() {
             processes_body.push(AppWidget::Button {
                 id: END_TASK_ID.to_string(),
                 label: "End task".to_string(),
@@ -155,10 +175,18 @@ impl TaskManagerRuntime {
         let metrics = self.system_metrics();
         let performance_body = vec![
             AppWidget::Label {
-                text: format!("CPU: {:.1}%", metrics.cpu_percent),
+                text: match self.live_cpu_percent() {
+                    Some(percent) => format!("CPU: {percent:.1}%"),
+                    None if metrics.cpu_ticks.is_some() => "CPU: collecting baseline".into(),
+                    None => "CPU: unavailable".into(),
+                },
             },
             AppWidget::Label {
-                text: format!("Memory: {:.1}%", metrics.memory_percent),
+                text: if cfg!(target_os = "macos") && self.is_live() || metrics.memory_total == 0 {
+                    "Memory usage: unavailable".into()
+                } else {
+                    format!("Memory: {:.1}%", metrics.memory_percent)
+                },
             },
             AppWidget::Label {
                 text: format!("Processes: {}", self.process_count()),
@@ -219,7 +247,7 @@ impl TaskManagerRuntime {
                     };
                     self.sort_by(column)
                 }
-                "select" => {
+                "select" if !self.is_live() => {
                     let Ok(idx) = action.payload.parse::<usize>() else {
                         return false;
                     };
@@ -248,6 +276,10 @@ impl AppView for TaskManagerRuntime {
 
     fn apply_action(&mut self, action: &AppWidgetAction) -> bool {
         self.apply_widget_action(action)
+    }
+
+    fn tick(&mut self) -> bool {
+        self.poll_live_sample()
     }
 }
 

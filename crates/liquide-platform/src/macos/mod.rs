@@ -258,7 +258,8 @@ impl NativeWindowHost for MacOSWindowHost {
             // for setFrame:display: (NSRect, BOOL). The nswindow pointer
             // is valid as it comes from our tracked window map.
             unsafe {
-                std::mem::transmute(ffi::objc_msgSend as *const c_void);
+                let f: unsafe extern "C" fn(ffi::id, ffi::SEL, ffi::NSRect, ffi::BOOL) =
+                    std::mem::transmute(ffi::objc_msgSend as *const c_void);
                 f(
                     info.nswindow,
                     ffi::sel(b"setFrame:display:\0"),
@@ -275,6 +276,9 @@ impl NativeWindowHost for MacOSWindowHost {
             // SAFETY: NSAutoreleasePool, nsstring, and setTitle are standard
             // ObjC message sends with valid object/selector pairs.
             unsafe {
+                let pool_class = ffi::class(b"NSAutoreleasePool\0");
+                let pool = ffi::msg_send_id(pool_class, ffi::sel(b"new\0"));
+                let ns_title = ffi::nsstring(title);
                 ffi::msg_send_void_id(info.nswindow, ffi::sel(b"setTitle:\0"), ns_title);
 
                 ffi::msg_send_void(pool, ffi::sel(b"drain\0"));
