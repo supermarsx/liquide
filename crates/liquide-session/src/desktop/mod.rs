@@ -424,6 +424,29 @@ impl DesktopCompositor {
         (renderer, compositor)
     }
 
+    /// Enable remote tile output for pull consumers, or disable it for a local desktop.
+    ///
+    /// The library compositor starts with pull output enabled for compatibility.
+    /// Disabling it drops the encoder, queued batches and any attached sink.
+    /// Enabling starts a new stream from the last presented frame, if available.
+    pub fn set_remote_tile_output_enabled(&mut self, enabled: bool) {
+        if self.tiles.set_enabled(enabled) && enabled {
+            if let Some(snapshot) = self.last_presented_frame.as_ref().filter(|frame| {
+                frame.width == self.width && frame.height == self.height
+            }) {
+                self.tiles.encode_frame(
+                    &snapshot.pixels,
+                    snapshot.width,
+                    snapshot.height,
+                    snapshot.stride,
+                    None,
+                );
+            } else {
+                self.mark_full_dirty();
+            }
+        }
+    }
+
     /// Attach a remote transport sink for encoded tile batches.
     ///
     /// When a session is serving a remote client, the caller wires the
@@ -432,11 +455,10 @@ impl DesktopCompositor {
     /// tile-encode buffer actually drains to the network instead of only being
     /// bounded by the drop-oldest ring (t55-E8).
     ///
-    /// On the local-display path no sink is attached, so the bounded ring (cap
-    /// from t50-e18) remains the sole, memory-safe behaviour. If the attached
-    /// transport later disconnects, the encoder transparently falls back to the
-    /// bounded ring — never an unbounded leak.
+    /// Attaching a sink opts in to remote tile output. If transport later
+    /// disconnects, remote-enabled sessions retain the bounded pull fallback.
     pub fn attach_remote_tile_sink(&mut self, sink: TileSender) {
+        self.set_remote_tile_output_enabled(true);
         self.tiles.attach_sink(sink);
     }
 
@@ -863,6 +885,34 @@ impl DesktopCompositor {
 mod tests {
     use super::*;
     use liquide_shell::Shell;
+
+    #[test]
+    fn attaching_remote_tile_sink_starts_a_full_stream_without_restart() {
+        let mut desktop = DesktopCompositor::new(128, 128);
+        desktop.set_remote_tile_output_enabled(false);
+        let mut pixels = Vec::with_capacity(128 * 128 * 4);
+        for y in 0..128 {
+            for x in 0..128 {
+                pixels.extend_from_slice(&[(x / 64) as u8 * 50, (y / 64) as u8 * 50, 42, 255]);
+            }
+        }
+        let pixels = Arc::new(pixels);
+        desktop.tiles.encode_frame(&pixels, 128, 128, 512, None);
+        assert!(desktop.drain_encoded_batches().is_empty());
+        desktop.last_presented_frame = Some(PresentedFrameSnapshot {
+            pixels,
+            width: 128,
+            height: 128,
+            stride: 512,
+        });
+
+        let (sender, receiver) = liquide_transport::tile_channel::tile_channel();
+        desktop.attach_remote_tile_sink(sender);
+        let received: Vec<_> = receiver.try_iter().collect();
+        assert_eq!(received.len(), 1);
+        assert_eq!(received[0].tiles.len(), 4, "first batch must cover the screen");
+        assert!(desktop.drain_encoded_batches().is_empty());
+    }
 
     /// TODO 16: the split `themes/components/*.css` fragments must actually be
     /// loaded into the shell's style set (previously they were dev-watcher-only

@@ -259,6 +259,8 @@ pub(super) struct RenderJob {
     /// of the window's previously-rendered rect, and silently re-establishes a
     /// full window render whenever a blit cannot be proven byte-identical.
     pub(super) drag_new_bounds: Option<Rect>,
+    /// Current window geometry for the outline, even when blitting is disabled.
+    pub(super) drag_outline_bounds: Option<Rect>,
     /// When true, the OS renders the cursor — skip the software cursor node.
     pub(super) hardware_cursor: bool,
     /// Newly-decoded images (`image_id`, RGBA8 pixels, width, height) to upload
@@ -1283,6 +1285,60 @@ fn window_node_id_range(window_id: u64) -> (u64, u64) {
     const NODE_WINDOW_STRIDE: u64 = 10;
     let base = NODE_WINDOW_BASE + window_id * NODE_WINDOW_STRIDE;
     (base, base + NODE_WINDOW_STRIDE)
+}
+
+/// Render the drag preview from the live window bounds, not from a themed
+/// decoration node whose border may be invisible or stale. Use four tiny,
+/// opaque fills at the original stack position. No glyphs, blur or CSS needed.
+fn replace_window_with_drag_outline(nodes: &mut Vec<FlatNode>, window_id: u64, bounds: Rect) {
+    use liquide_compositor::geometry::Affine2D;
+    use liquide_compositor::pixel::Color;
+
+    let (base, end) = window_node_id_range(window_id);
+    let belongs = |node: &FlatNode| (base..end).contains(&node.id);
+    let Some(index) = nodes.iter().position(belongs) else {
+        return; // Hidden window: do not paint an outline over another workspace.
+    };
+    let z_order = nodes[index].z_order;
+    let left = bounds.x.round();
+    let top = bounds.y.round();
+    let right = (bounds.x + bounds.width).round();
+    let bottom = (bounds.y + bounds.height).round();
+    let width = right - left;
+    let height = bottom - top;
+    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+        return;
+    }
+    let thickness = 3.0_f32.min(width / 2.0).min(height / 2.0);
+    let middle_height = height - thickness * 2.0;
+    let edges = [
+        Rect::new(left, top, width, thickness),
+        Rect::new(left, bottom - thickness, width, thickness),
+        Rect::new(left, top + thickness, thickness, middle_height),
+        Rect::new(right - thickness, top + thickness, thickness, middle_height),
+    ];
+    nodes.retain(|node| !belongs(node));
+    // Keep temporary IDs out of the window-node bands and out of the retained
+    // scene. The caller only mutates the worker's render copy.
+    nodes.splice(
+        index..index,
+        edges.into_iter().enumerate().filter(|(_, rect)| rect.height > 0.0).map(
+            |(edge, rect)| FlatNode {
+                id: u64::MAX - 15 + edge as u64,
+                kind: SceneNodeKind::Background {
+                    color: Color::new(77, 192, 255, 255),
+                }
+                .into(),
+                absolute_bounds: rect,
+                absolute_transform: Affine2D::identity(),
+                clip: None,
+                opacity: 1.0,
+                z_order,
+                corner_radius: (0.0, 0.0, 0.0, 0.0),
+                clip_radius: (0.0, 0.0, 0.0, 0.0),
+            },
+        ),
+    );
 }
 
 /// Sub-pixel tolerance for treating a corner radius as "square" (mirrors the
@@ -2930,12 +2986,13 @@ impl DesktopCompositor {
         // window render whenever a blit cannot be proven byte-identical. We never
         // gate move-vs-resize here: the worker rejects a size change (the blitted
         // overlap would not equal the new bounds) and re-establishes.
+        let drag_outline_bounds = dragged_window
+            .and_then(|wid| self.shell.window(wid).ok())
+            .map(|w| w.bounds);
         let drag_new_bounds = if devtools_overlays_active {
             None
         } else {
-            dragged_window
-                .and_then(|wid| self.shell.window(wid).ok())
-                .map(|w| w.bounds)
+            drag_outline_bounds
         };
 
         // Overlay devtools panel scene nodes (if active).
@@ -2974,6 +3031,7 @@ impl DesktopCompositor {
             authoritative_damage,
             dragged_window: dragged_window.map(|wid| wid.0),
             drag_new_bounds,
+            drag_outline_bounds,
             hardware_cursor: self.cursor.use_hardware,
             images,
             cursor_theme,
@@ -3996,23 +4054,15 @@ impl DesktopCompositor {
         //    dragged window FULL (a blit-move or an establishing frame) — those
         //    paths need the window's real pixels, not an outline.
         if let Some(window_id) = latest_job.dragged_window.filter(|_| !render_window_full) {
-            const NODE_WINDOW_BASE: u64 = 10_000;
-            const NODE_WINDOW_STRIDE: u64 = 10;
-            let win_base = NODE_WINDOW_BASE + window_id * NODE_WINDOW_STRIDE;
-            let win_end = win_base + NODE_WINDOW_STRIDE;
-
-            flat_nodes_buf.retain(|node| {
-                let node_id = node.id;
-                let is_dragged_window_node = node_id >= win_base && node_id < win_end;
-
-                if is_dragged_window_node {
-                    // For dragged window: only keep basic decoration border
-                    matches!(node.kind_ref(), SceneNodeKind::Decoration { .. })
-                } else {
-                    // All other windows and UI elements: render normally
-                    true
-                }
-            });
+            if let Some(bounds) = latest_job.drag_outline_bounds {
+                replace_window_with_drag_outline(flat_nodes_buf, window_id, bounds);
+            } else {
+                let (win_base, win_end) = window_node_id_range(window_id);
+                flat_nodes_buf.retain(|node| {
+                    !(win_base..win_end).contains(&node.id)
+                        || matches!(node.kind_ref(), SceneNodeKind::Decoration { .. })
+                });
+            }
         }
 
         if !latest_job.hardware_cursor {
@@ -5274,6 +5324,43 @@ mod tests {
     const NODE_WINDOW_BASE: u64 = 10_000;
     const NODE_WINDOW_STRIDE: u64 = 10;
 
+    #[test]
+    fn drag_outline_tracks_move_and_resize_without_using_theme_borders() {
+        let target = 7;
+        let (base, _) = window_node_id_range(target);
+        let mut behind = cursor_flat_node(0.0, 0.0, CursorShape::Arrow);
+        behind.id = 1;
+        behind.z_order = 10;
+        let mut content = behind.clone();
+        content.id = base + 2;
+        content.z_order = 20;
+        content.kind = SceneNodeKind::Content.into();
+        let mut above = behind.clone();
+        above.id = 2;
+        above.z_order = 30;
+
+        for bounds in [
+            Rect::new(10.0, 20.0, 100.0, 50.0),
+            Rect::new(40.0, 60.0, 100.0, 50.0),
+            Rect::new(40.0, 60.0, 180.0, 70.0),
+        ] {
+            let mut scene = vec![behind.clone(), content.clone(), above.clone()];
+            replace_window_with_drag_outline(&mut scene, target, bounds);
+            assert_eq!(scene.len(), 6);
+            assert_eq!((scene[0].id, scene[5].id), (behind.id, above.id));
+            assert!(scene[1..5].iter().all(|node| node.z_order == 20
+                && matches!(node.kind_ref(), SceneNodeKind::Background { .. })));
+            assert_eq!(
+                scene[1].absolute_bounds,
+                Rect::new(bounds.x, bounds.y, bounds.width, 3.0),
+            );
+            assert_eq!(
+                scene[2].absolute_bounds,
+                Rect::new(bounds.x, bounds.y + bounds.height - 3.0, bounds.width, 3.0),
+            );
+        }
+    }
+
     fn move_event(x: f32, y: f32) -> liquide_platform::PlatformEvent {
         liquide_platform::PlatformEvent::MouseInput {
             handle: liquide_platform::NativeWindowHandle(0),
@@ -5339,6 +5426,7 @@ mod tests {
             authoritative_damage: None,
             dragged_window: dragged.then_some(window_id),
             drag_new_bounds: None,
+            drag_outline_bounds: None,
             hardware_cursor: true,
             images: Vec::new(),
             cursor_theme: liquide_renderer_cpu::CursorTheme::default(),
@@ -5368,6 +5456,7 @@ mod tests {
             authoritative_damage: None,
             dragged_window: None,
             drag_new_bounds: None,
+            drag_outline_bounds: None,
             hardware_cursor: true,
             images: Vec::new(),
             cursor_theme: liquide_renderer_cpu::CursorTheme::default(),
@@ -7511,6 +7600,7 @@ mod blit_move_tests {
             authoritative_damage: None,
             dragged_window: Some(wid),
             drag_new_bounds: new_bounds,
+            drag_outline_bounds: None,
             hardware_cursor: true,
             images: Vec::new(),
             cursor_theme: liquide_renderer_cpu::CursorTheme::default(),
