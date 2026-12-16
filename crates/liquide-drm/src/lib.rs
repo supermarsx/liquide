@@ -5,6 +5,8 @@
 
 pub mod atomic;
 pub mod connector;
+#[cfg(target_os = "linux")]
+pub mod cpu_scanout;
 pub mod crtc;
 pub mod device;
 pub mod encoder;
