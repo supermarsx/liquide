@@ -48,6 +48,51 @@ pub enum StandalonePresentMode {
     Queued,
 }
 
+/// CPU-rendered frame available to a queued scanout backend during submission.
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, Copy)]
+pub struct StandaloneScanoutFrame<'a> {
+    pub sequence: u64,
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+    pub format: PixelFormat,
+    pub pixels: &'a [u8],
+}
+
+#[cfg(target_os = "linux")]
+impl<'a> StandaloneScanoutFrame<'a> {
+    fn checked(
+        sequence: u64,
+        width: u32,
+        height: u32,
+        stride: u32,
+        format: PixelFormat,
+        pixels: &'a [u8],
+    ) -> PlatformResult<Self> {
+        let invalid =
+            || PlatformError::Presentation("invalid standalone scanout frame layout".into());
+        let row_bytes = width
+            .checked_mul(format.bytes_per_pixel())
+            .ok_or_else(invalid)?;
+        if width == 0 || height == 0 || stride < row_bytes {
+            return Err(invalid());
+        }
+        let length = (stride as usize)
+            .checked_mul(height as usize)
+            .ok_or_else(invalid)?;
+        let pixels = pixels.get(..length).ok_or_else(invalid)?;
+        Ok(Self {
+            sequence,
+            width,
+            height,
+            stride,
+            format,
+            pixels,
+        })
+    }
+}
+
 /// Optional submitter invoked once per accepted frame in queued present mode.
 ///
 /// When `None`, the standalone backend's queued mode behaves exactly as today
@@ -64,12 +109,15 @@ pub enum StandalonePresentMode {
 /// dependency of this crate.
 #[cfg(target_os = "linux")]
 pub trait StandalonePresentSubmitter: Send {
-    /// Submit a present for the given frame sequence number.
-    ///
-    /// `frame_seq` is the 1-based sequence assigned to this frame by the
-    /// standalone backend (matching the value `present_count` will hold once
-    /// the frame is recorded).
-    fn submit_present(&mut self, frame_seq: u64) -> Result<(), liquide_drm::DrmError>;
+    /// Queue the exact frame for scanout. The borrowed pixels are valid only
+    /// during the call, so the backend copies them into its own storage before
+    /// returning. It must not write a buffer still on scanout or pending flip.
+    /// On success the same 1-based sequence must identify the eventual
+    /// completion; a rejected call must not have queued a flip.
+    fn submit_present(
+        &mut self,
+        frame: StandaloneScanoutFrame<'_>,
+    ) -> Result<(), liquide_drm::DrmError>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -644,7 +692,15 @@ impl PlatformBackend for StandalonePlatform {
         {
             if queued_mode {
                 if let Some(submitter) = self.submitter.as_mut() {
-                    if let Err(err) = submitter.submit_present(next_frame_seq) {
+                    let frame = StandaloneScanoutFrame::checked(
+                        next_frame_seq,
+                        width,
+                        height,
+                        stride,
+                        format,
+                        pixels,
+                    )?;
+                    if let Err(err) = submitter.submit_present(frame) {
                         eprintln!(
                             "liquide-platform: standalone present submitter failed for frame_seq={next_frame_seq}: {err:?}; dropping frame"
                         );
@@ -1393,7 +1449,11 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     impl StandalonePresentSubmitter for NoopPresentSubmitter {
-        fn submit_present(&mut self, frame_seq: u64) -> Result<(), liquide_drm::DrmError> {
+        fn submit_present(
+            &mut self,
+            frame: StandaloneScanoutFrame<'_>,
+        ) -> Result<(), liquide_drm::DrmError> {
+            let frame_seq = frame.sequence;
             self.calls.push(frame_seq);
             if let Some(mirror) = self.mirror.as_ref() {
                 mirror
@@ -1414,17 +1474,29 @@ mod tests {
     #[derive(Default)]
     struct ScriptedSubmitterState {
         calls: Vec<u64>,
+        frames: Vec<(u32, u32, u32, PixelFormat, Vec<u8>)>,
         next_error: Option<liquide_drm::DrmError>,
     }
 
     #[cfg(target_os = "linux")]
     impl StandalonePresentSubmitter for ScriptedSubmitter {
-        fn submit_present(&mut self, frame_seq: u64) -> Result<(), liquide_drm::DrmError> {
+        fn submit_present(
+            &mut self,
+            frame: StandaloneScanoutFrame<'_>,
+        ) -> Result<(), liquide_drm::DrmError> {
+            let frame_seq = frame.sequence;
             let mut state = self
                 .shared
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             state.calls.push(frame_seq);
+            state.frames.push((
+                frame.width,
+                frame.height,
+                frame.stride,
+                frame.format,
+                frame.pixels.to_vec(),
+            ));
             if let Some(err) = state.next_error.take() {
                 return Err(err);
             }
@@ -1504,6 +1576,7 @@ mod tests {
     fn submitter_error_does_not_panic_pacing() {
         let state = Arc::new(Mutex::new(ScriptedSubmitterState {
             calls: Vec::new(),
+            frames: Vec::new(),
             next_error: Some(liquide_drm::DrmError::PageFlip("scripted".to_string())),
         }));
         let submitter = Box::new(ScriptedSubmitter {
@@ -1557,5 +1630,79 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(platform.present_count(), 1);
         assert_eq!(platform.pending_present_count(), 1);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn queued_submitter_borrows_valid_bgra_bytes_without_recording_refused_frames() {
+        let state = Arc::new(Mutex::new(ScriptedSubmitterState::default()));
+        let mut platform = StandalonePlatform::new(
+            StandaloneConfig {
+                present_mode: StandalonePresentMode::Queued,
+                ..Default::default()
+            }
+            .with_present_submitter(Box::new(ScriptedSubmitter {
+                shared: Arc::clone(&state),
+            })),
+        )
+        .unwrap();
+        let handle = NativeWindowHandle(1);
+        let source = [14, 35, 91, 255, 0, 0, 0, 0, 18, 83, 47, 255, 0, 0, 0, 0];
+        assert!(
+            platform
+                .present_frame(handle, &source[..15], 1, 2, 8, PixelFormat::Bgra8)
+                .is_err()
+        );
+        assert!(
+            platform
+                .present_frame(handle, &source, 2, 2, 4, PixelFormat::Bgra8)
+                .is_err()
+        );
+        assert!(
+            platform
+                .present_frame(handle, &source, u32::MAX, 1, u32::MAX, PixelFormat::Bgra8)
+                .is_err()
+        );
+        assert_eq!(platform.present_count(), 0);
+        assert!(state.lock().unwrap().calls.is_empty());
+
+        platform
+            .present_frame(handle, &source, 1, 2, 8, PixelFormat::Bgra8)
+            .unwrap();
+        assert!(
+            platform
+                .present_frame(handle, &[0; 16], 1, 2, 8, PixelFormat::Bgra8)
+                .is_err()
+        );
+        assert_eq!(platform.last_presented_frame().unwrap().pixels, source);
+        let attempts = state.lock().unwrap();
+        assert_eq!(attempts.calls, vec![1]);
+        assert_eq!(
+            attempts.frames,
+            vec![(1, 2, 8, PixelFormat::Bgra8, source.to_vec())]
+        );
+        drop(attempts);
+
+        let script = platform.script_handle();
+        script.push_present_ack(Some(1), Some(1), Some(1));
+        assert!(platform.poll_event().is_none());
+        assert_eq!(platform.pending_present_count(), 0);
+
+        state.lock().unwrap().next_error =
+            Some(liquide_drm::DrmError::PageFlip("scripted refusal".into()));
+        let next = [23, 24, 25, 255, 0, 0, 0, 0, 26, 27, 28, 255, 0, 0, 0, 0];
+        assert!(
+            platform
+                .present_frame(handle, &next, 1, 2, 8, PixelFormat::Bgra8)
+                .is_err()
+        );
+        assert_eq!(platform.last_presented_frame().unwrap().pixels, source);
+        assert!(platform.can_accept_present());
+        platform
+            .present_frame(handle, &next, 1, 2, 8, PixelFormat::Bgra8)
+            .unwrap();
+        assert_eq!(platform.present_count(), 2);
+        assert_eq!(platform.last_presented_frame().unwrap().pixels, next);
+        assert_eq!(state.lock().unwrap().calls, vec![1, 2, 2]);
     }
 }
