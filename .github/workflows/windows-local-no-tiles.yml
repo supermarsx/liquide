@@ -1,0 +1,24 @@
+name: Windows local tile gate diagnostics
+on:
+  push:
+    branches: [diagnostics/windows-local-no-tiles]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Verify local bypass and both remote data paths
+        run: |
+          cargo +1.100.1 test --locked -p liquide-session --lib desktop::tile_state::tests::
+      - name: Build both local Windows desktop entry points
+        run: cargo +1.100.1 build --locked -p liquide-session -p liquide-standalone --bins
