@@ -30,11 +30,12 @@ const MAX_PENDING_BATCHES: usize = 8;
 
 /// Tile encoding for remote frame transmission.
 pub(super) struct TileEncoderState {
+    enabled: bool,
     encoder: Option<TileEncoder>,
     pending_batches: Vec<TileBatch>,
     /// Optional remote transport sink. When `Some`, encoded batches are
     /// forwarded to it each frame (the wired drain path); when `None`, batches
-    /// accumulate in the bounded `pending_batches` ring (local-display path).
+    /// accumulate in the bounded `pending_batches` ring for pull consumers.
     sink: Option<TileSender>,
     bandwidth_estimator: BandwidthEstimator,
     current_budget: BandwidthBudget,
@@ -48,6 +49,7 @@ impl TileEncoderState {
         let target_fps = DEFAULT_SESSION_TARGET_FPS;
         let bandwidth_estimator = Self::new_bandwidth_estimator(target_fps);
         Self {
+            enabled: true,
             encoder: Some(Self::new_encoder(width, height, tile_size)),
             pending_batches: Vec::new(),
             sink: None,
@@ -59,6 +61,21 @@ impl TileEncoderState {
         }
     }
 
+    /// Change whether the frame loop should produce remote output.
+    pub(super) fn set_enabled(&mut self, enabled: bool) -> bool {
+        if self.enabled == enabled {
+            return false;
+        }
+        self.enabled = enabled;
+        if !enabled {
+            self.encoder = None;
+            self.pending_batches.clear();
+            self.sink = None;
+            self.reset_bandwidth_state();
+        }
+        true
+    }
+
     /// Attach a remote transport sink to drain encoded tile batches into.
     ///
     /// Once attached, every encoded frame (plus any batch already buffered in
@@ -67,6 +84,7 @@ impl TileEncoderState {
     /// wired-drain counterpart to the bounded-ring fallback used when no
     /// consumer exists. Any backlog already buffered is flushed immediately.
     pub(super) fn attach_sink(&mut self, sink: TileSender) {
+        self.set_enabled(true);
         self.sink = Some(sink);
         self.flush_to_sink();
     }
@@ -163,7 +181,12 @@ impl TileEncoderState {
         stride: u32,
         damage: Option<&DamageSet>,
     ) {
-        if self.encoder.is_none() {
+        if !self.enabled {
+            return;
+        }
+
+        let fresh_stream = self.encoder.is_none();
+        if fresh_stream {
             self.encoder = Some(Self::new_encoder(width, height, self.tile_size));
             self.reset_bandwidth_state();
         }
@@ -173,10 +196,11 @@ impl TileEncoderState {
         let grid_w = width.div_ceil(self.tile_size);
         let grid_h = height.div_ceil(self.tile_size);
 
-        // Use provided damage or fall back to full-frame damage.
+        // A newly enabled stream has no prior frame to apply damage to.
         let owned_damage;
         let owned_tiles;
-        let tiles = if let Some(d) = damage {
+        let incremental_damage = if fresh_stream { None } else { damage };
+        let tiles = if let Some(d) = incremental_damage {
             if d.is_full() {
                 owned_tiles = d.materialize_tiles();
                 &owned_tiles
@@ -236,8 +260,6 @@ impl TileEncoderState {
     pub(super) fn resize(&mut self, width: u32, height: u32) {
         if let Some(ref mut encoder) = self.encoder {
             encoder.resize(width, height);
-        } else {
-            self.encoder = Some(Self::new_encoder(width, height, self.tile_size));
         }
 
         self.reset_bandwidth_state();
@@ -277,6 +299,41 @@ mod tests {
             }
         }
         pixels
+    }
+
+    #[test]
+    fn local_output_skips_encoding_and_starts_a_full_pull_stream_on_opt_in() {
+        let mut state = TileEncoderState::new(8, 8, 4);
+        let damage = bitmap_damage(4);
+        let pixels = patterned_pixels(8, 8, 7);
+        state.encode_frame(&pixels, 8, 8, 32, Some(&damage));
+        assert_eq!(state.pending_batches.len(), 1);
+
+        assert!(state.set_enabled(false));
+        state.resize(8, 8);
+        state.encode_frame(&pixels, 8, 8, 32, Some(&damage));
+        assert!(state.encoder.is_none());
+        assert!(state.drain_batches().is_empty());
+        assert_eq!(state.bandwidth_estimator.sample_count(), 0);
+
+        assert!(state.set_enabled(true));
+        state.encode_frame(&pixels, 8, 8, 32, Some(&damage));
+        let batch = state.drain_batches().pop().expect("initial pull batch");
+        assert_eq!(batch.tiles.len(), 4, "a fresh stream needs all four tiles");
+    }
+
+    #[test]
+    fn attaching_sink_opts_in_and_receives_a_full_initial_frame() {
+        let mut state = TileEncoderState::new(8, 8, 4);
+        state.set_enabled(false);
+        let (sender, receiver) = tile_channel();
+        state.attach_sink(sender);
+        let pixels = patterned_pixels(8, 8, 11);
+        state.encode_frame(&pixels, 8, 8, 32, Some(&bitmap_damage(4)));
+        let batches: Vec<_> = receiver.try_iter().collect();
+        assert_eq!(batches.len(), 1);
+        assert_eq!(batches[0].tiles.len(), 4);
+        assert!(state.drain_batches().is_empty());
     }
 
     #[test]

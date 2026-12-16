@@ -80,7 +80,6 @@ async fn main() -> Result<()> {
 }
 
 async fn run(cli: Cli) -> Result<()> {
-    #[cfg(windows)]
     let direct_desktop = cli.session_id.is_none() && !cli.safe_mode;
     let session_id = cli.session_id.unwrap_or_else(uuid_stub);
 
@@ -184,7 +183,6 @@ async fn run(cli: Cli) -> Result<()> {
             cli.debug_perf,
             cli.dev_mode,
             cli.cpu_only,
-            #[cfg(windows)]
             direct_desktop,
         )
     }
@@ -202,7 +200,7 @@ fn run_desktop(
     debug_perf: bool,
     dev_mode: bool,
     cpu_only: bool,
-    #[cfg(windows)] direct_desktop: bool,
+    direct_desktop: bool,
 ) -> Result<()> {
     let backend = if cpu_only {
         #[cfg(target_os = "windows")]
@@ -225,6 +223,9 @@ fn run_desktop(
     );
 
     let mut desktop = DesktopCompositor::new(width, height);
+    if direct_desktop {
+        desktop.set_remote_tile_output_enabled(false);
+    }
     desktop.set_fps_cap(fps_cap);
     desktop.set_debug_perf(debug_perf);
     desktop.set_dev_mode(dev_mode);
