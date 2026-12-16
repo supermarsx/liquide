@@ -77,3 +77,6 @@ jobs:
 
       - name: Check desktop held-input corrections
         run: cargo +1.100.1 test --locked -p liquide-session --lib native_input_correction_tests
+
+      - name: Check synthetic native input from source to desktop
+        run: cargo +1.100.1 test --locked -p liquide-standalone --lib native_shell_input

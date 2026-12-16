@@ -4,6 +4,8 @@
 
 use liquide_libinput::{DeviceClass, DeviceInfo};
 
+pub mod shell_input;
+
 /// Summary of discovered input devices.
 #[derive(Debug, Default)]
 pub struct InputDeviceSummary {
