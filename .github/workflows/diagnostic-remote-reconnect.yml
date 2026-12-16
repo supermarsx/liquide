@@ -1,0 +1,37 @@
+name: Windows remote reconnect regression
+on:
+  push:
+    branches: [diagnostics/remote-reconnect-baseline]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Confirm the old attach behavior fails with an idle viewer
+        run: |
+          $path = 'crates/liquide-session/src/desktop/mod.rs'
+          $source = [IO.File]::ReadAllText($path)
+          $needle = '        self.tiles.set_enabled(false);'
+          if ([regex]::Matches($source, [regex]::Escape($needle)).Count -ne 1) { throw 'Unexpected source' }
+          [IO.File]::WriteAllText($path, $source.Replace($needle, ''))
+          try {
+            cargo +1.100.1 test --locked -p liquide-session --lib replacing_remote_tile_sink_ 2>&1 | Tee-Object -FilePath baseline.log
+            $code = $LASTEXITCODE
+            if ($code -eq 0 -or -not (Select-String -Quiet -SimpleMatch 'B must receive a baseline while idle' baseline.log)) {
+              throw "Old behavior did not reproduce the expected failure ($code)"
+            }
+            $global:LASTEXITCODE = 0
+          } finally {
+            [IO.File]::WriteAllText($path, $source)
+          }
+      - name: Reconstruct pixels after active and disconnected replacement
+        run: cargo +1.100.1 test --locked -p liquide-session --lib replacing_remote_tile_sink_
