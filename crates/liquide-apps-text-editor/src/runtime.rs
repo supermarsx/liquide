@@ -79,7 +79,7 @@ impl EditorRuntime {
         if let Some(doc) = self
             .documents
             .iter()
-            .find(|d| d.path.as_deref() == Some(&path_str))
+            .find(|d| d.path.as_deref() == Some(path_str.as_str()))
         {
             let id = doc.id;
             self.active_id = Some(id);

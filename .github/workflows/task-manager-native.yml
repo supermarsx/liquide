@@ -10,6 +10,11 @@ on:
       - 'crates/liquide-apps-task-manager/**'
       - 'crates/liquide-session/**'
       - 'crates/liquide-platform/**'
+      - 'crates/liquide-app-harness/**'
+      - 'crates/liquide-ui-core/**'
+      - 'crates/liquide-apps-files/**'
+      - 'crates/liquide-apps-terminal/**'
+      - 'crates/liquide-apps-text-editor/**'
   workflow_dispatch:
 
 permissions:
@@ -39,8 +44,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libwayland-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libwayland-dev pkg-config xvfb xauth x11-utils python3-pil
       - name: Test native process collection and Task Manager
         run: cargo +1.100.1 test --locked -p liquide-apps-task-manager --lib
       - name: Verify the production desktop window receives real PIDs
         run: cargo +1.100.1 test --locked -p liquide-session --lib production_task_manager_shows_the_live_process_list
+
+      - name: Build the standalone Task Manager binary
+        run: cargo +1.100.1 build --locked -p liquide-apps-task-manager --bin liquid-taskmanager
+      - name: Check both standalone windows for visible process rows
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' bash crates/liquide-apps-task-manager/tests/standalone_xvfb.sh

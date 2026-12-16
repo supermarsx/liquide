@@ -448,7 +448,7 @@ impl FilesRuntime {
         let path_str = self.current_listing.path.clone();
         // Push to history (same logic as `navigate`).
         if self.navigation_history.is_empty()
-            || self.navigation_history.last().map(|s| s.as_str()) != Some(&path_str)
+            || self.navigation_history.last().map(|s| s.as_str()) != Some(path_str.as_str())
         {
             self.navigation_history.truncate(self.history_index + 1);
             self.navigation_history.push(path_str);

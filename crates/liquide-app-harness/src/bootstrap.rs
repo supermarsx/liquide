@@ -4,7 +4,7 @@ use anyhow::Result;
 #[cfg(test)]
 use liquide_platform::NullPlatform;
 use liquide_platform::PlatformBackend;
-use liquide_ui_core::{widget::Widget, Event, UiTheme};
+use liquide_ui_core::{Event, UiTheme, widget::Widget};
 
 use crate::event_loop::{AppRunReport, EventLoop, FrameStats};
 
@@ -86,6 +86,7 @@ pub struct AppBootstrap {
     ime_enabled: bool,
     theme: UiTheme,
     platform: Option<Box<dyn PlatformBackend>>,
+    cpu_rasterizer: bool,
 }
 
 impl AppBootstrap {
@@ -103,6 +104,7 @@ impl AppBootstrap {
             ime_enabled: true,
             theme: UiTheme::default(),
             platform: None,
+            cpu_rasterizer: false,
         }
     }
 
@@ -121,6 +123,13 @@ impl AppBootstrap {
     #[must_use]
     pub fn with_theme(mut self, theme: UiTheme) -> Self {
         self.theme = theme;
+        self
+    }
+
+    /// Render this app's widget scene with the existing CPU backend.
+    #[must_use]
+    pub fn with_cpu_rasterizer(mut self) -> Self {
+        self.cpu_rasterizer = true;
         self
     }
 
@@ -213,6 +222,9 @@ impl AppBootstrap {
         };
 
         let mut ev_loop = EventLoop::new(platform);
+        if self.cpu_rasterizer {
+            ev_loop.enable_cpu_rasterizer();
+        }
         ev_loop.create_window(&cx)?;
         let mut root = root_builder(&mut cx);
 
