@@ -2,8 +2,12 @@
 //! paint/present ticks.
 
 use anyhow::Result;
+use liquide_compositor::damage::{DamageClass, DamageSet};
+use liquide_compositor::framebuffer::FrameBuffer;
 use liquide_compositor::geometry::Rect;
-use liquide_compositor::pixel::PixelFormat;
+use liquide_compositor::pixel::{Color, PixelFormat};
+use liquide_compositor::renderer::RenderMode;
+use liquide_compositor::scene::{NodeProperties, SceneNode, SceneNodeKind};
 use liquide_input::keyboard::{
     KeyCode, KeyEvent as NativeKeyEvent, KeyState, Modifiers as NativeMods,
 };
@@ -11,8 +15,9 @@ use liquide_input::mouse::{ButtonState, MouseEvent as NativeMouseEvent, ScrollAx
 use liquide_platform::PlatformBackend;
 use liquide_platform::event_loop::PlatformEvent;
 use liquide_platform::window_host::{NativeWindowHandle, NativeWindowParams};
+use liquide_renderer_cpu::SoftwareRenderer;
 use liquide_ui_core::event::{Key as UiKey, Modifiers as UiMods, MouseButton as UiMB};
-use liquide_ui_core::{Constraints, Event, Painter, widget::Widget};
+use liquide_ui_core::{Constraints, Event, Painter, SceneBridge, widget::Widget};
 use tracing::debug;
 
 use crate::bootstrap::{AppCx, Size};
@@ -68,6 +73,8 @@ pub struct EventLoop {
     dirty: bool,
     stats: FrameStats,
     present_buffer: Vec<u8>,
+    rasterizer: Option<(SoftwareRenderer, FrameBuffer)>,
+    deferred_event: Option<PlatformEvent>,
     window_handles: Vec<NativeWindowHandle>,
     present_attempt_count: u32,
     present_count: u32,
@@ -84,6 +91,8 @@ impl EventLoop {
             dirty: true,
             stats: FrameStats::default(),
             present_buffer: Vec::new(),
+            rasterizer: None,
+            deferred_event: None,
             window_handles: Vec::new(),
             present_attempt_count: 0,
             present_count: 0,
@@ -91,6 +100,13 @@ impl EventLoop {
             last_present: None,
             last_present_error: None,
         }
+    }
+
+    pub(crate) fn enable_cpu_rasterizer(&mut self) {
+        self.rasterizer = Some((
+            SoftwareRenderer::new(),
+            FrameBuffer::new(1, 1, PixelFormat::Bgra8),
+        ));
     }
 
     pub(crate) fn create_window(&mut self, cx: &AppCx) -> Result<NativeWindowHandle> {
@@ -114,7 +130,11 @@ impl EventLoop {
 
     fn pump_events(&mut self, cx: &mut AppCx, root: &mut dyn Widget) -> FrameResult {
         loop {
-            let Some(ev) = self.platform.poll_event() else {
+            let Some(ev) = self
+                .deferred_event
+                .take()
+                .or_else(|| self.platform.poll_event())
+            else {
                 break;
             };
             match ev {
@@ -171,6 +191,9 @@ impl EventLoop {
         }
 
         self.stats.frames = self.stats.frames.saturating_add(1);
+        if self.rasterizer.is_some() && root.tick() {
+            self.dirty = true;
+        }
 
         if !self.dirty {
             return Ok(FrameResult::Ticked);
@@ -189,28 +212,68 @@ impl EventLoop {
         let cmd_count = painter.commands().len() as u64;
         self.stats.paint_commands = self.stats.paint_commands.saturating_add(cmd_count);
 
-        // Present. CPU rasterisation of `painter.commands()` into pixels
-        // is the responsibility of `liquide-renderer-cpu`; the harness
-        // hands a zero-filled buffer to the platform so the presenter
-        // path is exercised on every tick. Downstream apps that need
-        // real pixels can plug in a custom backend via
-        // `AppBootstrap::with_platform` — the CPU renderer integration
-        // lives outside this foundation crate and is expected to land
-        // alongside the app wiring work.
+        let mut retry_glyphs = false;
         if let Some(handle) = self.window {
             let width = cx.size.width;
             let height = cx.size.height;
-            let stride = width.saturating_mul(4);
-            let needed = (stride as usize).saturating_mul(height as usize);
-            if self.present_buffer.len() != needed {
-                self.present_buffer = vec![0u8; needed];
-            } else {
-                self.present_buffer.fill(0);
+            if width == 0 || height == 0 {
+                self.dirty = false;
+                return Ok(FrameResult::Ticked);
             }
+            anyhow::ensure!(
+                u64::from(width) * u64::from(height) <= 16_777_216,
+                "standalone window exceeds the framebuffer limit"
+            );
+            let stride = width * 4;
+            let needed = stride as usize * height as usize;
+            let pixels = if let Some((rasterizer, framebuffer)) = &mut self.rasterizer {
+                if framebuffer.width != width || framebuffer.height != height {
+                    *framebuffer = FrameBuffer::new(width, height, PixelFormat::Bgra8);
+                }
+                framebuffer.pixels_mut().expect("CPU framebuffer").fill(0);
+                let mut scene = SceneNode::new(
+                    0,
+                    SceneNodeKind::Root,
+                    NodeProperties::new(Rect::new(0.0, 0.0, w, h)),
+                );
+                let bg = cx.theme.colors.background;
+                scene.add_child(SceneNode::new(
+                    1,
+                    SceneNodeKind::Background {
+                        color: Color {
+                            r: bg.r,
+                            g: bg.g,
+                            b: bg.b,
+                            a: 255,
+                        },
+                    },
+                    NodeProperties::new(Rect::new(0.0, 0.0, w, h)),
+                ));
+                for child in SceneBridge::new(2, 1).convert(painter.commands(), 0.0, 0.0) {
+                    scene.add_child(child);
+                }
+                let damage = DamageSet::full(
+                    64,
+                    width.div_ceil(64),
+                    height.div_ceil(64),
+                    DamageClass::UiPrimitive,
+                );
+                rasterizer
+                    .render_live(&scene.flatten(), framebuffer, &damage, RenderMode::LiveFull)
+                    .map_err(anyhow::Error::from_boxed)?;
+                retry_glyphs = rasterizer.has_pending_glyphs();
+                framebuffer.pixels()
+            } else {
+                // Older harness callers retain the placeholder path until they
+                // opt in; their paint counts do not prove any visual output.
+                self.present_buffer.resize(needed, 0);
+                self.present_buffer.fill(0);
+                &self.present_buffer
+            };
             self.present_attempt_count = self.present_attempt_count.saturating_add(1);
             match self.platform.present_frame(
                 handle,
-                &self.present_buffer,
+                pixels,
                 width,
                 height,
                 stride,
@@ -226,7 +289,7 @@ impl EventLoop {
                         stride,
                         format: PixelFormat::Bgra8,
                         paint_commands: cmd_count,
-                        pixels: self.present_buffer.clone(),
+                        pixels: pixels.to_vec(),
                     });
                 }
                 Err(error) => {
@@ -236,7 +299,7 @@ impl EventLoop {
             }
         }
 
-        self.dirty = false;
+        self.dirty = retry_glyphs;
         Ok(FrameResult::Ticked)
     }
 
@@ -253,7 +316,15 @@ impl EventLoop {
         loop {
             match self.tick_once(cx, root)? {
                 FrameResult::Quit => break,
-                FrameResult::Ticked => {}
+                FrameResult::Ticked => {
+                    // Wake on real input or a bounded poll for new samples.
+                    // Preserve the returned event for the next event pump.
+                    if self.rasterizer.is_some() {
+                        self.deferred_event = self
+                            .platform
+                            .wait_event_timeout(std::time::Duration::from_millis(16));
+                    }
+                }
             }
         }
         self.shutdown();

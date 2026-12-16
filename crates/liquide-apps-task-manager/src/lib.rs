@@ -27,6 +27,7 @@ pub mod runtime;
 pub mod services;
 pub mod shortcut;
 pub mod startup;
+mod standalone_view;
 pub mod system_events;
 pub mod system_monitor;
 pub mod ui;
@@ -224,7 +225,7 @@ async fn run_graphical_app(
     active_tab: Option<ui::TabId>,
     mode: TaskManagerLaunchMode,
 ) -> anyhow::Result<()> {
-    let state = graphical_launch_state(config, active_tab, mode).await;
+    let state = graphical_launch_state(config.clone(), active_tab, mode).await;
 
     match state.mode {
         TaskManagerLaunchMode::Widget => {
@@ -235,7 +236,9 @@ async fn run_graphical_app(
         }
     }
 
-    bootstrap_for_mode(state.mode).run(move |_cx| Box::new(build_graphical_root(&state)))
+    bootstrap_for_mode(state.mode)
+        .with_cpu_rasterizer()
+        .run(move |_cx| Box::new(standalone_view::LiveTaskManager::new(config, state)))
 }
 
 /// Run the default task manager GUI path.

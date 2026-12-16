@@ -25,4 +25,5 @@ liquide-ui-core = { path = "../liquide-ui-core" }
 liquide-platform = { path = "../liquide-platform" }
 liquide-input = { path = "../liquide-input" }
 liquide-compositor = { path = "../liquide-compositor" }
+liquide-renderer-cpu = { path = "../liquide-renderer-cpu" }
 liquide-ime = { path = "../liquide-ime" }
