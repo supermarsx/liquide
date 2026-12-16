@@ -2,7 +2,7 @@ name: Linux native desktop build
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/linux-drm-event-loss]
     paths:
       - '.github/workflows/linux-desktop-smoke.yml'
       - 'Cargo.toml'
