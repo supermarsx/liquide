@@ -102,13 +102,13 @@ impl Shell {
 /// about), or `None` for non-text keys. The IME's romaji/pinyin/emoji modes
 /// consume `key.text`, so this must carry the produced character.
 fn keycode_to_text(key: KeyCode, shift: bool) -> Option<String> {
-    let lower = Shell::keycode_to_char(key)?;
-    let ch = if shift {
-        lower.to_ascii_uppercase()
-    } else {
-        lower
-    };
-    Some(ch.to_string())
+    fallback_text_char(key, shift).map(|ch| ch.to_string())
+}
+
+/// Existing ASCII fallback, not a keyboard layout or composed text.
+pub(crate) fn fallback_text_char(key: KeyCode, shift: bool) -> Option<char> {
+    let ch = Shell::keycode_to_char(key)?;
+    Some(if shift { ch.to_ascii_uppercase() } else { ch })
 }
 
 /// Map a live `liquide_input::KeyCode` to the X11/XKB keysym the IME engine

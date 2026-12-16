@@ -80,3 +80,6 @@ jobs:
 
       - name: Check synthetic native input from source to desktop
         run: cargo +1.100.1 test --locked -p liquide-standalone --lib native_shell_input
+
+      - name: Check focused native text fallback
+        run: cargo +1.100.1 test --locked -p liquide-shell --lib native_focused_text_tests

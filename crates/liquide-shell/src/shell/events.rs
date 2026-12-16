@@ -1003,7 +1003,7 @@ impl Shell {
                 // focused app/window. Command-modified keys fall through to the
                 // shortcut table below so hotkeys are unaffected.
                 if !ke.modifiers.ctrl() && !ke.modifiers.alt() && !ke.modifiers.super_key() {
-                    if let Some(ch) = Self::keycode_to_char(ke.key) {
+                    if let Some(ch) = crate::ime::fallback_text_char(ke.key, ke.modifiers.shift()) {
                         if let Some(wid) = self.focus.focused() {
                             if self.windows.contains_key(&wid) {
                                 self.route_char_to_focused_app(wid, ch);
@@ -2220,5 +2220,59 @@ mod resize_drag_damage_tests {
             "a non-resize zone must not start a resize drag"
         );
         assert!(!shell.is_dragging());
+    }
+}
+
+
+#[cfg(test)]
+mod native_focused_text_tests {
+    use std::sync::{Arc, Mutex};
+
+    use liquide_input::keyboard::{KeyCode, KeyEvent, KeyState, Modifiers};
+    use liquide_interop::{AppContentProvider, AppContentView, AppKey, AppTextInput, AppView, ContentKind};
+    use liquide_platform::window_host::NativeWindowHandle;
+
+    use super::*;
+
+    struct Capture(Arc<Mutex<String>>);
+
+    impl AppTextInput for Capture {
+        fn handle_text(&mut self, text: &str) -> bool {
+            self.0.lock().unwrap().push_str(text);
+            true
+        }
+
+        fn handle_key(&mut self, _key: &AppKey) -> bool {
+            false
+        }
+    }
+
+    impl AppContentProvider for Capture {
+        fn content_view(&self, _cols: u32, _rows: u32) -> AppContentView {
+            AppContentView::new(ContentKind::Document)
+        }
+    }
+
+    impl AppView for Capture {
+        fn app_id(&self) -> &str {
+            "test.capture"
+        }
+    }
+
+    #[test]
+    fn native_focused_text_fallback_honors_shift_without_inserting_ctrl_shortcuts() {
+        let mut shell = Shell::new(1024.0, 768.0);
+        let id = shell.open_window("capture", Rect::new(100.0, 100.0, 300.0, 200.0));
+        let captured = Arc::new(Mutex::new(String::new()));
+        shell.register_app_view(id, Box::new(Capture(Arc::clone(&captured))));
+        shell.set_focus(id).unwrap();
+
+        for bits in [Modifiers::SHIFT, 0, Modifiers::CTRL | Modifiers::SHIFT] {
+            shell.handle_platform_event(&PlatformEvent::KeyInput {
+                handle: NativeWindowHandle(1),
+                event: KeyEvent::new(KeyCode::A, KeyState::Pressed, Modifiers::from_bits(bits), 30, 0),
+            });
+        }
+        assert_eq!(captured.lock().unwrap().as_str(), "Aa");
     }
 }
