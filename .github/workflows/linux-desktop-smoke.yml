@@ -58,3 +58,13 @@ jobs:
         run: |
           cargo +1.100.1 test --locked -p liquide-drm --all-targets
           cargo +1.100.1 test --locked -p liquide-platform --lib standalone::tests
+
+      - name: Check virtual desktop flags and reject a non-device path
+        run: |
+          cargo +1.100.1 test --locked -p liquide-standalone --bin liquid-standalone virtual_desktop_requires
+          cargo +1.100.1 test --locked -p liquide-session --lib guest_frame_callback_waits_for_exact_backend_acknowledgement
+          if ./target/debug/liquid-standalone --virtual-kms-card "$RUNNER_TEMP/not-a-drm-card" > virtual-refusal.log 2>&1; then
+            echo "virtual output unexpectedly accepted a non-device path"
+            exit 1
+          fi
+          grep -F 'expected an explicit /dev/dri/ card path' virtual-refusal.log

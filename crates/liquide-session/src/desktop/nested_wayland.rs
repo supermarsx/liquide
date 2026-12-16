@@ -20,11 +20,44 @@ pub(super) struct NestedWayland {
     presented: Option<u64>,
     suppress_until_unmap: bool,
     epoch: Instant,
+    requires_flip_feedback: bool,
+    queued_revision: QueuedGuestRevision,
+}
+
+#[derive(Default)]
+struct QueuedGuestRevision(Option<(u64, u64)>);
+
+impl QueuedGuestRevision {
+    fn accepted(&mut self, next_ack_count: u64, guest_revision: u64) {
+        self.0 = Some((next_ack_count, guest_revision));
+    }
+
+    fn acknowledged(&mut self, count: u64) -> Option<u64> {
+        let (expected, _) = self.0?;
+        if count < expected {
+            return None;
+        }
+        let (_, revision) = self.0.take()?;
+        (count == expected).then_some(revision)
+    }
 }
 
 impl DesktopCompositor {
     /// Opt in to one experimental Wayland client on a private socket.
     pub fn bind_nested_wayland(&mut self, socket: &Path) -> io::Result<()> {
+        self.bind_private_wayland(socket, false)
+    }
+
+    /// Install the same private guest transport on a queued scanout backend.
+    pub fn bind_queued_wayland(&mut self, socket: &Path) -> io::Result<()> {
+        self.bind_private_wayland(socket, true)
+    }
+
+    fn bind_private_wayland(
+        &mut self,
+        socket: &Path,
+        requires_flip_feedback: bool,
+    ) -> io::Result<()> {
         let parent = socket.parent().ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -50,6 +83,8 @@ impl DesktopCompositor {
             presented: None,
             suppress_until_unmap: false,
             epoch: Instant::now(),
+            requires_flip_feedback,
+            queued_revision: QueuedGuestRevision::default(),
         });
         Ok(())
     }
@@ -149,7 +184,30 @@ impl DesktopCompositor {
             .is_some_and(|nested| revision == Some(nested.revision) && revision != nested.presented)
     }
 
-    pub(super) fn note_nested_present(&mut self, revision: Option<u64>) {
+    pub(super) fn nested_submission_accepted(&mut self, revision: Option<u64>) {
+        if let (Some(nested), Some(revision)) = (&mut self.nested_wayland, revision) {
+            if nested.requires_flip_feedback {
+                nested.queued_revision.accepted(
+                    self.present_pacing
+                        .last_acknowledged_present_count
+                        .saturating_add(1),
+                    revision,
+                );
+                return;
+            }
+        }
+        self.note_nested_present(revision);
+    }
+
+    pub(super) fn nested_flip_acknowledged(&mut self, count: u64) {
+        let revision = self
+            .nested_wayland
+            .as_mut()
+            .and_then(|nested| nested.queued_revision.acknowledged(count));
+        self.note_nested_present(revision);
+    }
+
+    fn note_nested_present(&mut self, revision: Option<u64>) {
         if !self.nested_needs_present(revision) {
             return;
         }
@@ -159,5 +217,24 @@ impl DesktopCompositor {
                 .presented(revision, nested.epoch.elapsed().as_millis() as u32);
             nested.presented = Some(revision);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::QueuedGuestRevision;
+
+    #[test]
+    fn guest_frame_callback_waits_for_exact_backend_acknowledgement() {
+        let mut latch = QueuedGuestRevision::default();
+        latch.accepted(8, 41);
+        assert_eq!(latch.acknowledged(7), None);
+        assert_eq!(latch.acknowledged(8), Some(41));
+        assert_eq!(latch.acknowledged(8), None);
+        latch.accepted(9, 42);
+        assert_eq!(latch.acknowledged(8), None);
+        // Missing the exact confirmed count must not falsely acknowledge.
+        assert_eq!(latch.acknowledged(10), None);
+        assert_eq!(latch.acknowledged(9), None);
     }
 }

@@ -2202,6 +2202,10 @@ impl DesktopCompositor {
             self.present_pacing.last_acknowledged_present_count =
                 feedback.acknowledged_present_count;
             saw_feedback |= feedback.acknowledged_present_count > previous_ack;
+            #[cfg(target_os = "linux")]
+            if feedback.acknowledged_present_count > previous_ack {
+                self.nested_flip_acknowledged(feedback.acknowledged_present_count);
+            }
         }
 
         self.present_pacing.awaiting_ack = !platform.can_accept_present();
@@ -3309,7 +3313,7 @@ impl DesktopCompositor {
                     }
                     self.retry_full_native_present = false;
                     #[cfg(target_os = "linux")]
-                    self.note_nested_present(frame.nested_revision);
+                    self.nested_submission_accepted(frame.nested_revision);
                     let _ = self.refresh_present_pacing(platform);
                 }
                 let present_returned_at = Instant::now();

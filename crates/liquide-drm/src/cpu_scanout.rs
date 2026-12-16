@@ -255,7 +255,11 @@ impl CpuScanoutBuffers {
 
     /// Only the completion for this CRTC and exact flip cookie can free the old front buffer.
     pub fn complete(&mut self, event: PageFlipEvent) -> bool {
-        event.crtc_id == self.crtc && self.slots.complete(event.user_data)
+        self.complete_token(event.crtc_id, event.user_data)
+    }
+
+    pub(crate) fn complete_token(&mut self, crtc: CrtcId, cookie: u64) -> bool {
+        crtc == self.crtc && self.slots.complete(cookie)
     }
 }
 
