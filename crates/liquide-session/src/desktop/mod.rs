@@ -424,6 +424,29 @@ impl DesktopCompositor {
         (renderer, compositor)
     }
 
+    /// Enable remote tile output for pull consumers, or disable it for a local desktop.
+    ///
+    /// The library compositor starts with pull output enabled for compatibility.
+    /// Disabling it drops the encoder, queued batches and any attached sink.
+    /// Enabling starts a new stream from the last presented frame, if available.
+    pub fn set_remote_tile_output_enabled(&mut self, enabled: bool) {
+        if self.tiles.set_enabled(enabled) && enabled {
+            if let Some(snapshot) = self.last_presented_frame.as_ref().filter(|frame| {
+                frame.width == self.width && frame.height == self.height
+            }) {
+                self.tiles.encode_frame(
+                    &snapshot.pixels,
+                    snapshot.width,
+                    snapshot.height,
+                    snapshot.stride,
+                    None,
+                );
+            } else {
+                self.mark_full_dirty();
+            }
+        }
+    }
+
     /// Attach a remote transport sink for encoded tile batches.
     ///
     /// When a session is serving a remote client, the caller wires the
@@ -432,11 +455,10 @@ impl DesktopCompositor {
     /// tile-encode buffer actually drains to the network instead of only being
     /// bounded by the drop-oldest ring (t55-E8).
     ///
-    /// On the local-display path no sink is attached, so the bounded ring (cap
-    /// from t50-e18) remains the sole, memory-safe behaviour. If the attached
-    /// transport later disconnects, the encoder transparently falls back to the
-    /// bounded ring — never an unbounded leak.
+    /// Attaching a sink opts in to remote tile output. If transport later
+    /// disconnects, remote-enabled sessions retain the bounded pull fallback.
     pub fn attach_remote_tile_sink(&mut self, sink: TileSender) {
+        self.set_remote_tile_output_enabled(true);
         self.tiles.attach_sink(sink);
     }
 

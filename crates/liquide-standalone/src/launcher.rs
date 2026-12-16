@@ -615,6 +615,7 @@ impl StandaloneLauncher {
         let script_handle = platform.script_handle();
 
         let mut desktop = DesktopCompositor::new(launch_plan.width, launch_plan.height);
+        desktop.set_remote_tile_output_enabled(false);
         desktop.set_dev_mode(self.config.dev_mode);
         desktop.set_fps_cap(launch_plan.effective_fps_cap);
         // Real standalone host: host-consumed Shut Down / Restart requests
@@ -663,6 +664,7 @@ impl StandaloneLauncher {
         })?;
 
         let mut desktop = DesktopCompositor::new(launch_plan.width, launch_plan.height);
+        desktop.set_remote_tile_output_enabled(false);
         desktop.set_dev_mode(true);
         desktop.set_fps_cap(launch_plan.effective_fps_cap);
         // Real standalone host (windowed dev): host-consumed power requests

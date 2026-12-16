@@ -35,6 +35,8 @@ fn native_windows_latency_bench() {
     while platform.poll_event().is_some() {}
 
     let mut desktop = DesktopCompositor::new(1920, 1080);
+    let tile_output = std::env::var("LIQUIDE_BENCH_TILES").as_deref() == Ok("pull");
+    desktop.set_remote_tile_output_enabled(tile_output);
     desktop.set_fps_cap(0);
     desktop.set_debug_perf(true);
     desktop.window_handle = Some(handle);
@@ -43,7 +45,7 @@ fn native_windows_latency_bench() {
     desktop.shell.open_window("Behind left", Rect::new(100.0, 190.0, 550.0, 440.0));
     desktop.shell.open_window("Behind right", Rect::new(830.0, 390.0, 650.0, 490.0));
     let target = desktop.shell.open_window("Interactive", Rect::new(430.0, 260.0, 680.0, 510.0));
-    println!("BENCH_SETTINGS theme={} alpha={} dimensions=1920x1080",
+    println!("BENCH_SETTINGS theme={} alpha={} dimensions=1920x1080 remote_tiles={tile_output}",
         std::env::var("LIQUIDE_THEME").unwrap_or_default(),
         desktop.shell.theme().window_content_background.a);
     desktop.tick();
@@ -107,6 +109,17 @@ fn native_windows_latency_bench() {
             };
             let returned = Instant::now();
             let changed = presented && desktop.last_presented_content_hash != before_hash;
+            assert!(changed, "{name} sample {index}: moved geometry did not reach GDI");
+            let snapshot = desktop.last_presented_frame.as_ref().unwrap();
+            let x = (new_bounds.x + new_bounds.width / 2.0).round() as usize;
+            let y = new_bounds.y.round() as usize + 1;
+            assert!(x < snapshot.width as usize && y < snapshot.height as usize);
+            let offset = y * snapshot.stride as usize + x * 4;
+            assert_eq!(
+                &snapshot.pixels[offset..offset + 4],
+                &[255, 192, 77, 255],
+                "{name} sample {index}: outline missing at the new top edge"
+            );
             println!(
                 "BENCH_END changed={changed} dispatch_ms={:.4} submit_cpu_ms={:.4} dispatch_to_return_ms={:.4}",
                 milliseconds(before_submit.duration_since(input_at)),
@@ -132,6 +145,11 @@ fn native_windows_latency_bench() {
         assert!(desktop.shell.dragged_window().is_none());
     }
 
+    assert_eq!(
+        !desktop.drain_encoded_batches().is_empty(),
+        tile_output,
+        "the live encoding gate did not match the requested transport mode"
+    );
     desktop.render_tx.as_ref().unwrap().send(RenderMsg::Shutdown).unwrap();
     desktop.render_thread.take().unwrap().join().unwrap();
     platform.window_host().destroy_window(handle).unwrap();

@@ -36,14 +36,22 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force latency-results | Out-Null
           $env:LIQUIDE_ASSETS_DIR = (Resolve-Path assets).Path
-          foreach ($case in @(@("macos-dark","1"), @("liquid-glass","1"), @("liquid-glass","2"), @("macos-dark","2"))) {
-            $env:LIQUIDE_THEME = $case[0]
-            $log = "latency-results/$($case[0])-$($case[1]).log"
+          $trials = @(
+            "macos-dark:pull:1", "macos-dark:local:1",
+            "liquid-glass:pull:1", "liquid-glass:local:1",
+            "liquid-glass:local:2", "liquid-glass:pull:2",
+            "macos-dark:local:2", "macos-dark:pull:2"
+          )
+          foreach ($trial in $trials) {
+            $theme, $mode, $repeat = $trial.Split(':')
+            $env:LIQUIDE_THEME = $theme
+            $env:LIQUIDE_BENCH_TILES = $mode
+            $log = "latency-results/${theme}-${mode}-${repeat}.log"
             cargo +1.100.1 test --locked --release -p liquide-session --lib native_windows_latency_bench -- --ignored --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath $log
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           $paths = @(Get-ChildItem latency-results -Filter '*.log' | ForEach-Object FullName)
-          if ($paths.Count -ne 4) { throw "Expected four raw benchmark traces" }
+          if ($paths.Count -ne 8) { throw "Expected eight raw benchmark traces" }
           python scripts/diagnostics/summarize-windows-latency.py @paths | Tee-Object -FilePath latency-results/summary.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload benchmark logs and report
