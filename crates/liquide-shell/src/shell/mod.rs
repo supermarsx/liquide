@@ -594,6 +594,7 @@ pub struct Shell {
     /// `dyn AppView` trait from `liquide-interop` — app crates are linked by the
     /// HOST (session/standalone) and reach the shell solely through the factory.
     pub(crate) app_views: HashMap<WindowId, Box<dyn liquide_interop::AppView>>,
+    pub(crate) external_surface_buffers: HashMap<WindowId, liquide_compositor::scene::SurfaceBuffer>,
     /// Host-installed factory mapping an `app_id` to a fresh `Box<dyn AppView>`.
     /// `open_app_window` consults this to construct + register a real app view.
     /// `None` (the default) keeps the legacy placeholder painting path.
@@ -833,6 +834,7 @@ impl Shell {
             last_titlebar_click: None,
             focused_app_text: HashMap::new(),
             app_views: HashMap::new(),
+            external_surface_buffers: HashMap::new(),
             app_view_factory: None,
             app_content_revs: HashMap::new(),
             app_widget_hosts: HashMap::new(),
@@ -1026,6 +1028,7 @@ impl Shell {
             last_titlebar_click: None,
             focused_app_text: HashMap::new(),
             app_views: HashMap::new(),
+            external_surface_buffers: HashMap::new(),
             app_view_factory: None,
             app_content_revs: HashMap::new(),
             app_widget_hosts: HashMap::new(),
@@ -1216,6 +1219,31 @@ impl Shell {
     /// closure body knows the concrete app crates.
     pub fn set_app_view_factory(&mut self, factory: AppViewFactory) {
         self.app_view_factory = Some(factory);
+    }
+
+    /// Update the CPU surface of an existing native-protocol window.
+    ///
+    /// The caller owns an opaque, tightly packed BGRA snapshot. This override
+    /// uses the ordinary window clip, paint order, move and cache path.
+    pub fn set_external_surface_buffer(
+        &mut self,
+        id: WindowId,
+        buffer: liquide_compositor::scene::SurfaceBuffer,
+    ) -> bool {
+        use liquide_compositor::pixel::PixelFormat;
+        if !self.windows.contains_key(&id)
+            || buffer.format != PixelFormat::Bgra8
+            || buffer.width == 0
+            || buffer.height == 0
+            || buffer.width.checked_mul(4) != Some(buffer.stride)
+            || (buffer.stride as usize).checked_mul(buffer.height as usize) != Some(buffer.pixels.len())
+        {
+            return false;
+        }
+        self.external_surface_buffers.insert(id, buffer);
+        self.bump_app_content_rev(id);
+        self.mark_window_scene_dirty();
+        true
     }
 
     /// Register a live application view against a window (t70-s6). The view is

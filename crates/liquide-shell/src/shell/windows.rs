@@ -401,6 +401,7 @@ impl Shell {
         // app's runtime is freed and no stale view/state outlives the window.
         self.app_views.remove(&id);
         self.app_content_revs.remove(&id);
+        self.external_surface_buffers.remove(&id);
         // Drop the window's CSS widget host (t108-p8) so its mounted behaviors
         // and registered dispatcher handlers are freed with the window.
         self.app_widget_hosts.remove(&id);

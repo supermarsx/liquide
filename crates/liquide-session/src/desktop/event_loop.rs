@@ -505,6 +505,9 @@ impl DesktopCompositor {
 
         while self.running {
             let _ = self.refresh_present_pacing(platform);
+            #[cfg(target_os = "linux")]
+            self.poll_nested_wayland();
+
 
             // Drain all pending events (non-blocking) so a burst of input is
             // processed in one iteration before we decide whether to park.
@@ -666,6 +669,12 @@ impl DesktopCompositor {
             // It blocks on the OS event primitive (CPU ~0%) and returns the
             // instant input arrives; if it yields an event, dispatch it right
             // here so it is not lost (the next iteration then renders it).
+            #[cfg(target_os = "linux")]
+            let park = if self.nested_wayland.is_some() {
+                park.min(std::time::Duration::from_millis(8))
+            } else {
+                park
+            };
             if !park.is_zero() {
                 if let Some(event) = platform.wait_event_timeout(park) {
                     self.dispatch_platform_event(platform, event);

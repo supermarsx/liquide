@@ -45,6 +45,10 @@ struct Cli {
     #[arg(long, default_value = "wayland-0")]
     wayland_socket: String,
 
+    /// Linux dev mode only: absolute socket path in a private runtime directory.
+    #[arg(long, requires = "dev_mode", conflicts_with = "no_wayland")]
+    dev_wayland_socket: Option<std::path::PathBuf>,
+
     /// Enable XWayland for X11 application support.
     #[arg(long, default_value = "true")]
     xwayland: bool,
@@ -94,6 +98,10 @@ async fn run(cli: Cli) -> Result<()> {
         anyhow::bail!("--cpu-only is only available on Windows");
     }
 
+    if cli.dev_wayland_socket.is_some() && !cfg!(target_os = "linux") {
+        anyhow::bail!("--dev-wayland-socket is only available on Linux");
+    }
+
     let config = StandaloneConfig {
         dev_mode: cli.dev_mode,
         cpu_only: cli.cpu_only,
@@ -105,6 +113,7 @@ async fn run(cli: Cli) -> Result<()> {
         },
         fps_cap: cli.fps_cap,
         wayland_socket: cli.wayland_socket,
+        dev_wayland_socket: cli.dev_wayland_socket,
         enable_xwayland: cli.xwayland,
         enable_wayland: !cli.no_wayland,
         width: cli.width,

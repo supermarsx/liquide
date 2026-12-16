@@ -41,7 +41,7 @@ jobs:
       - name: Install host display headers and link libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libwayland-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libwayland-dev pkg-config xvfb xauth libwayland-bin wayland-protocols python3-pil
       - name: Check Linux desktop and standalone test targets
         run: cargo +1.100.1 check --locked -p liquide-session -p liquide-standalone --all-targets
       - name: Build and launch both Linux binary entry points
@@ -51,3 +51,6 @@ jobs:
           ./target/debug/liquid-standalone --help
       - name: Run existing Wayland server model tests
         run: cargo +1.100.1 test --locked -p liquide-wayland-server
+
+      - name: Verify external Wayland pixels in the nested X11 desktop
+        run: xvfb-run -a -s '-screen 0 1024x768x24' bash crates/liquide-standalone/tests/nested_wayland_xvfb.sh

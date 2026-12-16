@@ -15,6 +15,8 @@ pub struct StandaloneConfig {
     pub fps_cap: u32,
     /// Wayland socket name.
     pub wayland_socket: String,
+    /// Optional experimental Wayland client socket for the Linux dev window.
+    pub dev_wayland_socket: Option<std::path::PathBuf>,
     /// Enable XWayland for X11 apps.
     pub enable_xwayland: bool,
     /// Enable Wayland server.
@@ -37,6 +39,7 @@ impl Default for StandaloneConfig {
             drm_device: None,
             fps_cap: 0,
             wayland_socket: "wayland-0".to_string(),
+            dev_wayland_socket: None,
             enable_xwayland: true,
             enable_wayland: true,
             width: None,

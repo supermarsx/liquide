@@ -229,6 +229,7 @@ fn note_retained_flatten_engagement(full: bool) {
 
 /// A render job sent from the main thread to the render thread.
 pub(super) struct RenderJob {
+    nested_revision: Option<u64>,
     pub(super) scene: SceneNode,
     pub(super) cursor_x: f32,
     pub(super) cursor_y: f32,
@@ -305,6 +306,8 @@ impl RenderReply {
 
 /// A completed rendered frame sent back from the render thread.
 pub(super) struct RenderedFrame {
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    nested_revision: Option<u64>,
     pub(super) pixels: Arc<Vec<u8>>,
     pub(super) width: u32,
     pub(super) height: u32,
@@ -3035,7 +3038,12 @@ impl DesktopCompositor {
             }
         }
 
+        #[cfg(target_os = "linux")]
+        let nested_revision = self.nested_scene_revision(&scene, dragged_window.is_some());
+        #[cfg(not(target_os = "linux"))]
+        let nested_revision = None;
         let job = RenderJob {
+            nested_revision,
             scene,
             cursor_x: self.cursor.x,
             cursor_y: self.cursor.y,
@@ -3238,7 +3246,11 @@ impl DesktopCompositor {
                     .as_ref()
                     .is_some_and(|damage| damage.is_empty());
                 let keepalive = self.present_gate_counter % PRESENT_KEEPALIVE_FRAMES == 0;
-                if damage_empty && !keepalive && !recover_native {
+                #[cfg(target_os = "linux")]
+                let nested_frame = self.nested_needs_present(frame.nested_revision);
+                #[cfg(not(target_os = "linux"))]
+                let nested_frame = false;
+                if damage_empty && !keepalive && !recover_native && !nested_frame {
                     return false;
                 }
 
@@ -3270,7 +3282,7 @@ impl DesktopCompositor {
                         self.frame_count.saturating_add(1),
                         frame.content_hash,
                     );
-                    let present_damage = if recover_native {
+                    let present_damage = if recover_native || (nested_frame && damage_empty) {
                         None
                     } else {
                         damage_present_rects(frame.damage.as_ref(), frame.width, frame.height)
@@ -3296,6 +3308,8 @@ impl DesktopCompositor {
                         return false;
                     }
                     self.retry_full_native_present = false;
+                    #[cfg(target_os = "linux")]
+                    self.note_nested_present(frame.nested_revision);
                     let _ = self.refresh_present_pacing(platform);
                 }
                 let present_returned_at = Instant::now();
@@ -3750,6 +3764,7 @@ impl DesktopCompositor {
                     // instead of a full 8 MB `pixels().to_vec()`.
                     let pixels = snapshot_recycler.snapshot(framebuf, &damage);
                     let result = RenderedFrame {
+                        nested_revision: None,
                         pixels,
                         width: framebuf.width,
                         height: framebuf.height,
@@ -4403,6 +4418,7 @@ impl DesktopCompositor {
         let content_hash = framebuf.content_hash_damaged(&damage);
         let pixels = snapshot_recycler.snapshot(framebuf, &damage);
         let result = RenderedFrame {
+            nested_revision: latest_job.nested_revision,
             pixels,
             width: framebuf.width,
             height: framebuf.height,
@@ -5503,6 +5519,7 @@ mod tests {
         ));
 
         RenderJob {
+            nested_revision: None,
             scene: root,
             cursor_x: 0.0,
             cursor_y: 0.0,
@@ -5529,6 +5546,7 @@ mod tests {
 
     fn test_render_job(id: u64) -> RenderJob {
         RenderJob {
+            nested_revision: None,
             scene: SceneNode::new(
                 id,
                 SceneNodeKind::Root,
@@ -5562,6 +5580,7 @@ mod tests {
         }
 
         RenderedFrame {
+            nested_revision: None,
             pixels: Arc::new(pixels),
             width,
             height,
@@ -7783,6 +7802,7 @@ mod blit_move_tests {
 
     fn drag_job(scene: SceneNode, wid: u64, new_bounds: Option<Rect>) -> RenderJob {
         RenderJob {
+            nested_revision: None,
             scene,
             cursor_x: 0.0,
             cursor_y: 0.0,

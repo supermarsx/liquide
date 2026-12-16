@@ -115,3 +115,7 @@ liquide-input = { path = "../liquide-input" }
 liquide-platform = { path = "../liquide-platform" }
 liquide-layout = { path = "../liquide-layout" }
 liquide-client-renderer = { path = "../liquide-client-renderer" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+liquide-wayland-server.workspace = true
+libc = "0.2"

@@ -3206,9 +3206,11 @@ impl Shell {
                 let mut revs: Vec<(u64, u64)> = self
                     .app_views
                     .keys()
+                    .chain(self.external_surface_buffers.keys())
                     .map(|wid| (wid.0, self.app_content_revs.get(wid).copied().unwrap_or(0)))
                     .collect();
                 revs.sort_unstable();
+                revs.dedup();
                 revs
             },
             effects: {
@@ -3597,6 +3599,20 @@ impl Shell {
         let cx = content.x;
         let cy = content.y;
         let cw = content.width;
+
+        if let Some(buffer) = self.external_surface_buffers.get(&window.id) {
+            parent.add_child(SceneNode::new(
+                win_base + 3,
+                SceneNodeKind::Surface {
+                    surface_id: window.id.0,
+                    buffer: Some(buffer.clone()),
+                },
+                NodeProperties::new(Rect::new(cx, cy, buffer.width as f32, buffer.height as f32))
+                    .with_clip(content)
+                    .with_z_order(z + 1),
+            ));
+            return;
+        }
 
         // t70-s6: when the host has registered a live app view for this window,
         // paint the window body from the app's real render model (replacing the

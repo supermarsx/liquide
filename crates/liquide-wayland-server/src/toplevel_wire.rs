@@ -95,6 +95,17 @@ impl ToplevelWire {
         }
     }
 
+    /// Deliver the shell's close request to the owning client.
+    pub fn request_close(&self) {
+        if let Some(top) = self
+            .surface
+            .as_ref()
+            .and_then(|surface| surface.toplevel.as_ref())
+        {
+            top.close();
+        }
+    }
+
     fn remove_role(&mut self, id: &ObjectId) {
         let Some(s) = self.surface.as_mut().filter(|s| s.id.as_ref() == Some(id)) else {
             return;

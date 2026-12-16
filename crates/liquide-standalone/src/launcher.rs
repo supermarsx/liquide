@@ -666,6 +666,10 @@ impl StandaloneLauncher {
         let mut desktop = DesktopCompositor::new(launch_plan.width, launch_plan.height);
         desktop.set_remote_tile_output_enabled(false);
         desktop.set_dev_mode(true);
+        #[cfg(target_os = "linux")]
+        if let Some(path) = self.config.dev_wayland_socket.as_deref() {
+            desktop.bind_nested_wayland(path)?;
+        }
         desktop.set_fps_cap(launch_plan.effective_fps_cap);
         // Real standalone host (windowed dev): host-consumed power requests
         // perform real OS power calls (t73-session item 2).

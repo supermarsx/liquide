@@ -4141,6 +4141,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "libc",
  "liquide-a11y",
  "liquide-apps-files",
  "liquide-apps-settings",
@@ -4182,6 +4183,7 @@ dependencies = [
  "liquide-tiling",
  "liquide-transport",
  "liquide-video",
+ "liquide-wayland-server",
  "serde",
  "thiserror 2.0.18",
  "tokio",

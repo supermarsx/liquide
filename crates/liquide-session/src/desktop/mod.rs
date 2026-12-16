@@ -25,6 +25,8 @@ mod loading;
 mod loading_pipeline;
 pub mod lockfree_queue;
 mod multimon;
+#[cfg(target_os = "linux")]
+mod nested_wayland;
 mod paint_state;
 mod render_thread;
 #[doc(hidden)]
@@ -97,6 +99,8 @@ struct PresentPacingState {
 /// Call [`DesktopCompositor::run`] to enter the blocking event loop.
 pub struct DesktopCompositor {
     shell: Shell,
+    #[cfg(target_os = "linux")]
+    nested_wayland: Option<nested_wayland::NestedWayland>,
     /// Compositor moved to the render thread after loading completes.
     compositor: Option<Compositor>,
     /// Synchronous renderer used only for the loading screen.
@@ -252,6 +256,8 @@ impl DesktopCompositor {
         let tile_size = 64;
         Self {
             shell,
+            #[cfg(target_os = "linux")]
+            nested_wayland: None,
             compositor: Some(Compositor::new(
                 width,
                 height,
