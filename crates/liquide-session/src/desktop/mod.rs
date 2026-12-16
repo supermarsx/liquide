@@ -181,6 +181,9 @@ pub struct DesktopCompositor {
     /// font worker that never delivers can still get the frame on screen
     /// (t73-session item 1).
     pending_glyph_defers: u8,
+    /// The native backend rejected a frame. Its next submission must be full
+    /// even if the worker has already incorporated those pixels.
+    retry_full_native_present: bool,
     /// When `true`, host-consumed destructive session actions (Restart /
     /// Shutdown / Suspend) are executed as REAL OS power calls. Defaults to
     /// `false` so tests and headless runs only transition state and never power
@@ -296,6 +299,7 @@ impl DesktopCompositor {
             last_presented_frame: None,
             last_presented_content_hash: None,
             pending_glyph_defers: 0,
+            retry_full_native_present: false,
             real_runtime: false,
             last_session_action: None,
             loaded_image_ids: std::collections::HashSet::new(),

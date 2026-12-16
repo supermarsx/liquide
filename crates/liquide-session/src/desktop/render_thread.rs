@@ -3209,7 +3209,13 @@ impl DesktopCompositor {
                 }
                 // Either the glyphs are ready, this is steady state, or we hit
                 // the defer budget — present and reset the defer counter.
+                // The worker compares against its last rasterized frame, not
+                // the last frame we submitted. A skipped frame can contain
+                // changes absent from this frame's damage. Recover both outputs
+                // once from the complete snapshot instead of losing those tiles.
+                let recover_deferred = self.pending_glyph_defers != 0;
                 self.pending_glyph_defers = 0;
+                let recover_native = recover_deferred || self.retry_full_native_present;
 
                 // Record render metrics.
                 let render_duration = std::time::Duration::from_secs_f64(frame.render_ms / 1000.0);
@@ -3232,7 +3238,7 @@ impl DesktopCompositor {
                     .as_ref()
                     .is_some_and(|damage| damage.is_empty());
                 let keepalive = self.present_gate_counter % PRESENT_KEEPALIVE_FRAMES == 0;
-                if damage_empty && !keepalive {
+                if damage_empty && !keepalive && !recover_native {
                     return false;
                 }
 
@@ -3240,13 +3246,22 @@ impl DesktopCompositor {
                 // frame snapshot before handing those same pixels to the
                 // platform present path.
                 let encode_started_at = self.debug_perf.then(Instant::now);
-                self.tiles.encode_frame(
-                    &frame.pixels,
-                    frame.width,
-                    frame.height,
-                    frame.stride,
-                    frame.damage.as_ref(),
-                );
+                // A failed native present does not invalidate the remote
+                // baseline: its tiles were already handed to the encoder.
+                if !damage_empty || keepalive || recover_deferred {
+                    let tile_damage = if recover_deferred {
+                        None
+                    } else {
+                        frame.damage.as_ref()
+                    };
+                    self.tiles.encode_frame(
+                        &frame.pixels,
+                        frame.width,
+                        frame.height,
+                        frame.stride,
+                        tile_damage,
+                    );
+                }
 
                 // Present the rendered pixels.
                 let t4 = Instant::now();
@@ -3255,13 +3270,11 @@ impl DesktopCompositor {
                         self.frame_count.saturating_add(1),
                         frame.content_hash,
                     );
-                    // Live damaged present (R3): pass the SAME authoritative
-                    // damage set the raster used for this frame into
-                    // `present_frame_damaged`. `None`/full-frame damage presents
-                    // the whole surface (identical to the legacy path); a small
-                    // tile set blits only those sub-rects (the RDP/GDI win).
-                    let present_damage =
-                        damage_present_rects(frame.damage.as_ref(), frame.width, frame.height);
+                    let present_damage = if recover_native {
+                        None
+                    } else {
+                        damage_present_rects(frame.damage.as_ref(), frame.width, frame.height)
+                    };
                     if let Err(error) = platform.present_frame_damaged(
                         handle,
                         &frame.pixels,
@@ -3277,10 +3290,12 @@ impl DesktopCompositor {
                             frame_content_hash = format!("{:016x}", metadata.content_hash),
                             "failed to present threaded frame"
                         );
+                        self.retry_full_native_present = true;
                         let _ = self.refresh_present_pacing(platform);
                         self.mark_full_dirty();
                         return false;
                     }
+                    self.retry_full_native_present = false;
                     let _ = self.refresh_present_pacing(platform);
                 }
                 let present_returned_at = Instant::now();
@@ -5260,6 +5275,8 @@ mod tests {
     struct RecordingPresentPlatform {
         inner: liquide_platform::NullPlatform,
         presents: Vec<RecordedPresent>,
+        frontbuffer: Option<Vec<u8>>,
+        reject_next_present: bool,
     }
 
     impl liquide_platform::PlatformBackend for RecordingPresentPlatform {
@@ -5320,10 +5337,28 @@ mod tests {
             pixels: &[u8],
             _width: u32,
             _height: u32,
-            _stride: u32,
+            stride: u32,
             _format: PixelFormat,
             damage: Option<&[Rect]>,
         ) -> liquide_platform::PlatformResult<()> {
+            if std::mem::take(&mut self.reject_next_present) {
+                return Err(liquide_platform::PlatformError::Presentation(
+                    "injected test failure".into(),
+                ));
+            }
+            if let Some(front) = self.frontbuffer.as_mut() {
+                if let Some(rects) = damage {
+                    for rect in rects {
+                        for y in rect.y as usize..rect.bottom() as usize {
+                            let start = y * stride as usize + rect.x as usize * 4;
+                            let end = y * stride as usize + rect.right() as usize * 4;
+                            front[start..end].copy_from_slice(&pixels[start..end]);
+                        }
+                    }
+                } else {
+                    front.clone_from_slice(pixels);
+                }
+            }
             let mut first_pixel = [0; 4];
             first_pixel.copy_from_slice(&pixels[..4]);
             self.presents.push(RecordedPresent {
@@ -6522,6 +6557,79 @@ mod tests {
             !desktop.render_in_flight,
             "the deferred frame is still consumed; the loop must not stall"
         );
+    }
+
+    fn two_tile_present_frame(
+        left: u8,
+        right: u8,
+        content_hash: u64,
+        changed_tiles: &[u32],
+    ) -> RenderedFrame {
+        let mut frame = test_rendered_frame(0, content_hash);
+        frame.width = 128;
+        frame.stride = frame.width * 4;
+        let mut pixels = vec![0; (frame.stride * frame.height) as usize];
+        for row in pixels.chunks_exact_mut(frame.stride as usize) {
+            row[..64 * 4].fill(left);
+            row[64 * 4..].fill(right);
+        }
+        frame.pixels = Arc::new(pixels);
+        let mut damage = DamageSet::new(64);
+        for &tile in changed_tiles {
+            damage.mark_tile(tile, 0);
+        }
+        frame.damage = Some(damage);
+        frame
+    }
+
+    #[test]
+    fn unpresented_pixels_survive_glyph_defer_between_different_tiles() {
+        let mut desktop = DesktopCompositor::new(128, 64);
+        desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
+        desktop.last_presented_content_hash = Some(1);
+        let (tx, rx) = mpsc::channel();
+        desktop.frame_rx = Some(rx);
+        let mut platform = RecordingPresentPlatform {
+            frontbuffer: Some(vec![0; 128 * 64 * 4]),
+            ..Default::default()
+        };
+
+        let mut deferred = two_tile_present_frame(9, 0, 2, &[0]);
+        deferred.pending_glyphs = true;
+        tx.send(RenderReply::Frame(deferred)).unwrap();
+        assert!(!desktop.try_present(&mut platform));
+
+        let ready = two_tile_present_frame(9, 7, 3, &[1]);
+        let expected = Arc::clone(&ready.pixels);
+        tx.send(RenderReply::Frame(ready)).unwrap();
+        assert!(desktop.try_present(&mut platform));
+        assert_eq!(platform.frontbuffer.as_deref(), Some(expected.as_slice()));
+    }
+
+    #[test]
+    fn unpresented_pixels_retry_native_rejection_with_empty_worker_damage() {
+        let mut desktop = DesktopCompositor::new(128, 64);
+        desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
+        let (tx, rx) = mpsc::channel();
+        desktop.frame_rx = Some(rx);
+        let mut platform = RecordingPresentPlatform {
+            frontbuffer: Some(vec![0; 128 * 64 * 4]),
+            reject_next_present: true,
+            ..Default::default()
+        };
+
+        let rejected = two_tile_present_frame(9, 0, 2, &[0]);
+        tx.send(RenderReply::Frame(rejected)).unwrap();
+        assert!(!desktop.try_present(&mut platform));
+        assert!(platform.presents.is_empty());
+        assert!(desktop.dirty);
+
+        let retry = two_tile_present_frame(9, 0, 2, &[]);
+        let expected = Arc::clone(&retry.pixels);
+        tx.send(RenderReply::Frame(retry)).unwrap();
+        assert!(desktop.try_present(&mut platform));
+        assert_eq!(platform.frontbuffer.as_deref(), Some(expected.as_slice()));
+        assert!(!desktop.retry_full_native_present);
     }
 
     #[test]
