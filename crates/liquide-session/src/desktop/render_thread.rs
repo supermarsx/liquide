@@ -287,6 +287,22 @@ pub(super) struct RenderJob {
     pub(super) dpi_scale: f32,
 }
 
+/// Completion of a worker job, including jobs that cannot produce pixels.
+pub(super) enum RenderReply {
+    Frame(RenderedFrame),
+    CursorCacheMiss,
+}
+
+#[cfg(test)]
+impl RenderReply {
+    fn expect_frame(self) -> RenderedFrame {
+        match self {
+            Self::Frame(frame) => frame,
+            Self::CursorCacheMiss => panic!("expected a rendered frame"),
+        }
+    }
+}
+
 /// A completed rendered frame sent back from the render thread.
 pub(super) struct RenderedFrame {
     pub(super) pixels: Arc<Vec<u8>>,
@@ -3124,7 +3140,13 @@ impl DesktopCompositor {
         };
 
         match rx.try_recv() {
-            Ok(frame) => {
+            Ok(RenderReply::CursorCacheMiss) => {
+                self.render_in_flight = false;
+                self.render_inflight_since = None;
+                self.mark_full_dirty();
+                false
+            }
+            Ok(RenderReply::Frame(frame)) => {
                 self.render_in_flight = false;
                 let submitted_at = self.render_inflight_since.take();
                 let dequeued_at = self.debug_perf.then(Instant::now);
@@ -3427,7 +3449,7 @@ impl DesktopCompositor {
         };
 
         let (job_tx, job_rx) = mpsc::channel::<RenderMsg>();
-        let (frame_tx, frame_rx) = mpsc::channel::<RenderedFrame>();
+        let (frame_tx, frame_rx) = mpsc::channel::<RenderReply>();
         let debug_perf = self.debug_perf;
 
         let handle = match thread::Builder::new()
@@ -3491,7 +3513,7 @@ impl DesktopCompositor {
         mut renderer: Box<dyn Renderer>,
         mut compositor: Compositor,
         rx: mpsc::Receiver<RenderMsg>,
-        tx: mpsc::Sender<RenderedFrame>,
+        tx: mpsc::Sender<RenderReply>,
         debug_perf: bool,
     ) {
         // Count of full jobs handled, used only to throttle the periodic
@@ -3607,7 +3629,14 @@ impl DesktopCompositor {
                     // Reuse cached scene — just update cursor position.
                     let cached = match cached_flat_nodes.as_ref() {
                         Some(nodes) => nodes,
-                        None => continue, // No cached scene yet, skip
+                        None => {
+                            // Complete even without pixels so the event loop can
+                            // submit a full scene without waiting for its watchdog.
+                            if tx.send(RenderReply::CursorCacheMiss).is_err() {
+                                break;
+                            }
+                            continue;
+                        }
                     };
 
                     let t_total = Instant::now();
@@ -3721,7 +3750,7 @@ impl DesktopCompositor {
                         // not turn pointer motion into a glyph-driven render loop.
                         pending_glyphs: false,
                     };
-                    if tx.send(result).is_err() {
+                    if tx.send(RenderReply::Frame(result)).is_err() {
                         break;
                     }
                 }
@@ -3803,7 +3832,7 @@ impl DesktopCompositor {
         retained_flat: &mut Vec<FlatNode>,
         prev_blit_window: &mut Option<(u64, Rect)>,
         surface_cache: &mut SurfaceCache,
-        tx: &mpsc::Sender<RenderedFrame>,
+        tx: &mpsc::Sender<RenderReply>,
     ) {
         let t_total = Instant::now();
 
@@ -4371,7 +4400,7 @@ impl DesktopCompositor {
             content_hash,
             pending_glyphs,
         };
-        let _ = tx.send(result);
+        let _ = tx.send(RenderReply::Frame(result));
     }
 }
 
@@ -6266,7 +6295,7 @@ mod tests {
             );
         }
 
-        let frames: Vec<_> = rx.try_iter().collect();
+        let frames: Vec<_> = rx.try_iter().map(RenderReply::expect_frame).collect();
         assert_eq!(frames.len(), 4);
         for pair in frames.windows(2) {
             assert_ne!(
@@ -6285,8 +6314,8 @@ mod tests {
         // present the whole surface, identical to the legacy whole-surface path.
         let mut desktop = DesktopCompositor::new(64, 64);
         let (tx, rx) = mpsc::channel();
-        tx.send(test_rendered_frame(11, 0x1111)).unwrap();
-        tx.send(test_rendered_frame(29, 0x2222)).unwrap();
+        tx.send(RenderReply::Frame(test_rendered_frame(11, 0x1111))).unwrap();
+        tx.send(RenderReply::Frame(test_rendered_frame(29, 0x2222))).unwrap();
 
         desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
         desktop.frame_rx = Some(rx);
@@ -6332,7 +6361,7 @@ mod tests {
         frame.stride = 128 * 4;
         frame.pixels = Arc::new(vec![7u8; (128 * 128 * 4) as usize]);
         frame.damage = Some(cursor_damage(64, &[(1, 0)]));
-        tx.send(frame).unwrap();
+        tx.send(RenderReply::Frame(frame)).unwrap();
 
         desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
         desktop.frame_rx = Some(rx);
@@ -6367,7 +6396,7 @@ mod tests {
         frame.stride = 128 * 4;
         frame.pixels = Arc::new(vec![7u8; (128 * 128 * 4) as usize]);
         frame.damage = Some(full_damage(64, 2, 2));
-        tx.send(frame).unwrap();
+        tx.send(RenderReply::Frame(frame)).unwrap();
 
         desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
         desktop.frame_rx = Some(rx);
@@ -6424,7 +6453,7 @@ mod tests {
         let mut damage = DamageSet::new(64);
         damage.mark_tile(0, 0);
         pending.damage = Some(damage);
-        tx.send(pending).unwrap();
+        tx.send(RenderReply::Frame(pending)).unwrap();
 
         desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
         desktop.frame_rx = Some(rx);
@@ -6463,7 +6492,7 @@ mod tests {
         let mut damage = DamageSet::new(64);
         damage.mark_tile(0, 0);
         pending.damage = Some(damage);
-        tx.send(pending).unwrap();
+        tx.send(RenderReply::Frame(pending)).unwrap();
 
         desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
         desktop.frame_rx = Some(rx);
@@ -6513,7 +6542,7 @@ mod tests {
             let mut damage = DamageSet::new(64);
             damage.mark_tile(0, 0);
             pending.damage = Some(damage);
-            tx.send(pending).unwrap();
+            tx.send(RenderReply::Frame(pending)).unwrap();
             desktop.frame_rx = Some(rx);
             let _ = desktop.try_present(&mut platform);
         }
@@ -6546,7 +6575,7 @@ mod tests {
         let mut damage = DamageSet::new(64);
         damage.mark_tile(0, 0);
         frame.damage = Some(damage);
-        tx.send(frame).unwrap();
+        tx.send(RenderReply::Frame(frame)).unwrap();
         desktop.frame_rx = Some(rx);
 
         let mut platform = RecordingPresentPlatform::default();
@@ -6570,7 +6599,7 @@ mod tests {
         let mut damage = DamageSet::new(64);
         damage.mark_tile(0, 0);
         quiesced.damage = Some(damage);
-        tx.send(quiesced).unwrap();
+        tx.send(RenderReply::Frame(quiesced)).unwrap();
 
         desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
         desktop.frame_rx = Some(rx);
@@ -6880,7 +6909,7 @@ mod tests {
         for i in 0..59 {
             let mut frame = test_rendered_frame(i as u8, 0x1000 + i);
             frame.damage = Some(DamageSet::new(64)); // empty
-            tx.send(frame).unwrap();
+            tx.send(RenderReply::Frame(frame)).unwrap();
         }
         for _ in 0..59 {
             assert!(!desktop.try_present(&mut platform));
@@ -6894,7 +6923,7 @@ mod tests {
         // The 60th empty-damage frame is a keepalive and DOES present.
         let mut keepalive = test_rendered_frame(60, 0x2000);
         keepalive.damage = Some(DamageSet::new(64));
-        tx.send(keepalive).unwrap();
+        tx.send(RenderReply::Frame(keepalive)).unwrap();
         assert!(desktop.try_present(&mut platform));
         assert_eq!(platform.presents.len(), 1, "keepalive frame must present");
     }
@@ -6910,11 +6939,44 @@ mod tests {
         let mut damage = DamageSet::new(64);
         damage.mark_tile(0, 0);
         frame.damage = Some(damage);
-        tx.send(frame).unwrap();
+        tx.send(RenderReply::Frame(frame)).unwrap();
 
         let mut platform = RecordingPresentPlatform::default();
         assert!(desktop.try_present(&mut platform));
         assert_eq!(platform.presents.len(), 1, "a damaged frame must present");
+    }
+
+    #[test]
+    fn cursor_cache_miss_completes_and_requests_full_render_without_watchdog() {
+        let mut desktop = DesktopCompositor::new(64, 64);
+        desktop.loading = false;
+        desktop.dirty = false;
+        desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
+        desktop.spawn_render_thread();
+        let mut platform = RecordingPresentPlatform::default();
+
+        // A fresh worker has no cached scene for a cursor-only job.
+        desktop.submit_cursor_only_render();
+        assert!(desktop.render_in_flight);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while desktop.render_in_flight && Instant::now() < deadline {
+            assert!(!desktop.try_present(&mut platform));
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!desktop.render_in_flight, "cache miss never completed");
+        assert!(desktop.render_inflight_since.is_none());
+        assert!(desktop.dirty, "cache miss must request a full render");
+        assert!(desktop.dirty_damage.is_none());
+        assert!(platform.presents.is_empty());
+
+        // The fallback still runs on the same worker and presents real pixels.
+        desktop.submit_render();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while platform.presents.is_empty() && Instant::now() < deadline {
+            desktop.try_present(&mut platform);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(platform.presents.len(), 1);
     }
 
     /// C1: a render-worker death (its frame sender dropped → receiver
@@ -6933,7 +6995,7 @@ mod tests {
         // dropped reports `Disconnected`, exactly as a panicked/exited worker's
         // dropped `frame_tx` would. The render engine is moved out (as it would
         // be after `spawn_render_thread`) so the respawn must rebuild it.
-        let (frame_tx, frame_rx) = mpsc::channel::<RenderedFrame>();
+        let (frame_tx, frame_rx) = mpsc::channel::<RenderReply>();
         drop(frame_tx);
         desktop.frame_rx = Some(frame_rx);
         let (render_tx, _render_rx) = mpsc::channel::<RenderMsg>();
@@ -7660,7 +7722,7 @@ mod blit_move_tests {
             &mut SurfaceCache::new(),
             &tx,
         );
-        rx.recv().expect("frame produced").pixels
+        rx.recv().expect("frame produced").expect_frame().pixels
     }
 
     /// Reference: render `scene` into a FRESH framebuffer with FULL damage and no
@@ -7754,7 +7816,7 @@ mod blit_move_tests {
             job, &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
             &mut node_cache, &mut buf, &mut retained, &mut prev_blit, &mut surface_cache, &tx,
         );
-        let pixels = rx.recv().expect("frame produced").pixels;
+        let pixels = rx.recv().expect("frame produced").expect_frame().pixels;
 
         assert!(
             surface_cache.is_empty(),

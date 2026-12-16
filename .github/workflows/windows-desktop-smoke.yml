@@ -74,6 +74,9 @@ jobs:
           cargo +1.100.1 test --locked -p liquide-session --lib expand_damage_
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-platform --lib coalesce
+      - name: Verify cursor cache misses recover without the watchdog
+        if: success() || failure()
+        run: cargo +1.100.1 test --locked -p liquide-session --lib cursor_cache_miss_completes_and_requests_full_render_without_watchdog
       - name: Verify the Calculator and live display updates
         if: success() || failure()
         run: |

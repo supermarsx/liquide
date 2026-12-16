@@ -58,7 +58,7 @@ use crate::telemetry::{TelemetryHandle, create_telemetry};
 use cursor_state::CursorState;
 use devtools_state::DevToolsState;
 use paint_state::PaintState;
-use render_thread::{RenderMsg, RenderedFrame};
+use render_thread::{RenderMsg, RenderReply};
 use tile_state::TileEncoderState;
 
 /// A single captured desktop frame returned by
@@ -135,7 +135,7 @@ pub struct DesktopCompositor {
     /// Channel to send render jobs to the background render thread.
     render_tx: Option<mpsc::Sender<RenderMsg>>,
     /// Channel to receive completed frames from the render thread.
-    frame_rx: Option<mpsc::Receiver<RenderedFrame>>,
+    frame_rx: Option<mpsc::Receiver<RenderReply>>,
     /// Handle to the background render thread.
     render_thread: Option<thread::JoinHandle<()>>,
     /// Whether a render job is currently in flight (avoid double-submit).
