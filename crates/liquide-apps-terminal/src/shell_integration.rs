@@ -29,7 +29,7 @@ impl ShellIntegration {
 
     /// Set the working directory (from OSC 7).
     pub fn set_cwd(&mut self, cwd: String) {
-        if self.cwd.as_deref() != Some(&cwd) {
+        if self.cwd.as_deref() != Some(cwd.as_str()) {
             self.cwd_history.push(cwd.clone());
         }
         self.cwd = Some(cwd);
