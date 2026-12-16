@@ -1,6 +1,8 @@
 //! Normalize one device's evdev report without opening any device.
 //! A caller must rebuild held keys/buttons after an overrun before resuming.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 const EV_SYN: u16 = 0;
 const EV_KEY: u16 = 1;
 const EV_REL: u16 = 2;
@@ -163,5 +165,212 @@ mod tests {
             input.push(EV_KEY, 30, 1);
         }
         assert_eq!(input.push(EV_SYN, SYN_REPORT, 0), Some(ReportResult::ResyncRequired));
+    }
+}
+
+/// Linux KEY_MAX from input-event-codes.h.
+const MAX_KEY_CODE: u16 = 0x2ff;
+const MAX_DEVICES: usize = 64;
+
+/// An attachment generation, not a Linux event-node number. Do not reuse IDs
+/// when unplugging or deactivating an input device.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct AttachmentId(pub u64);
+
+/// A repair of held state, not a new input action. A consumer must cancel
+/// affected gestures on release without synthesizing a click or shortcut.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub struct HeldCorrection {
+    pub code: u16,
+    pub held: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SeatReport {
+    Input(InputReport),
+    SnapshotRequired(AttachmentId),
+}
+
+#[derive(Default)]
+struct AttachedDevice {
+    assembler: ReportAssembler,
+    held: BTreeSet<u16>,
+    needs_snapshot: bool,
+}
+
+/// A relative keyboard/pointer seat. This owns per-attachment parsers and
+/// held state, not device descriptors. A session backend supplies snapshots.
+#[derive(Default)]
+pub struct ReportSeat {
+    devices: BTreeMap<AttachmentId, AttachedDevice>,
+    owners: BTreeMap<u16, usize>,
+}
+
+impl ReportSeat {
+    pub fn attach(&mut self, device: AttachmentId) -> bool {
+        if self.devices.len() >= MAX_DEVICES || self.devices.contains_key(&device) {
+            return false;
+        }
+        self.devices.insert(device, AttachedDevice::default());
+        true
+    }
+
+    pub fn push(&mut self, id: AttachmentId, kind: u16, code: u16, value: i32) -> Option<SeatReport> {
+        let device = self.devices.get_mut(&id)?;
+        if device.needs_snapshot || (kind == EV_KEY && code > MAX_KEY_CODE) {
+            return None;
+        }
+        match device.assembler.push(kind, code, value)? {
+            ReportResult::ResyncRequired => {
+                device.needs_snapshot = true;
+                Some(SeatReport::SnapshotRequired(id))
+            }
+            ReportResult::Report(mut report) => {
+                report.keys.retain(|change| match change.value {
+                    KeyValue::Pressed => device.held.insert(change.code)
+                        && add_owner(&mut self.owners, change.code),
+                    KeyValue::Released => device.held.remove(&change.code)
+                        && remove_owner(&mut self.owners, change.code),
+                    KeyValue::Repeated => device.held.contains(&change.code),
+                });
+                (report != InputReport::default()).then_some(SeatReport::Input(report))
+            }
+        }
+    }
+
+    /// Supply the complete kernel key/button snapshot for a suspended
+    /// attachment. Invalid or unsolicited data does not rearm the assembler.
+    pub fn reconcile(&mut self, id: AttachmentId, held: &[u16]) -> Option<Vec<HeldCorrection>> {
+        let device = self.devices.get_mut(&id)?;
+        if !device.needs_snapshot
+            || held.len() > usize::from(MAX_KEY_CODE) + 1
+            || held.iter().any(|&code| code > MAX_KEY_CODE)
+        {
+            return None;
+        }
+
+        let snapshot: BTreeSet<_> = held.iter().copied().collect();
+        let mut corrections = Vec::new();
+        for &code in device.held.difference(&snapshot) {
+            if remove_owner(&mut self.owners, code) {
+                corrections.push(HeldCorrection { code, held: false });
+            }
+        }
+        for &code in snapshot.difference(&device.held) {
+            if add_owner(&mut self.owners, code) {
+                corrections.push(HeldCorrection { code, held: true });
+            }
+        }
+        device.held = snapshot;
+        device.assembler.resume_after_snapshot();
+        device.needs_snapshot = false;
+        Some(corrections)
+    }
+
+    pub fn detach(&mut self, id: AttachmentId) -> Vec<HeldCorrection> {
+        let Some(device) = self.devices.remove(&id) else {
+            return Vec::new();
+        };
+        device
+            .held
+            .into_iter()
+            .filter(|&code| remove_owner(&mut self.owners, code))
+            .map(|code| HeldCorrection { code, held: false })
+            .collect()
+    }
+
+    /// Revokes all attachments and discards incomplete reports on session loss.
+    /// New session registrations must use new generation IDs.
+    pub fn deactivate(&mut self) -> Vec<HeldCorrection> {
+        self.devices.clear();
+        std::mem::take(&mut self.owners)
+            .into_keys()
+            .map(|code| HeldCorrection { code, held: false })
+            .collect()
+    }
+}
+
+fn add_owner(owners: &mut BTreeMap<u16, usize>, code: u16) -> bool {
+    let count = owners.entry(code).or_default();
+    *count += 1;
+    *count == 1
+}
+
+fn remove_owner(owners: &mut BTreeMap<u16, usize>, code: u16) -> bool {
+    let Some(count) = owners.get_mut(&code) else {
+        return false;
+    };
+    *count -= 1;
+    if *count > 0 {
+        return false;
+    }
+    owners.remove(&code);
+    true
+}
+
+#[cfg(test)]
+mod seat_tests {
+    use super::*;
+
+    const A: AttachmentId = AttachmentId(10);
+    const B: AttachmentId = AttachmentId(11);
+    const LEFT: u16 = 0x110;
+    const SHIFT: u16 = 42;
+
+    fn key(seat: &mut ReportSeat, id: AttachmentId, code: u16, value: i32) -> Option<SeatReport> {
+        assert_eq!(seat.push(id, EV_KEY, code, value), None);
+        seat.push(id, EV_SYN, SYN_REPORT, 0)
+    }
+
+    fn key_report(code: u16, value: KeyValue) -> Option<SeatReport> {
+        Some(SeatReport::Input(InputReport {
+            keys: vec![KeyChange { code, value }],
+            ..InputReport::default()
+        }))
+    }
+
+    #[test]
+    fn lost_drag_release_is_a_correction_not_a_click_and_motion_is_not_replayed() {
+        let mut seat = ReportSeat::default();
+        assert!(seat.attach(A));
+        assert_eq!(key(&mut seat, A, LEFT, 1), key_report(LEFT, KeyValue::Pressed));
+        assert_eq!(seat.push(A, EV_REL, 0, 100), None);
+        assert_eq!(seat.push(A, EV_SYN, SYN_DROPPED, 0), None);
+        assert_eq!(key(&mut seat, A, LEFT, 0), Some(SeatReport::SnapshotRequired(A)));
+        assert_eq!(key(&mut seat, A, LEFT, 1), None);
+        assert_eq!(seat.reconcile(A, &[MAX_KEY_CODE + 1]), None);
+        assert_eq!(key(&mut seat, A, LEFT, 1), None);
+        assert_eq!(seat.reconcile(A, &[]), Some(vec![HeldCorrection { code: LEFT, held: false }]));
+        assert_eq!(seat.push(A, EV_SYN, SYN_REPORT, 0), None);
+        assert_eq!(key(&mut seat, A, LEFT, 1), key_report(LEFT, KeyValue::Pressed));
+    }
+
+    #[test]
+    fn removal_keeps_shift_held_until_the_last_keyboard_releases() {
+        let mut seat = ReportSeat::default();
+        assert!(seat.attach(A));
+        assert!(seat.attach(B));
+        assert_eq!(key(&mut seat, A, SHIFT, 1), key_report(SHIFT, KeyValue::Pressed));
+        assert_eq!(key(&mut seat, B, SHIFT, 1), None);
+        assert!(seat.detach(A).is_empty());
+        assert_eq!(key(&mut seat, A, SHIFT, 0), None);
+        assert_eq!(key(&mut seat, B, SHIFT, 0), key_report(SHIFT, KeyValue::Released));
+        assert!(seat.detach(B).is_empty());
+    }
+
+    #[test]
+    fn snapshot_press_only_repairs_state_and_deactivation_discards_queued_motion() {
+        let mut seat = ReportSeat::default();
+        assert!(seat.attach(A));
+        assert_eq!(seat.reconcile(A, &[SHIFT]), None);
+        seat.push(A, EV_SYN, SYN_DROPPED, 0);
+        assert_eq!(seat.push(A, EV_SYN, SYN_REPORT, 0), Some(SeatReport::SnapshotRequired(A)));
+        assert_eq!(seat.reconcile(A, &[SHIFT, SHIFT]), Some(vec![HeldCorrection { code: SHIFT, held: true }]));
+        assert_eq!(key(&mut seat, A, SHIFT, 1), None);
+        assert_eq!(seat.push(A, EV_REL, 0, 70), None);
+        assert_eq!(seat.deactivate(), vec![HeldCorrection { code: SHIFT, held: false }]);
+        assert_eq!(seat.push(A, EV_SYN, SYN_REPORT, 0), None);
+        assert!(seat.attach(B));
+        assert_eq!(seat.push(B, EV_SYN, SYN_REPORT, 0), None);
     }
 }
