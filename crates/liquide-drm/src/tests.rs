@@ -501,12 +501,15 @@ mod tests {
 
     #[test]
     fn test_parse_pageflip_event_buffer() {
-        let buffer = build_vblank_like_record(DRM_EVENT_FLIP_COMPLETE, 3, 42_500, 27, 9);
+        let mut buffer = build_vblank_like_record(DRM_EVENT_FLIP_COMPLETE, 3, 42_500, 27, 9);
+        let cookie = 0xD6A4_7B09_1114_4648u64;
+        buffer[8..16].copy_from_slice(&cookie.to_ne_bytes());
         let events = parse_drm_events(&buffer).unwrap();
 
         assert_eq!(
             events,
             vec![DrmEvent::PageFlip(PageFlipEvent {
+                user_data: cookie,
                 sequence: 27,
                 timestamp_ns: 3_042_500_000,
                 crtc_id: CrtcId(9),
@@ -1383,51 +1386,25 @@ mod tests {
         use crate::ioctl::mock;
         use std::sync::{Arc, Mutex};
 
-        let captured: Arc<Mutex<Option<(i32, core::ffi::c_ulong, String)>>> =
-            Arc::new(Mutex::new(None));
+        let captured = Arc::new(Mutex::new(Vec::new()));
         let captured_clone = Arc::clone(&captured);
         let _guard = mock::install_scoped(move |call| {
-            *captured_clone.lock().unwrap() =
-                Some((call.fd, call.request, call.name.clone()));
+            captured_clone.lock().unwrap().push((call.fd, call.request, call.name.clone()));
             Ok(())
         });
 
-        let buf =
-            allocate_dumb_buffer_via_fd(42, 1920, 1080, 32).expect("mock returns Ok");
-        // Drop happens at end of test; no DESTROY_DUMB capture in this guard
-        // is fine because the same handler accepts and ignores it.
+        let buf = allocate_dumb_buffer_via_fd(42, 1920, 1080, 32).expect("mock returns Ok");
         drop(buf);
 
-        let captured = captured.lock().unwrap().clone().expect("handler ran");
-        assert_eq!(captured.0, 42, "fd must be the sentinel passed in");
-        assert_eq!(
-            captured.1,
-            expected_create_dumb_request(),
-            "request must be DRM_IOCTL_MODE_CREATE_DUMB"
-        );
-        // The captured name reflects the *last* ioctl observed by the
-        // handler. The DumbBuffer drop above issues a DESTROY_DUMB last,
-        // so capture only the CREATE_DUMB call by capturing only on first
-        // sight. Re-run the assertion on a fresh capture that records only
-        // the create call:
-        let _ = captured.2;
-
-        // Fresh, single-shot capture for name assertion.
-        let name_capture: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-        let name_clone = Arc::clone(&name_capture);
-        let _guard2 = mock::install_scoped(move |call| {
-            let mut slot = name_clone.lock().unwrap();
-            if slot.is_none() {
-                *slot = Some(call.name.clone());
-            }
-            Ok(())
-        });
-        let _b =
-            allocate_dumb_buffer_via_fd(42, 1920, 1080, 32).expect("mock returns Ok");
-        assert_eq!(
-            name_capture.lock().unwrap().as_deref(),
-            Some("MODE_CREATE_DUMB"),
-        );
+        let captured = captured.lock().unwrap();
+        assert_eq!(captured.first(), Some(&(42, expected_create_dumb_request(), "MODE_CREATE_DUMB".into())));
+        #[cfg(target_os = "linux")]
+        {
+            assert_eq!(captured.len(), 2);
+            assert_eq!(captured[1], (42, expected_destroy_dumb_request(), "MODE_DESTROY_DUMB".into()));
+        }
+        #[cfg(not(target_os = "linux"))]
+        assert_eq!(captured.len(), 1);
     }
 
     #[test]
@@ -1436,6 +1413,13 @@ mod tests {
         use crate::ioctl::mock;
 
         let _guard = mock::install_scoped(|call| {
+            if call.name == "MODE_DESTROY_DUMB" {
+                assert_eq!(call.request, expected_destroy_dumb_request());
+                // SAFETY: the destroy helper passes its typed ioctl argument.
+                let arg = unsafe { &*call.arg.cast::<crate::framebuffer::DrmModeDestroyDumb>() };
+                assert_eq!(arg.handle, 7);
+                return Ok(());
+            }
             assert_eq!(call.name, "MODE_CREATE_DUMB");
             // SAFETY: caller's arg is a `&mut DrmModeCreateDumb`. We re-cast
             // the raw `*mut u8` back to that `#[repr(C)]` type and write a
@@ -1622,6 +1606,13 @@ mod tests {
         use crate::ioctl::mock;
 
         let _guard = mock::install_scoped(|call| {
+            if call.name == "MODE_DESTROY_DUMB" {
+                assert_eq!(call.request, expected_destroy_dumb_request());
+                // SAFETY: the fixture drops through the typed destroy helper.
+                let arg = unsafe { &*call.arg.cast::<crate::framebuffer::DrmModeDestroyDumb>() };
+                assert_eq!(arg.handle, 0xAB);
+                return Ok(());
+            }
             assert_eq!(call.name, "MODE_ADDFB2");
             // SAFETY: caller passes `&mut DrmModeFbCmd2`. Re-cast and
             // write a synthetic kernel response into `fb_id`.

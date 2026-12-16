@@ -96,6 +96,8 @@ impl PresentRequest {
 /// An event delivered after a page flip completes at vblank.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PageFlipEvent {
+    /// Cookie echoed by the kernel from the submitted page flip’s user_data.
+    pub user_data: u64,
     pub sequence: u32,
     pub timestamp_ns: u64,
     pub crtc_id: CrtcId,
@@ -500,6 +502,7 @@ fn parse_drm_record(record_type: u32, record: &[u8], offset: usize) -> Result<Dr
 fn parse_page_flip_record(record: &[u8], offset: usize) -> Result<PageFlipEvent> {
     let (sequence, timestamp_ns, crtc_id) = parse_sequence_record(record, offset)?;
     Ok(PageFlipEvent {
+        user_data: u64::from_ne_bytes(record[8..16].try_into().expect("checked flip record length")),
         sequence,
         timestamp_ns,
         crtc_id,

@@ -55,4 +55,6 @@ jobs:
       - name: Verify external Wayland pixels in the nested X11 desktop
         run: xvfb-run -a -s '-screen 0 1024x768x24' bash crates/liquide-standalone/tests/nested_wayland_xvfb.sh
       - name: Check CPU frame submission and queued backpressure
-        run: cargo +1.100.1 test --locked -p liquide-platform --lib standalone::tests
+        run: |
+          cargo +1.100.1 test --locked -p liquide-drm --lib
+          cargo +1.100.1 test --locked -p liquide-platform --lib standalone::tests

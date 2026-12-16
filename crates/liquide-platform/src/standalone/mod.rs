@@ -93,6 +93,14 @@ impl<'a> StandaloneScanoutFrame<'a> {
     }
 }
 
+/// Identity of one queued DRM flip, distinct from the kernel refresh counter.
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StandaloneFlipToken {
+    pub cookie: u64,
+    pub crtc_id: u32,
+}
+
 /// Optional submitter invoked once per accepted frame in queued present mode.
 ///
 /// When `None`, the standalone backend's queued mode behaves exactly as today
@@ -117,7 +125,10 @@ pub trait StandalonePresentSubmitter: Send {
     fn submit_present(
         &mut self,
         frame: StandaloneScanoutFrame<'_>,
-    ) -> Result<(), liquide_drm::DrmError>;
+    ) -> Result<StandaloneFlipToken, liquide_drm::DrmError>;
+
+    /// Called only when the submitted flip completes, before admitting a new frame.
+    fn complete_present(&mut self, _token: StandaloneFlipToken) {}
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,6 +142,8 @@ pub struct StandalonePresentedFrame {
 
 #[derive(Debug, Clone, Copy, Default)]
 struct StandalonePendingPresentAck {
+    #[cfg(target_os = "linux")]
+    flip_token: Option<StandaloneFlipToken>,
     sequence: Option<u32>,
     timestamp_ns: Option<u64>,
     crtc_id: Option<u32>,
@@ -139,6 +152,8 @@ struct StandalonePendingPresentAck {
 impl StandalonePendingPresentAck {
     const fn immediate() -> Self {
         Self {
+            #[cfg(target_os = "linux")]
+            flip_token: None,
             sequence: None,
             timestamp_ns: None,
             crtc_id: None,
@@ -148,6 +163,10 @@ impl StandalonePendingPresentAck {
     #[cfg(target_os = "linux")]
     fn from_page_flip_event(event: PageFlipEvent) -> Self {
         Self {
+            flip_token: Some(StandaloneFlipToken {
+                cookie: event.user_data,
+                crtc_id: event.crtc_id.0,
+            }),
             sequence: Some(event.sequence),
             timestamp_ns: Some(event.timestamp_ns),
             crtc_id: Some(event.crtc_id.0),
@@ -157,6 +176,7 @@ impl StandalonePendingPresentAck {
     #[cfg(target_os = "linux")]
     fn from_vblank_event(event: VblankEvent) -> Self {
         Self {
+            flip_token: None,
             sequence: Some(event.sequence),
             timestamp_ns: Some(event.timestamp_ns),
             crtc_id: Some(event.crtc_id.0),
@@ -250,6 +270,8 @@ impl StandaloneScriptHandle {
         lock_shared(&self.shared)
             .scripted_present_acks
             .push_back(StandalonePendingPresentAck {
+                #[cfg(target_os = "linux")]
+                flip_token: None,
                 sequence,
                 timestamp_ns,
                 crtc_id,
@@ -469,6 +491,8 @@ pub struct StandalonePlatform {
     /// existing behaviour exactly.
     #[cfg(target_os = "linux")]
     submitter: Option<Box<dyn StandalonePresentSubmitter>>,
+    #[cfg(target_os = "linux")]
+    pending_flip: Option<StandaloneFlipToken>,
     /// Screen dimensions.
     width: u32,
     height: u32,
@@ -498,6 +522,8 @@ impl StandalonePlatform {
             drm_event_fd: config.drm_event_fd,
             #[cfg(target_os = "linux")]
             submitter: config.submitter,
+            #[cfg(target_os = "linux")]
+            pending_flip: None,
             width: config.width,
             height: config.height,
         })
@@ -588,9 +614,28 @@ impl StandalonePlatform {
             return;
         }
 
-        let mut shared = lock_shared(&self.shared);
         for ack in acknowledgements {
-            let _ = shared.apply_present_feedback(ack);
+            // With a real submitter and DRM fd, a heartbeat, injected ack,
+            // another output, or an earlier flip cannot release this buffer.
+            // A no-fd submitter is a purely scripted fixture.
+            #[cfg(target_os = "linux")]
+            if self.submitter.is_some()
+                && self.drm_event_fd.is_some()
+                && (self.pending_flip.is_none() || ack.flip_token != self.pending_flip)
+            {
+                continue;
+            }
+            let feedback = lock_shared(&self.shared).apply_present_feedback(ack);
+            #[cfg(target_os = "linux")]
+            if feedback.is_some() {
+                if let (Some(submitter), Some(token)) =
+                    (&mut self.submitter, self.pending_flip.take())
+                {
+                    submitter.complete_present(token);
+                }
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = feedback;
         }
     }
 }
@@ -700,14 +745,13 @@ impl PlatformBackend for StandalonePlatform {
                         format,
                         pixels,
                     )?;
-                    if let Err(err) = submitter.submit_present(frame) {
+                    let token = submitter.submit_present(frame).map_err(|error| {
                         eprintln!(
-                            "liquide-platform: standalone present submitter failed for frame_seq={next_frame_seq}: {err:?}; dropping frame"
+                            "liquide-platform: standalone present submitter failed for frame_seq={next_frame_seq}: {error:?}; dropping frame"
                         );
-                        return Err(PlatformError::Presentation(format!(
-                            "standalone present submitter failed: {err}"
-                        )));
-                    }
+                        PlatformError::Presentation(format!("standalone present submitter failed: {error}"))
+                    })?;
+                    self.pending_flip = Some(token);
                 }
             }
         }
@@ -1452,7 +1496,7 @@ mod tests {
         fn submit_present(
             &mut self,
             frame: StandaloneScanoutFrame<'_>,
-        ) -> Result<(), liquide_drm::DrmError> {
+        ) -> Result<StandaloneFlipToken, liquide_drm::DrmError> {
             let frame_seq = frame.sequence;
             self.calls.push(frame_seq);
             if let Some(mirror) = self.mirror.as_ref() {
@@ -1461,7 +1505,10 @@ mod tests {
                     .unwrap_or_else(|p| p.into_inner())
                     .push(frame_seq);
             }
-            Ok(())
+            Ok(StandaloneFlipToken {
+                cookie: frame_seq,
+                crtc_id: 3,
+            })
         }
     }
 
@@ -1475,6 +1522,7 @@ mod tests {
     struct ScriptedSubmitterState {
         calls: Vec<u64>,
         frames: Vec<(u32, u32, u32, PixelFormat, Vec<u8>)>,
+        completed: Vec<StandaloneFlipToken>,
         next_error: Option<liquide_drm::DrmError>,
     }
 
@@ -1483,7 +1531,7 @@ mod tests {
         fn submit_present(
             &mut self,
             frame: StandaloneScanoutFrame<'_>,
-        ) -> Result<(), liquide_drm::DrmError> {
+        ) -> Result<StandaloneFlipToken, liquide_drm::DrmError> {
             let frame_seq = frame.sequence;
             let mut state = self
                 .shared
@@ -1500,7 +1548,14 @@ mod tests {
             if let Some(err) = state.next_error.take() {
                 return Err(err);
             }
-            Ok(())
+            Ok(StandaloneFlipToken {
+                cookie: frame_seq,
+                crtc_id: 3,
+            })
+        }
+
+        fn complete_present(&mut self, token: StandaloneFlipToken) {
+            self.shared.lock().unwrap().completed.push(token);
         }
     }
 
@@ -1577,6 +1632,7 @@ mod tests {
         let state = Arc::new(Mutex::new(ScriptedSubmitterState {
             calls: Vec::new(),
             frames: Vec::new(),
+            completed: Vec::new(),
             next_error: Some(liquide_drm::DrmError::PageFlip("scripted".to_string())),
         }));
         let submitter = Box::new(ScriptedSubmitter {
@@ -1704,5 +1760,73 @@ mod tests {
         assert_eq!(platform.present_count(), 2);
         assert_eq!(platform.last_presented_frame().unwrap().pixels, next);
         assert_eq!(state.lock().unwrap().calls, vec![1, 2, 2]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn native_submitter_does_not_retire_scanout_for_a_stale_or_unrelated_event() {
+        let pipe = TestPipe::new();
+        let state = Arc::new(Mutex::new(ScriptedSubmitterState::default()));
+        let mut platform = StandalonePlatform::new(
+            StandaloneConfig {
+                present_mode: StandalonePresentMode::Queued,
+                drm_event_fd: Some(pipe.read_fd()),
+                ..Default::default()
+            }
+            .with_present_submitter(Box::new(ScriptedSubmitter {
+                shared: Arc::clone(&state),
+            })),
+        )
+        .unwrap();
+        let record = |kind, cookie: u64, crtc, counter| {
+            let mut bytes = build_vblank_like_record(kind, 1, 200, counter, crtc);
+            bytes[8..16].copy_from_slice(&cookie.to_ne_bytes());
+            bytes
+        };
+        present_one_queued_frame(&mut platform);
+        platform
+            .script_handle()
+            .push_present_ack(Some(1), Some(1), Some(3));
+        pipe.write_all(&record(TEST_DRM_EVENT_VBLANK, 1, 3, 50));
+        pipe.write_all(&record(TEST_DRM_EVENT_FLIP_COMPLETE, 1, 4, 51));
+        pipe.write_all(&record(TEST_DRM_EVENT_FLIP_COMPLETE, 55, 3, 52));
+        assert!(!platform.can_accept_present());
+        assert!(platform.take_present_feedback().is_none());
+        assert!(state.lock().unwrap().completed.is_empty());
+
+        pipe.write_all(&record(TEST_DRM_EVENT_FLIP_COMPLETE, 1, 3, 53));
+        assert!(platform.can_accept_present());
+        assert_eq!(platform.take_present_feedback().unwrap().sequence, Some(53));
+        platform
+            .present_frame(
+                NativeWindowHandle(1),
+                &[9, 8, 7, 255],
+                1,
+                1,
+                4,
+                PixelFormat::Bgra8,
+            )
+            .unwrap();
+
+        // A duplicate from the first accepted frame must not release the second.
+        pipe.write_all(&record(TEST_DRM_EVENT_FLIP_COMPLETE, 1, 3, 54));
+        assert!(!platform.can_accept_present());
+        assert!(platform.take_present_feedback().is_none());
+        pipe.write_all(&record(TEST_DRM_EVENT_FLIP_COMPLETE, 2, 3, 55));
+        assert!(platform.can_accept_present());
+        assert_eq!(platform.take_present_feedback().unwrap().sequence, Some(55));
+        assert_eq!(
+            state.lock().unwrap().completed,
+            vec![
+                StandaloneFlipToken {
+                    cookie: 1,
+                    crtc_id: 3
+                },
+                StandaloneFlipToken {
+                    cookie: 2,
+                    crtc_id: 3
+                }
+            ],
+        );
     }
 }
