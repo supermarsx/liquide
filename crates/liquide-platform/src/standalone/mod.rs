@@ -493,6 +493,8 @@ pub struct StandalonePlatform {
     submitter: Option<Box<dyn StandalonePresentSubmitter>>,
     #[cfg(target_os = "linux")]
     pending_flip: Option<StandaloneFlipToken>,
+    #[cfg(target_os = "linux")]
+    output_error: Option<liquide_drm::DrmError>,
     /// Screen dimensions.
     width: u32,
     height: u32,
@@ -524,6 +526,8 @@ impl StandalonePlatform {
             submitter: config.submitter,
             #[cfg(target_os = "linux")]
             pending_flip: None,
+            #[cfg(target_os = "linux")]
+            output_error: None,
             width: config.width,
             height: config.height,
         })
@@ -592,7 +596,18 @@ impl StandalonePlatform {
         (self.width, self.height)
     }
 
+    /// Fatal event-source failure; the last queued buffer remains owned until shutdown.
+    #[cfg(target_os = "linux")]
+    pub fn output_error(&self) -> Option<&liquide_drm::DrmError> {
+        self.output_error.as_ref()
+    }
+
     fn drain_present_feedback(&mut self) {
+        #[cfg(target_os = "linux")]
+        if self.output_error.is_some() {
+            return;
+        }
+
         let scripted_acknowledgements = {
             let mut shared = lock_shared(&self.shared);
             shared.scripted_present_acks.drain(..).collect::<Vec<_>>()
@@ -602,7 +617,17 @@ impl StandalonePlatform {
         let acknowledgements = {
             let mut acknowledgements = scripted_acknowledgements;
             if let Some(fd) = self.drm_event_fd {
-                acknowledgements.extend(drain_drm_present_feedback_from_fd(fd));
+                match drain_drm_present_feedback_from_fd(fd) {
+                    Ok(events) => acknowledgements.extend(events),
+                    Err(error) if self.submitter.is_some() => {
+                        // Never invent an ack or recycle a buffer whose scanout
+                        // state is now unknown. The owner will restore on exit.
+                        self.output_error = Some(error);
+                        lock_shared(&self.shared).event_queue.push_front(PlatformEvent::Quit);
+                        return;
+                    }
+                    Err(_) => {}
+                }
             }
             acknowledgements
         };
@@ -693,6 +718,10 @@ impl PlatformBackend for StandalonePlatform {
 
     fn can_accept_present(&mut self) -> bool {
         self.drain_present_feedback();
+        #[cfg(target_os = "linux")]
+        if self.output_error.is_some() {
+            return false;
+        }
         lock_shared(&self.shared).can_accept_present()
     }
 
@@ -711,6 +740,13 @@ impl PlatformBackend for StandalonePlatform {
         format: PixelFormat,
     ) -> PlatformResult<()> {
         self.drain_present_feedback();
+
+        #[cfg(target_os = "linux")]
+        if let Some(error) = &self.output_error {
+            return Err(PlatformError::Presentation(format!(
+                "standalone DRM event source failed: {error}"
+            )));
+        }
 
         // Path B: Local display output.
         // Store pixels for DRM scanout. In the full implementation,
@@ -800,16 +836,16 @@ impl PlatformBackend for StandalonePlatform {
 }
 
 #[cfg(target_os = "linux")]
-fn drain_drm_present_feedback_from_fd(fd: i32) -> Vec<StandalonePendingPresentAck> {
+fn drain_drm_present_feedback_from_fd(
+    fd: i32,
+) -> Result<Vec<StandalonePendingPresentAck>, liquide_drm::DrmError> {
     // Malformed, truncated, or unreadable DRM batches must not synthesize acknowledgements.
-    drain_pending_events_from_fd(fd)
-        .map(|events| {
-            events
-                .into_iter()
-                .filter_map(StandalonePendingPresentAck::from_drm_event)
-                .collect()
-        })
-        .unwrap_or_default()
+    drain_pending_events_from_fd(fd).map(|events| {
+        events
+            .into_iter()
+            .filter_map(StandalonePendingPresentAck::from_drm_event)
+            .collect()
+    })
 }
 
 #[cfg(test)]
@@ -866,6 +902,12 @@ mod tests {
                 );
                 written += result as usize;
             }
+        }
+
+        fn close_write_end(&mut self) {
+            assert!(self.write_fd >= 0);
+            assert_eq!(unsafe { libc::close(self.write_fd) }, 0);
+            self.write_fd = -1;
         }
 
         fn close_read_end(&mut self) {
@@ -1557,6 +1599,45 @@ mod tests {
         fn complete_present(&mut self, token: StandaloneFlipToken) {
             self.shared.lock().unwrap().completed.push(token);
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn drm_event_source_loss_requests_quit_without_retiring_the_pending_flip() {
+        let mut pipe = TestPipe::new();
+        let state = Arc::new(Mutex::new(ScriptedSubmitterState::default()));
+        let mut platform = StandalonePlatform::new(
+            StandaloneConfig {
+                present_mode: StandalonePresentMode::Queued,
+                drm_event_fd: Some(pipe.read_fd()),
+                ..StandaloneConfig::default()
+            }
+            .with_present_submitter(Box::new(ScriptedSubmitter {
+                shared: Arc::clone(&state),
+            })),
+        )
+        .unwrap();
+        let submit = |platform: &mut StandalonePlatform| {
+            platform.present_frame(NativeWindowHandle(1), &[1, 2, 3, 4], 1, 1, 4, PixelFormat::Bgra8)
+        };
+        submit(&mut platform).unwrap();
+        let pending = platform.pending_flip.expect("first frame was queued");
+        assert_eq!(platform.pending_present_count(), 1);
+        assert!(platform.poll_event().is_none());
+
+        pipe.close_write_end();
+        assert!(matches!(platform.poll_event(), Some(PlatformEvent::Quit)));
+        assert!(platform.poll_event().is_none(), "quit must only be queued once");
+        assert!(matches!(platform.output_error(), Some(liquide_drm::DrmError::DeviceLost)));
+        assert!(!platform.can_accept_present());
+        assert!(submit(&mut platform).is_err());
+        assert!(platform.take_present_feedback().is_none());
+        assert_eq!(platform.pending_flip, Some(pending));
+        assert_eq!(platform.pending_present_count(), 1);
+        assert_eq!(platform.acknowledged_present_count(), 0);
+        let state = state.lock().unwrap();
+        assert_eq!(state.calls, [1]);
+        assert!(state.completed.is_empty());
     }
 
     #[cfg(target_os = "linux")]

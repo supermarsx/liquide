@@ -100,13 +100,20 @@ pub(super) async fn run(card: &Path, guest_socket: Option<&Path>, fps_cap: u32) 
     desktop.run(&mut platform);
 
     exit_handler.abort();
+    let output_error = platform.output_error().map(ToString::to_string);
     drop(platform);
     let session = Arc::try_unwrap(session)
         .map_err(|_| anyhow::anyhow!("virtual output still has a live owner"))?
         .into_inner()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    session
+    let restore = session
         .shutdown()
-        .context("could not restore the idle virtual KMS output")?;
-    Ok(())
+        .context("could not restore the idle virtual KMS output");
+    match (output_error, restore) {
+        (None, result) => result,
+        (Some(error), Ok(())) => anyhow::bail!("virtual KMS event source failed: {error}"),
+        (Some(error), Err(restore)) => Err(restore.context(format!(
+            "virtual KMS event source failed: {error}"
+        ))),
+    }
 }

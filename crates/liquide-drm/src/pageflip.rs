@@ -561,15 +561,19 @@ fn read_pending_event_bytes(fd: RawFd) -> Result<Vec<u8>> {
         // SAFETY: `pollfd` points to initialized storage and the kernel writes at most one entry.
         let poll_result = unsafe { libc::poll(&mut pollfd, 1, 0) };
         if poll_result < 0 {
+            let error = std::io::Error::last_os_error();
+            if error.raw_os_error() == Some(libc::EINTR) {
+                continue;
+            }
             return Err(DrmError::Ioctl {
                 name: "poll".to_string(),
-                reason: std::io::Error::last_os_error().to_string(),
+                reason: error.to_string(),
             });
         }
         if poll_result == 0 {
             break;
         }
-        if (pollfd.revents & (libc::POLLHUP | libc::POLLNVAL)) != 0 {
+        if (pollfd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL)) != 0 {
             return Err(DrmError::DeviceLost);
         }
         if (pollfd.revents & libc::POLLIN) == 0 {
@@ -593,7 +597,7 @@ fn read_pending_event_bytes(fd: RawFd) -> Result<Vec<u8>> {
             }
         }
         if read_result == 0 {
-            break;
+            return Err(DrmError::DeviceLost);
         }
 
         bytes.extend_from_slice(&chunk[..read_result as usize]);
