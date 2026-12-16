@@ -68,6 +68,12 @@ jobs:
           cargo +1.100.1 test --locked -p liquide-session --lib attaching_remote_tile_sink_starts_a_full_stream_without_restart
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-session --lib desktop::tile_state::tests::
+      - name: Verify fractional damage expansion and sparse Windows blits
+        if: success() || failure()
+        run: |
+          cargo +1.100.1 test --locked -p liquide-session --lib expand_damage_
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.100.1 test --locked -p liquide-platform --lib coalesce
       - name: Verify the Calculator and live display updates
         if: success() || failure()
         run: |

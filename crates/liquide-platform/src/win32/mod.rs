@@ -110,18 +110,12 @@ fn damage_rect_to_pixels(r: &Rect, width: u32, height: u32) -> Option<PixelRect>
     .clamped(width, height))
 }
 
-/// Normalize a slice of compositor damage rects into a clamped, de-duplicated,
-/// coalesced set of integer pixel rects ready to blit.
+/// Normalize damage into clamped integer pixel rectangles ready to blit.
+/// Merge adjacent/overlapping rectangles only if their bounding box is exact.
 ///
-/// - Out-of-bounds / empty / non-finite rects are dropped.
-/// - Exact duplicates are removed.
-/// - Rects that are fully contained in another rect are absorbed, and rects
-///   that touch/overlap are greedily merged into their bounding box. This keeps
-///   the BitBlt count small and guarantees every damaged pixel is covered
-///   exactly once (no torn / double-blitted regions).
-///
-/// An empty input slice yields an empty result (caller treats this as
-/// "present nothing changed").
+/// Applying these rectangles to the GDI back-buffer and window still covers
+/// every dirty pixel; it does not turn sparse damage into a full-window copy.
+/// Empty or invalid rectangles are ignored.
 fn coalesce_damage_rects(rects: &[Rect], width: u32, height: u32) -> Vec<PixelRect> {
     let mut out: Vec<PixelRect> = Vec::with_capacity(rects.len());
     for r in rects {
@@ -148,10 +142,15 @@ fn pr_contains(a: &PixelRect, b: &PixelRect) -> bool {
     b.x >= a.x && b.y >= a.y && pr_right(b) <= pr_right(a) && pr_bottom(b) <= pr_bottom(a)
 }
 
-/// True when `a` and `b` overlap or share an edge (touching rects are merged so
-/// adjacent damage doesn't produce a hairline seam between two BitBlts).
-fn pr_touches(a: &PixelRect, b: &PixelRect) -> bool {
-    a.x <= pr_right(b) && b.x <= pr_right(a) && a.y <= pr_bottom(b) && b.y <= pr_bottom(a)
+/// The joined rectangle may contain clean pixels when the inputs form an L
+/// or overlap diagonally. Merge only if their exact union fills the box.
+fn pr_can_merge(a: &PixelRect, b: &PixelRect, bounds: &PixelRect) -> bool {
+    let area = |r: &PixelRect| u64::from(r.w) * u64::from(r.h);
+    let overlap_w = pr_right(a).min(pr_right(b)).saturating_sub(a.x.max(b.x));
+    let overlap_h = pr_bottom(a).min(pr_bottom(b)).saturating_sub(a.y.max(b.y));
+    let overlap = u64::from(overlap_w) * u64::from(overlap_h);
+    // Compare using subtraction to avoid overflowing the sum of two areas.
+    area(bounds) - area(a) == area(b) - overlap
 }
 
 /// Bounding box of two pixel rects.
@@ -168,9 +167,9 @@ fn pr_union(a: &PixelRect, b: &PixelRect) -> PixelRect {
     }
 }
 
-/// Insert `pr` into `set`, absorbing duplicates/contained rects and greedily
-/// merging anything it touches into its bounding box. Re-runs until no further
-/// merge is possible so the result has no overlapping/touching members.
+/// Insert `pr` into `set`, absorbing duplicates and merging rectangles whose
+/// union is rectangular. Other rectangles can overlap; where they do, both
+/// copies read the same authoritative source pixels.
 fn merge_pixel_rect(set: &mut Vec<PixelRect>, pr: PixelRect) {
     if pr.w == 0 || pr.h == 0 {
         return;
@@ -185,8 +184,9 @@ fn merge_pixel_rect(set: &mut Vec<PixelRect>, pr: PixelRect) {
                 // Already covered — nothing to add.
                 return;
             }
-            if pr_touches(&acc, &existing) {
-                acc = pr_union(&acc, &existing);
+            let bounds = pr_union(&acc, &existing);
+            if pr_can_merge(&acc, &existing, &bounds) {
+                acc = bounds;
                 set.swap_remove(i);
                 merged_any = true;
                 // Restart scan: the enlarged `acc` may now touch earlier rects.
@@ -2883,13 +2883,22 @@ mod tests {
     }
 
     #[test]
-    fn coalesce_merges_overlapping_into_bounding_box() {
+    fn coalesce_keeps_diagonal_overlap_without_filling_clean_corners() {
         let a = rect(0.0, 0.0, 30.0, 30.0);
         let b = rect(20.0, 20.0, 30.0, 30.0);
         let out = coalesce_damage_rects(&[a, b], 100, 100);
-        assert_eq!(out.len(), 1);
-        // Union bounding box (0,0)-(50,50).
-        assert_eq!((out[0].x, out[0].y, out[0].w, out[0].h), (0, 0, 50, 50));
+        assert_eq!(out.len(), 2);
+        assert_eq!((out[0].x, out[0].y, out[0].w, out[0].h), (0, 0, 30, 30));
+        assert_eq!((out[1].x, out[1].y, out[1].w, out[1].h), (20, 20, 30, 30));
+    }
+
+    #[test]
+    fn coalesce_preserves_l_shaped_damage_without_copying_the_frame() {
+        let top = rect(0.0, 0.0, 1920.0, 64.0);
+        let left = rect(0.0, 64.0, 64.0, 1016.0);
+        let out = coalesce_damage_rects(&[top, left], 1920, 1080);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out.iter().map(|r| r.w * r.h).sum::<u32>(), 187_904);
     }
 
     #[test]

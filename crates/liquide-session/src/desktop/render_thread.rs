@@ -735,16 +735,16 @@ fn expand_damage_for_group_layers(
             if fully_covered {
                 continue;
             }
-            damage.mark_rect(
-                x0 as u32,
-                y0 as u32,
-                (x1 - x0).ceil() as u32,
-                (y1 - y0).ceil() as u32,
-                grid_w,
-                grid_h,
-            );
+            // Round both edges, not the width from a fractional origin.
+            // Match the tile bounds above and only repeat on actual growth.
+            let px0 = x0.floor() as u32;
+            let py0 = y0.floor() as u32;
+            let px1 = x1.ceil() as u32;
+            let py1 = y1.ceil() as u32;
+            let before = damage.tiles.len();
+            damage.mark_rect(px0, py0, px1 - px0, py1 - py0, grid_w, grid_h);
             damage.dedup();
-            grew = true;
+            grew |= damage.tiles.len() > before;
         }
         if !grew {
             break;
@@ -4693,6 +4693,30 @@ mod tests {
                 has_tile(&damage, tx, 0),
                 "tile ({tx},0) under the touched group layer must be damaged after expansion"
             );
+        }
+    }
+
+    #[test]
+    fn expand_damage_reaches_fractional_layer_edges_on_both_axes() {
+        let mut damage = DamageSet::new(64);
+        damage.add(DamageTile {
+            x: 0,
+            y: 0,
+            class: DamageClass::UiPrimitive,
+        });
+        let nodes = [group_layer(
+            900,
+            Rect::new(63.75, 63.75, 64.5, 64.5),
+            0.5,
+        )];
+
+        expand_damage_for_group_layers(&mut damage, &nodes, 64, 256, 256);
+
+        assert_eq!(damage.tiles.len(), 9);
+        for ty in 0..3 {
+            for tx in 0..3 {
+                assert!(has_tile(&damage, tx, ty), "missing tile ({tx}, {ty})");
+            }
         }
     }
 
