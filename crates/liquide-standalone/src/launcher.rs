@@ -434,6 +434,13 @@ impl StandaloneLauncher {
     pub fn setup_session(&mut self) -> anyhow::Result<()> {
         info!("setting up session management");
 
+        if self.config.dev_mode {
+            // A nested host inherits its graphics session. Do not select a
+            // kernel VT or overwrite DISPLAY/Wayland/desktop session metadata.
+            info!("dev mode: keeping the host session and skipping VT allocation");
+            return Ok(());
+        }
+
         // Set up environment variables.
         let uid = Privileges::effective_uid();
         let env = Privileges::setup_environment(uid);
