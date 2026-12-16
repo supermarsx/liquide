@@ -12,6 +12,9 @@ on:
       - 'crates/liquide-platform/**'
       - 'crates/liquide-app-harness/**'
       - 'crates/liquide-ui-core/**'
+      - 'crates/liquide-apps-files/**'
+      - 'crates/liquide-apps-terminal/**'
+      - 'crates/liquide-apps-text-editor/**'
   workflow_dispatch:
 
 permissions:
