@@ -37,3 +37,9 @@ pub mod wire;
 
 #[cfg(target_os = "linux")]
 pub mod client_pixels;
+
+#[cfg(target_os = "linux")]
+mod toplevel_mapping;
+
+#[cfg(target_os = "linux")]
+pub mod toplevel_wire;
