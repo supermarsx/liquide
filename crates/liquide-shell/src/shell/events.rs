@@ -1549,6 +1549,21 @@ impl Shell {
         }
     }
 
+    /// End a window drag after input loss without interpreting it as a drop.
+    /// Keep the last visible geometry, but never commit the snap preview.
+    pub fn cancel_window_drag(&mut self) -> bool {
+        let Some(drag) = self.drag_state.take() else {
+            return false;
+        };
+        self.clear_snap_preview();
+        self.cursor_shape = CursorShape::Arrow;
+        self.last_titlebar_click = None;
+        if let DragState::Moving { window_id, .. } = drag {
+            self.assign_window_to_monitor(window_id);
+        }
+        true
+    }
+
     fn handle_mouse_button(
         &mut self,
         button: MouseButton,
@@ -1557,6 +1572,11 @@ impl Shell {
         y: f32,
     ) -> Option<ShellAction> {
         if state == ButtonState::Released {
+            // Window move/resize starts only on Left. Releasing another button
+            // while Left is still held cannot drop or snap the window.
+            if button != MouseButton::Left {
+                return None;
+            }
             if let Some(drag) = self.drag_state {
                 // If a move drag ended over an active snap zone, tile the window
                 // into that zone (drives `liquide_tiling` snap geometry).
@@ -2153,6 +2173,34 @@ mod resize_drag_damage_tests {
 
         assert!(shell.begin_resize_drag(wid, HitZone::ResizeRight, grab));
         assert!(!shell.drag_damage(old_bounds).is_empty(), "resize → non-empty");
+    }
+
+    #[test]
+    fn unrelated_release_cannot_end_a_left_window_drag() {
+        let bounds = Rect::new(400.0, 300.0, 300.0, 200.0);
+        let (mut shell, wid) = shell_with_window(bounds);
+        let grab = Point::new(bounds.x + 10.0, bounds.y + 5.0);
+        assert!(shell.begin_move_drag(wid, grab));
+        assert!(shell.handle_mouse_button(MouseButton::Right, ButtonState::Released, grab.x, grab.y).is_none());
+        assert!(shell.is_dragging());
+        assert!(shell.handle_mouse_button(MouseButton::Left, ButtonState::Released, grab.x, grab.y).is_some());
+        assert!(!shell.is_dragging());
+    }
+
+    #[test]
+    fn input_loss_cancels_window_drag_without_snapping() {
+        let bounds = Rect::new(400.0, 300.0, 300.0, 200.0);
+        let (mut shell, wid) = shell_with_window(bounds);
+        let grab = Point::new(bounds.x + 10.0, bounds.y + 5.0);
+        assert!(shell.begin_move_drag(wid, grab));
+        shell.handle_mouse_move(1.0, SCREEN_H / 2.0);
+        let before = shell.windows[&wid].bounds;
+        assert!(shell.cancel_window_drag());
+        assert!(!shell.is_dragging());
+        assert_eq!(shell.windows[&wid].bounds, before);
+        assert!(!shell.windows[&wid].tiled);
+        assert!(matches!(shell.cursor_shape, CursorShape::Arrow));
+        assert!(!shell.cancel_window_drag());
     }
 
     /// (e) `begin_resize_drag` rejects a non-resize zone (e.g. TitleBar) so it

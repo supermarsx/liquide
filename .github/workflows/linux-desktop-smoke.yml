@@ -71,3 +71,6 @@ jobs:
 
       - name: Check bounded native input reports
         run: cargo +1.100.1 test --locked -p liquide-libinput --lib evdev_report
+
+      - name: Check window drag termination and damage
+        run: cargo +1.100.1 test --locked -p liquide-shell --lib resize_drag_damage_tests
