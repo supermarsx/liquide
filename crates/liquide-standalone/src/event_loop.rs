@@ -254,7 +254,9 @@ impl EventLoop {
             // ── 2. Dispatch ready fds ───────────────────────────────
             for i in 0..n as usize {
                 event_count += 1;
-                match events[i].u64 {
+                // Copy the packed epoll payload before guards borrow it.
+                let token = events[i].u64;
+                match token {
                     t if t == FdToken::Drm as u64 => {
                         self.handle_drm_event();
                     }

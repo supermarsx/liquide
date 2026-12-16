@@ -347,7 +347,7 @@ mod evdev_impl {
     // ── FFI declarations ────────────────────────────────────────────────
 
     unsafe extern "C" {
-        fn open(pathname: *const std::ffi::c_char, flags: i32) -> i32;
+        fn open(pathname: *const std::ffi::c_char, flags: i32, ...) -> i32;
         fn read(fd: i32, buf: *mut std::ffi::c_void, count: usize) -> isize;
         fn close(fd: i32) -> i32;
     }

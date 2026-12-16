@@ -467,7 +467,8 @@ impl std::fmt::Display for HotkeyError {
 }
 impl std::error::Error for HotkeyError {}
 
-pub trait HotkeyBackend: Send {
+/// Native global hotkeys are created, polled and dropped on their owning thread.
+pub trait HotkeyBackend {
     /// Register a global hotkey
     fn register(
         &mut self,

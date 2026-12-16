@@ -344,14 +344,14 @@ pub struct XDestroyWindowEvent {
     pub window: Window,
 }
 
-/// Generic event union — large enough to hold any X event.
+/// Xlib event storage, matching the C union's long[24] size and alignment.
 ///
 /// Individual event types are accessed via the typed accessor methods
 /// which reinterpret the raw bytes.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct XEvent {
-    pub pad: [u8; 192],
+    pub pad: [c_long; 24],
 }
 
 impl XEvent {

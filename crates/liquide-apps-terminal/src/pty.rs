@@ -66,7 +66,7 @@ mod unix_pty {
         fn waitpid(pid: libc_c_int, status: *mut libc_c_int, options: libc_c_int) -> libc_c_int;
         fn kill(pid: libc_c_int, sig: libc_c_int) -> libc_c_int;
         fn fcntl(fd: libc_c_int, cmd: libc_c_int, ...) -> libc_c_int;
-        fn open(path: *const libc_c_char, flags: libc_c_int) -> libc_c_int;
+        fn open(path: *const libc_c_char, flags: libc_c_int, ...) -> libc_c_int;
         fn setenv(
             name: *const libc_c_char,
             value: *const libc_c_char,

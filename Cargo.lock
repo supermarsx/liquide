@@ -3775,6 +3775,7 @@ dependencies = [
 name = "liquide-libinput"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "liquide-input",
  "thiserror 2.0.18",
  "tracing",
@@ -3792,6 +3793,7 @@ version = "0.1.0"
 name = "liquide-logind"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "thiserror 2.0.18",
  "tracing",
 ]

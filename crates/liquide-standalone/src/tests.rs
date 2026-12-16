@@ -354,6 +354,8 @@ mod tests {
             hardware_cursor: false,
             present_mode,
             drm_event_fd: None,
+            #[cfg(target_os = "linux")]
+            submitter: None,
         })
         .expect("standalone platform should construct for desktop integration tests");
         let script = platform.script_handle();

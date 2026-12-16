@@ -217,18 +217,13 @@ impl VaLib {
 
     #[cfg(target_os = "linux")]
     fn try_load_linux() -> Option<VaLib> {
-        // We declare the tiny subset of libc we need inline so we don't pull
-        // in the whole libc crate just for dlopen/dlsym/open/close.
-        extern "C" {
+        unsafe extern "C" {
             fn dlopen(filename: *const u8, flags: i32) -> *mut c_void;
             fn dlsym(handle: *mut c_void, symbol: *const u8) -> *mut c_void;
-            fn open(path: *const u8, flags: i32) -> i32;
-            fn close(fd: i32) -> i32;
         }
 
         const RTLD_NOW: i32 = 0x0002;
         const RTLD_LOCAL: i32 = 0;
-        const _O_RDWR: i32 = 2;
 
         // --- load libraries ---
         // SAFETY: Library names are valid null-terminated C strings.
@@ -297,19 +292,24 @@ impl VaLib {
 /// Open a DRM render node. Returns the fd or -1 on failure.
 #[cfg(target_os = "linux")]
 pub fn open_render_node(path: &[u8]) -> i32 {
-    extern "C" {
-        fn open(path: *const u8, flags: i32) -> i32;
-    }
-    const O_RDWR: i32 = 2;
-    // SAFETY: Caller guarantees `path` is a null-terminated byte string
-    // pointing to a valid filesystem path. open() returns -1 on failure.
-    unsafe { open(path.as_ptr(), O_RDWR) }
+    use std::ffi::{CStr, OsStr};
+    use std::os::fd::IntoRawFd;
+    use std::os::unix::ffi::OsStrExt;
+
+    let Ok(path) = CStr::from_bytes_with_nul(path) else {
+        return -1;
+    };
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(OsStr::from_bytes(path.to_bytes()))
+        .map_or(-1, |file| file.into_raw_fd())
 }
 
 /// Close a file descriptor.
 #[cfg(target_os = "linux")]
 pub fn close_fd(fd: i32) {
-    extern "C" {
+    unsafe extern "C" {
         fn close(fd: i32) -> i32;
     }
     // SAFETY: `fd` is a file descriptor previously returned by

@@ -910,13 +910,13 @@ impl NativeWindowHost for WaylandPlatform {
                     "full_screen" => {
                         wl_proxy_marshal(
                             win.xdg_toplevel,
-                            XDG_TOPLEVEL_SET_FULL_SCREEN,
+                            XDG_TOPLEVEL_SET_FULLSCREEN,
                             ptr::null_mut::<c_void>(),
                         );
                     }
                     "normal" | "restored" => {
                         wl_proxy_marshal(win.xdg_toplevel, XDG_TOPLEVEL_UNSET_MAXIMIZED);
-                        wl_proxy_marshal(win.xdg_toplevel, XDG_TOPLEVEL_UNSET_FULL_SCREEN);
+                        wl_proxy_marshal(win.xdg_toplevel, XDG_TOPLEVEL_UNSET_FULLSCREEN);
                     }
                     _ => {}
                 }

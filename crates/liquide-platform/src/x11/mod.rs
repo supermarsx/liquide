@@ -1232,7 +1232,9 @@ impl PlatformBackend for X11Platform {
             // window via XSendEvent. All parameters are valid. XFlush ensures
             // the event is dispatched.
             unsafe {
-                let expose = &mut *(event.pad.as_mut_ptr() as *mut ffi::XExposeEvent);
+                let mut event = ffi::XEvent { pad: [0; 24] };
+                let expose = &mut *event.pad.as_mut_ptr().cast::<ffi::XExposeEvent>();
+                expose.display = self.display;
                 expose.type_ = ffi::Expose;
                 expose.window = state.xwindow;
                 expose.x = 0;
