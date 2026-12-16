@@ -56,16 +56,16 @@ struct DrmModeCardRes {
 #[cfg(target_os = "linux")]
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
-struct DrmModeCrtc {
-    set_connectors_ptr: u64,
-    count_connectors: u32,
-    crtc_id: u32,
-    fb_id: u32,
-    x: u32,
-    y: u32,
-    gamma_size: u32,
-    mode_valid: u32,
-    mode: RawDrmModeInfo,
+pub(crate) struct DrmModeCrtc {
+    pub(crate) set_connectors_ptr: u64,
+    pub(crate) count_connectors: u32,
+    pub(crate) crtc_id: u32,
+    pub(crate) fb_id: u32,
+    pub(crate) x: u32,
+    pub(crate) y: u32,
+    pub(crate) gamma_size: u32,
+    pub(crate) mode_valid: u32,
+    pub(crate) mode: RawDrmModeInfo,
 }
 
 /// Enumerates all CRTCs on the given DRM device.

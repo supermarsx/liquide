@@ -18,6 +18,8 @@ pub mod mode;
 pub mod pageflip;
 pub mod plane;
 pub mod resources;
+#[cfg(target_os = "linux")]
+pub mod virtual_kms;
 
 pub use atomic::{AtomicFlags, AtomicRequest, ObjectId, PropertyChange, PropertyId};
 pub use connector::{

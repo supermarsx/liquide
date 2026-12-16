@@ -245,6 +245,14 @@ impl CpuScanoutBuffers {
         Ok(cookie)
     }
 
+    pub fn front_framebuffer(&self) -> FramebufferId {
+        self.buffers[self.slots.front].framebuffer.id
+    }
+
+    pub fn has_pending_flip(&self) -> bool {
+        self.slots.pending.is_some()
+    }
+
     /// Only the completion for this CRTC and exact flip cookie can free the old front buffer.
     pub fn complete(&mut self, event: PageFlipEvent) -> bool {
         event.crtc_id == self.crtc && self.slots.complete(event.user_data)
