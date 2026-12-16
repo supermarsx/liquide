@@ -34,3 +34,6 @@ mod tests;
 
 #[cfg(target_os = "linux")]
 pub mod wire;
+
+#[cfg(target_os = "linux")]
+pub mod client_pixels;
