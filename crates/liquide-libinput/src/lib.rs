@@ -10,6 +10,7 @@
 
 pub mod classify;
 pub mod enumerate;
+pub mod evdev_report;
 pub mod error;
 pub mod hotplug;
 pub mod seat;

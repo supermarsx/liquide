@@ -68,3 +68,6 @@ jobs:
             exit 1
           fi
           grep -F 'expected an explicit /dev/dri/ card path' virtual-refusal.log
+
+      - name: Check bounded native input reports
+        run: cargo +1.100.1 test --locked -p liquide-libinput --lib evdev_report
