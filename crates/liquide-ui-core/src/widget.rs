@@ -103,6 +103,11 @@ pub trait Widget: Send {
     /// Handle a UI event. Return whether it was consumed.
     fn handle_event(&mut self, event: &Event) -> EventResponse;
 
+    /// Advance non-blocking widget state. Return true only when paint changed.
+    fn tick(&mut self) -> bool {
+        false
+    }
+
     /// Called when lifecycle events occur.
     fn lifecycle(&mut self, _event: WidgetLifecycle) {}
 

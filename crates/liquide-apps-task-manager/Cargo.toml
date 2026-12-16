@@ -29,4 +29,8 @@ tracing-subscriber.workspace = true
 
 liquide-app-harness = { path = "../liquide-app-harness" }
 liquide-ui-widgets = { path = "../liquide-ui-widgets" }
+liquide-ui-core = { path = "../liquide-ui-core" }
 liquide-interop = { path = "../liquide-interop" }
+
+[dev-dependencies]
+liquide-platform = { path = "../liquide-platform" }
