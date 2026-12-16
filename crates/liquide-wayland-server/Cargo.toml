@@ -20,5 +20,9 @@ tracing.workspace = true
 # and its regression test to compile on Linux.
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
+wayland-server = "0.31.14"
 
 [dev-dependencies]
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tempfile = "3"

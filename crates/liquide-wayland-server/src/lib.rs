@@ -31,3 +31,6 @@ pub use surface_manager::SurfaceManager;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(target_os = "linux")]
+pub mod wire;
