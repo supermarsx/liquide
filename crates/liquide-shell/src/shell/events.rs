@@ -1549,6 +1549,11 @@ impl Shell {
         }
     }
 
+    /// Repair the modifier snapshot without routing a key into the DOM or shortcuts.
+    pub fn reconcile_keyboard_modifiers(&mut self, modifiers: liquide_input::keyboard::Modifiers) {
+        self.keyboard_modifiers = modifiers.bits() as u32;
+    }
+
     /// End a window drag after input loss without interpreting it as a drop.
     /// Keep the last visible geometry, but never commit the snap preview.
     pub fn cancel_window_drag(&mut self) -> bool {

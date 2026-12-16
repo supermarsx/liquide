@@ -84,6 +84,25 @@ impl InputState {
         }
     }
 
+    /// Repair keyboard state without reporting an input action.
+    pub fn reconcile_key(&mut self, key: KeyCode, held: bool) {
+        if held {
+            self.pressed_keys.insert(key);
+        } else {
+            self.pressed_keys.remove(&key);
+        }
+        self.update_modifiers_from_keys();
+    }
+
+    /// Repair button state without changing the last pointer coordinates.
+    pub fn reconcile_button(&mut self, button: MouseButton, held: bool) {
+        if held {
+            self.buttons_down.insert(button);
+        } else {
+            self.buttons_down.remove(&button);
+        }
+    }
+
     fn update_modifiers_from_keys(&mut self) {
         let mut bits = 0u8;
         if self.pressed_keys.contains(&KeyCode::LeftShift)

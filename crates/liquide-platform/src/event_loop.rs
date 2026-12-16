@@ -5,8 +5,8 @@
 //! event loop lifecycle.
 
 use liquide_compositor::pixel::PixelFormat;
-use liquide_input::keyboard::KeyEvent;
-use liquide_input::mouse::MouseEvent;
+use liquide_input::keyboard::{KeyCode, KeyEvent};
+use liquide_input::mouse::{MouseButton, MouseEvent};
 use liquide_input::touch::TouchEvent;
 
 use crate::PlatformResult;
@@ -62,6 +62,12 @@ pub enum PlatformEvent {
         handle: NativeWindowHandle,
         event: MouseEvent,
     },
+
+    /// Correct keyboard held state after input loss without dispatching a key action.
+    KeyHeldCorrection { key: KeyCode, held: bool },
+
+    /// Correct pointer held state without dispatching a click or drop.
+    ButtonHeldCorrection { button: MouseButton, held: bool },
 
     /// Touch input event.
     TouchInput {

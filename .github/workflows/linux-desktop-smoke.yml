@@ -74,3 +74,6 @@ jobs:
 
       - name: Check window drag termination and damage
         run: cargo +1.100.1 test --locked -p liquide-shell --lib resize_drag_damage_tests
+
+      - name: Check desktop held-input corrections
+        run: cargo +1.100.1 test --locked -p liquide-session --lib native_input_correction_tests

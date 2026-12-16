@@ -195,6 +195,17 @@ impl DesktopCompositor {
             PlatformEvent::WindowRedraw { .. } => {
                 needs_redraw = true;
             }
+            PlatformEvent::KeyHeldCorrection { key, held } => {
+                self.input_state.reconcile_key(*key, *held);
+                self.shell
+                    .reconcile_keyboard_modifiers(self.input_state.modifier_state());
+            }
+            PlatformEvent::ButtonHeldCorrection { button, held } => {
+                self.input_state.reconcile_button(*button, *held);
+                if !*held && *button == liquide_input::mouse::MouseButton::Left {
+                    needs_redraw = self.shell.cancel_window_drag();
+                }
+            }
             PlatformEvent::KeyInput { event: ke, .. } => {
                 // DevTools keyboard shortcuts (intercept before shell).
                 if self.dt.dev_mode {
@@ -965,5 +976,49 @@ mod devtools_jank_tests {
              element structure — a structural change forces a full relayout (the \
              t130 jank). tags A={tags_a:?} B={tags_b:?}"
         );
+    }
+}
+
+
+#[cfg(test)]
+mod native_input_correction_tests {
+    use super::*;
+    use liquide_compositor::geometry::{Point, Rect};
+    use liquide_input::mouse::MouseButton;
+
+    #[test]
+    fn native_input_repairs_lost_grab_without_dispatching_a_drop() {
+        let mut desktop = DesktopCompositor::new(1024, 768);
+        desktop.loading = false;
+        let window = desktop.shell.open_window(
+            "input test",
+            Rect::new(200.0, 100.0, 300.0, 200.0),
+        );
+        desktop.handle_event(&PlatformEvent::ButtonHeldCorrection {
+            button: MouseButton::Left,
+            held: true,
+        });
+        assert!(desktop.input_state.is_button_pressed(MouseButton::Left));
+        assert!(desktop.shell.begin_move_drag(window, Point::new(210.0, 105.0)));
+        assert!(desktop.handle_event(&PlatformEvent::ButtonHeldCorrection {
+            button: MouseButton::Left,
+            held: false,
+        }));
+        assert!(!desktop.shell.is_dragging());
+        assert!(!desktop.input_state.is_button_pressed(MouseButton::Left));
+    }
+
+    #[test]
+    fn native_input_reconciles_keyboard_modifiers_without_acting_on_the_key() {
+        let mut desktop = DesktopCompositor::new(1024, 768);
+        desktop.loading = false;
+        for held in [true, false] {
+            assert!(!desktop.handle_event(&PlatformEvent::KeyHeldCorrection {
+                key: KeyCode::LeftShift,
+                held,
+            }));
+            assert_eq!(desktop.input_state.is_key_pressed(KeyCode::LeftShift), held);
+            assert_eq!(desktop.input_state.modifier_state().shift(), held);
+        }
     }
 }
