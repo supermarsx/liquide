@@ -184,6 +184,28 @@ impl VirtualKmsSession {
         (self.width, self.height)
     }
 
+    /// Event descriptor stays owned by this session until its buffers are restored.
+    pub fn event_fd(&self) -> i32 {
+        self.restore.device.fd()
+    }
+
+    /// Queue a frame for an event loop that owns draining this session's DRM fd.
+    pub fn queue_desktop_frame(
+        &mut self,
+        width: u32,
+        height: u32,
+        stride: u32,
+        pixels: &[u8],
+    ) -> Result<(CrtcId, u64)> {
+        let cookie = self.buffers.queue_bgra(width, height, stride as usize, pixels)?;
+        Ok((self.restore.crtc, cookie))
+    }
+
+    /// Retire the buffer only after the caller received the actual matching flip.
+    pub fn complete_desktop_flip(&mut self, crtc: CrtcId, cookie: u64) {
+        self.buffers.complete_token(crtc, cookie);
+    }
+
     /// Synchronously await a matching flip from the dedicated card for an
     /// explicit diagnostic run; do not use this wait loop on the desktop UI.
     pub fn submit_probe_frame(&mut self, pixels: &[u8], stride: usize) -> Result<PageFlipProof> {

@@ -543,12 +543,12 @@ impl StandaloneLauncher {
 
     /// Phase 4: Set up Wayland server.
     pub fn setup_wayland(&mut self) -> anyhow::Result<()> {
-        info!(socket = %self.config.wayland_socket, "starting Wayland server");
+        info!(socket = %self.config.wayland_socket, "initializing the legacy Wayland state model");
 
         let mut display = WaylandDisplay::with_socket(&self.config.wayland_socket);
         display.bind()?;
 
-        info!("Wayland server listening");
+        warn!("legacy Wayland state does not open a client socket; use an explicit nested or virtual Wayland socket for the experimental adapter");
         self.wayland = Some(display);
         Ok(())
     }

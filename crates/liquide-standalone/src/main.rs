@@ -13,6 +13,9 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use tracing::{info, warn};
 
+#[cfg(target_os = "linux")]
+mod virtual_desktop;
+
 /// Standalone LiquiDE compositor - launches from TTY.
 ///
 /// Provides DRM/KMS display output, raw evdev input, and Wayland
@@ -48,6 +51,14 @@ struct Cli {
     /// Linux dev mode only: absolute socket path in a private runtime directory.
     #[arg(long, requires = "dev_mode", conflicts_with = "no_wayland")]
     dev_wayland_socket: Option<std::path::PathBuf>,
+
+    /// Experimental direct output on an explicit, idle Linux VKMS card only.
+    #[arg(long, conflicts_with_all = ["dev_mode", "drm_device", "vt", "width", "height"])]
+    virtual_kms_card: Option<std::path::PathBuf>,
+
+    /// Optional private Wayland socket for a single client on the virtual card.
+    #[arg(long, requires = "virtual_kms_card", conflicts_with = "no_wayland")]
+    virtual_wayland_socket: Option<std::path::PathBuf>,
 
     /// Enable XWayland for X11 application support.
     #[arg(long, default_value = "true")]
@@ -100,6 +111,17 @@ async fn run(cli: Cli) -> Result<()> {
 
     if cli.dev_wayland_socket.is_some() && !cfg!(target_os = "linux") {
         anyhow::bail!("--dev-wayland-socket is only available on Linux");
+    }
+
+    if let Some(card) = cli.virtual_kms_card.as_deref() {
+        #[cfg(target_os = "linux")]
+        return virtual_desktop::run(card, cli.virtual_wayland_socket.as_deref(), cli.fps_cap)
+            .await;
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = card;
+            anyhow::bail!("--virtual-kms-card is only available on Linux");
+        }
     }
 
     let config = StandaloneConfig {
@@ -186,6 +208,39 @@ async fn run(cli: Cli) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn virtual_desktop_requires_a_card_and_disallows_host_window_and_vt() {
+        let exe = "liquid-standalone";
+        let card = "/dev/dri/probe-card";
+        let socket = "/tmp/private/runtime.sock";
+        assert!(Cli::try_parse_from([exe, "--virtual-wayland-socket", socket]).is_err());
+        assert!(Cli::try_parse_from([exe, "--virtual-kms-card", card, "--dev-mode"]).is_err());
+        assert!(Cli::try_parse_from([exe, "--virtual-kms-card", card, "--vt", "2"]).is_err());
+        assert!(
+            Cli::try_parse_from([
+                exe,
+                "--virtual-kms-card",
+                card,
+                "--no-wayland",
+                "--virtual-wayland-socket",
+                socket
+            ])
+            .is_err()
+        );
+        let allowed = Cli::try_parse_from([
+            exe,
+            "--virtual-kms-card",
+            card,
+            "--virtual-wayland-socket",
+            socket,
+        ])
+        .unwrap();
+        assert_eq!(
+            allowed.virtual_kms_card.as_deref(),
+            Some(std::path::Path::new(card))
+        );
+    }
 
     #[test]
     fn cpu_only_requires_the_host_window() {
