@@ -2,7 +2,7 @@ name: Task Manager native smoke
 
 on:
   push:
-    branches: [main]
+    branches: [main, diagnostics/task-manager-standalone]
     paths:
       - '.github/workflows/task-manager-native.yml'
       - 'Cargo.lock'
