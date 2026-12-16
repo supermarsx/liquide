@@ -459,9 +459,13 @@ impl DesktopCompositor {
     /// tile-encode buffer actually drains to the network instead of only being
     /// bounded by the drop-oldest ring (t55-E8).
     ///
-    /// Attaching a sink opts in to remote tile output. If transport later
-    /// disconnects, remote-enabled sessions retain the bounded pull fallback.
+    /// Every attachment starts an independent stream, even if remote output
+    /// was already enabled. The receiver must start with an empty decoder;
+    /// its first batch is seeded from the latest complete snapshot if present.
+    /// If transport disconnects, sessions retain the bounded pull fallback.
     pub fn attach_remote_tile_sink(&mut self, sink: TileSender) {
+        // Old deltas and encoder history belong to the previous receiver.
+        self.tiles.set_enabled(false);
         self.set_remote_tile_output_enabled(true);
         self.tiles.attach_sink(sink);
     }
@@ -916,6 +920,69 @@ mod tests {
         assert_eq!(received.len(), 1);
         assert_eq!(received[0].tiles.len(), 4, "first batch must cover the screen");
         assert!(desktop.drain_encoded_batches().is_empty());
+    }
+
+    #[test]
+    fn replacing_remote_tile_sink_reconstructs_latest_pixels_without_input() {
+        use liquide_client_renderer::frame::FrameAssembler;
+        use liquide_compositor::damage::DamageSet;
+        use liquide_compositor::pixel::PixelFormat;
+        use liquide_encoder::tile::TileConfig;
+        use liquide_transport::tile_channel::tile_channel;
+
+        for disconnect_first in [false, true] {
+            let mut desktop = DesktopCompositor::new(128, 128);
+            desktop.set_remote_tile_output_enabled(false);
+            let mut pixels = Vec::with_capacity(128 * 128 * 4);
+            for y in 0..128 {
+                for x in 0..128 {
+                    pixels.extend_from_slice(&[x as u8, y as u8, 42, 255]);
+                }
+            }
+            let snapshot = |pixels: &[u8]| PresentedFrameSnapshot {
+                pixels: Arc::new(pixels.to_vec()),
+                width: 128,
+                height: 128,
+                stride: 512,
+            };
+            desktop.last_presented_frame = Some(snapshot(&pixels));
+
+            let (sender_a, receiver_a) = tile_channel();
+            desktop.attach_remote_tile_sink(sender_a);
+            let mut receiver_a = Some(receiver_a);
+            assert!(receiver_a.as_ref().unwrap().try_recv().is_some());
+            if disconnect_first {
+                drop(receiver_a.take());
+            }
+
+            // Update one tile. For a disconnected A this queues a batch
+            // that depends on A's history, and must not go to B.
+            let mut damage = DamageSet::new(64);
+            damage.mark_tile(0, 0);
+            pixels[0] = 77;
+            desktop.tiles.encode_frame(&pixels, 128, 128, 512, Some(&damage));
+            desktop.last_presented_frame = Some(snapshot(&pixels));
+            if let Some(receiver_a) = &receiver_a {
+                assert!(receiver_a.try_recv().is_some());
+            }
+
+            let (sender_b, receiver_b) = tile_channel();
+            desktop.attach_remote_tile_sink(sender_b);
+            let baseline = receiver_b.try_recv().expect("B must receive a baseline while idle");
+            let mut client = FrameAssembler::new(128, 128, PixelFormat::Bgra8, TileConfig::default());
+            client.apply_batch(&baseline).expect("B can decode without A's history");
+            assert_eq!(client.surface().pixels(), pixels.as_slice());
+            assert!(receiver_b.try_recv().is_none(), "must not replay A's backlog");
+
+            pixels[4] = 91;
+            desktop.tiles.encode_frame(&pixels, 128, 128, 512, Some(&damage));
+            let update = receiver_b.try_recv().expect("B receives later sparse damage");
+            client.apply_batch(&update).unwrap();
+            assert_eq!(client.surface().pixels(), pixels.as_slice());
+            if let Some(receiver_a) = &receiver_a {
+                assert!(receiver_a.try_recv().is_none());
+            }
+        }
     }
 
     /// TODO 16: the split `themes/components/*.css` fragments must actually be

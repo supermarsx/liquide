@@ -80,6 +80,9 @@ jobs:
       - name: Verify dropped presents do not lose pixels
         if: success() || failure()
         run: cargo +1.100.1 test --locked -p liquide-session --lib unpresented_pixels_
+      - name: Verify remote replacement reconstructs a fresh framebuffer
+        if: success() || failure()
+        run: cargo +1.100.1 test --locked -p liquide-session --lib replacing_remote_tile_sink_
       - name: Verify the Calculator and live display updates
         if: success() || failure()
         run: |
