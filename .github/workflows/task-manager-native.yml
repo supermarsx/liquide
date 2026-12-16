@@ -1,0 +1,45 @@
+name: Task Manager native smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/task-manager-native.yml'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'crates/liquide-apps-task-manager/**'
+      - 'crates/liquide-session/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: task-manager-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  task-manager:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Install Linux host window link libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libwayland-dev pkg-config
+      - name: Test native process collection and Task Manager
+        run: cargo +1.100.1 test --locked -p liquide-apps-task-manager --lib
+      - name: Verify the production desktop window receives real PIDs
+        run: cargo +1.100.1 test --locked -p liquide-session --lib production_task_manager_shows_the_live_process_list

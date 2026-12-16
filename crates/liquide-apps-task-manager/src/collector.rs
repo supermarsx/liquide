@@ -124,6 +124,9 @@ pub trait SystemEventCollector {
 pub struct SystemMetrics {
     /// Overall CPU utilization (0.0 - 100.0).
     pub cpu_percent: f32,
+    /// Native cumulative busy and total CPU counters for interval sampling.
+    #[serde(skip)]
+    pub(crate) cpu_ticks: Option<(u64, u64)>,
     /// Number of logical processors.
     pub cpu_count: u32,
     /// Total installed physical RAM in bytes.
@@ -152,6 +155,7 @@ impl Default for SystemMetrics {
     fn default() -> Self {
         Self {
             cpu_percent: 0.0,
+            cpu_ticks: None,
             cpu_count: 0,
             memory_total: 0,
             memory_used: 0,
@@ -177,6 +181,8 @@ impl Default for SystemMetrics {
 pub struct CpuTracker {
     /// Previous per-process CPU times: pid -> (user_ms, kernel_ms).
     prev_times: HashMap<u32, (u64, u64)>,
+    /// Process IDs with a usable interval in the most recent sample.
+    available: std::collections::HashSet<u32>,
     /// Total CPU ticks at last sample (Linux: from /proc/stat, Windows: from
     /// GetSystemTimes, macOS: from host_statistics).
     prev_total_ms: u64,
@@ -189,6 +195,7 @@ impl CpuTracker {
     pub fn new() -> Self {
         Self {
             prev_times: HashMap::new(),
+            available: std::collections::HashSet::new(),
             prev_total_ms: 0,
             cpu_count: 1,
         }
@@ -204,7 +211,11 @@ impl CpuTracker {
     /// `wall_elapsed_ms` is the wall-clock milliseconds since the last call.
     /// When zero, all percentages are set to 0.
     pub fn update(&mut self, processes: &mut [ProcessInfo], wall_elapsed_ms: u64) {
+        self.available.clear();
         if wall_elapsed_ms == 0 {
+            for proc in processes {
+                self.prev_times.insert(proc.pid, (proc.cpu_user_ms, proc.cpu_kernel_ms));
+            }
             return;
         }
 
@@ -215,20 +226,21 @@ impl CpuTracker {
             let current_kernel = proc.cpu_kernel_ms;
             let current_total = current_user + current_kernel;
 
-            let prev_total = self
-                .prev_times
-                .get(&proc.pid)
-                .map(|(u, k)| u + k)
-                .unwrap_or(0);
-
-            let delta = current_total.saturating_sub(prev_total);
-            proc.cpu_percent = (delta as f64 / total_budget_ms * 100.0).min(100.0);
-
-            self.prev_times
-                .insert(proc.pid, (current_user, current_kernel));
+            let previous = self.prev_times.insert(proc.pid, (current_user, current_kernel));
+            let delta = previous.and_then(|(user, kernel)| current_total.checked_sub(user + kernel));
+            if let Some(delta) = delta {
+                self.available.insert(proc.pid);
+                proc.cpu_percent = (delta as f64 / total_budget_ms * 100.0).min(100.0);
+            } else {
+                proc.cpu_percent = 0.0;
+            }
         }
 
         self.prev_total_ms = self.prev_total_ms.wrapping_add(wall_elapsed_ms);
+    }
+
+    pub fn has_interval(&self, pid: u32) -> bool {
+        self.available.contains(&pid)
     }
 
     /// Remove stale entries for PIDs that no longer exist.
@@ -498,11 +510,9 @@ fn collect_system_metrics_native() -> SystemMetrics {
                 let irq: u64 = parts.get(6).and_then(|s| s.parse().ok()).unwrap_or(0);
                 let softirq: u64 = parts.get(7).and_then(|s| s.parse().ok()).unwrap_or(0);
 
-                let total = user + nice + system + idle + iowait + irq + softirq;
-                let busy = total - idle - iowait;
-                if total > 0 {
-                    metrics.cpu_percent = (busy as f64 / total as f64 * 100.0) as f32;
-                }
+                let steal: u64 = parts.get(8).and_then(|s| s.parse().ok()).unwrap_or(0);
+                let busy = user + nice + system + irq + softirq + steal;
+                metrics.cpu_ticks = Some((busy, busy + idle + iowait));
             }
             // Count logical processors from per-core lines
             let cpu_count = content
@@ -826,9 +836,8 @@ fn collect_system_metrics_native() -> SystemMetrics {
         let user = (user_ft.dw_high_date_time as u64) << 32 | user_ft.dw_low_date_time as u64;
         // kernel includes idle time
         let total = kernel + user;
-        let busy = total - idle;
-        if total > 0 {
-            metrics.cpu_percent = (busy as f64 / total as f64 * 100.0) as f32;
+        if let Some(busy) = total.checked_sub(idle) {
+            metrics.cpu_ticks = Some((busy, total));
         }
     }
 
@@ -996,9 +1005,8 @@ mod tests {
             ..ProcessInfo::default()
         }];
         tracker.update(&mut procs, 1000);
-        // First sample always measures from 0
-        let first_pct = procs[0].cpu_percent;
-        assert!(first_pct > 0.0);
+        // A newly observed process has no interval to measure yet.
+        assert_eq!(procs[0].cpu_percent, 0.0);
 
         // Second sample: 200ms more CPU in 1000ms wall time on 4 cores
         procs[0].cpu_user_ms = 250;

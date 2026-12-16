@@ -63,7 +63,7 @@ pub(super) fn build_app_view(app_id: &str) -> Option<Box<dyn AppView>> {
         "com.liquide.taskmanager"
         | "com.liquide.task-manager"
         | liquide_apps_task_manager::APP_ID => {
-            let rt = liquide_apps_task_manager::TaskManagerRuntime::new(
+            let rt = liquide_apps_task_manager::TaskManagerRuntime::new_live(
                 liquide_apps_task_manager::TaskManagerConfig::default(),
             );
             Some(Box::new(rt))
@@ -129,6 +129,39 @@ mod tests {
         ] {
             assert!(build_app_view(id).is_some(), "factory should back {id}");
         }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+    #[test]
+    fn production_task_manager_shows_the_live_process_list() {
+        use liquide_interop::AppWidget;
+        use std::time::{Duration, Instant};
+
+        fn contains_pid(widget: &AppWidget, pid: &str) -> bool {
+            match widget {
+                AppWidget::Table { rows, .. } => rows.iter().any(|row| row.get(1).is_some_and(|p| p == pid)),
+                AppWidget::Tabs { tabs, .. } => tabs.iter().any(|tab| {
+                    tab.children.iter().any(|widget| contains_pid(widget, pid))
+                }),
+                _ => false,
+            }
+        }
+
+        let mut shell = liquide_shell::Shell::new(960.0, 540.0);
+        shell.set_app_view_factory(Box::new(build_app_view));
+        let window = shell.open_app_window("com.liquide.taskmanager").unwrap();
+        let view = shell.app_view_mut(window).unwrap();
+        let pid = std::process::id().to_string();
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < deadline {
+            if view.tick() && view.widget_model().is_some_and(|model| {
+                model.root.iter().any(|widget| contains_pid(widget, &pid))
+            }) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("Task Manager desktop window never showed the current native PID");
     }
 
     #[test]

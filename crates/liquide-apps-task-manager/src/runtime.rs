@@ -4,7 +4,12 @@
 //! action dispatcher for privileged operations.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
+use std::thread::{self, Thread};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::{RwLock, broadcast};
@@ -58,6 +63,67 @@ impl ProcessSortColumn {
     }
 }
 
+#[derive(Debug)]
+struct LiveSample {
+    processes: Vec<ProcessInfo>,
+    metrics: SystemMetrics,
+    now_ms: u64,
+}
+
+/// A single latest-sample slot. The desktop never waits on the OS collector
+/// or on its lock; old samples cannot accumulate when a window is idle.
+#[derive(Debug)]
+struct LiveSampler {
+    latest: Arc<Mutex<Option<LiveSample>>>,
+    stopped: Arc<AtomicBool>,
+    worker: Thread,
+}
+
+impl LiveSampler {
+    fn start() -> std::io::Result<Self> {
+        let latest = Arc::new(Mutex::new(None));
+        let stopped = Arc::new(AtomicBool::new(false));
+        let samples = Arc::clone(&latest);
+        let stop = Arc::clone(&stopped);
+        let worker = thread::Builder::new()
+            .name("liquide-task-manager-sampling".into())
+            .spawn(move || {
+                let collector = NativeProcessCollector::new();
+                let start = Instant::now();
+                while !stop.load(Ordering::Acquire) {
+                    let sample = LiveSample {
+                        processes: collector.collect_processes(),
+                        metrics: collector.collect_system_metrics(),
+                        now_ms: start.elapsed().as_millis() as u64,
+                    };
+                    let Ok(mut slot) = samples.lock() else {
+                        break;
+                    };
+                    *slot = Some(sample);
+                    drop(slot);
+                    thread::park_timeout(Duration::from_secs(1));
+                }
+            })?;
+        // Closing the window requests stop without waiting for a native query.
+        Ok(Self {
+            latest,
+            stopped,
+            worker: worker.thread().clone(),
+        })
+    }
+
+    fn take(&self) -> Option<LiveSample> {
+        self.latest.try_lock().ok()?.take()
+    }
+}
+
+impl Drop for LiveSampler {
+    fn drop(&mut self) {
+        self.stopped.store(true, Ordering::Release);
+        self.worker.unpark();
+    }
+}
+
 /// Central runtime that owns all task-manager subsystems.
 #[derive(Debug)]
 pub struct TaskManagerRuntime {
@@ -77,12 +143,17 @@ pub struct TaskManagerRuntime {
     paused_tabs: Arc<RwLock<HashMap<TabId, bool>>>,
     /// Native process collector.
     native_collector: NativeProcessCollector,
+    /// Embedded desktop mode reads real processes and never simulates actions.
+    live_mode: bool,
+    live_sampler: Option<LiveSampler>,
     /// Delta-based CPU percentage tracker.
     cpu_tracker: CpuTracker,
     /// Most recent process list (sorted by CPU% descending).
     processes: Vec<ProcessInfo>,
     /// Most recent system-wide metrics.
     system_metrics: SystemMetrics,
+    previous_system_ticks: Option<(u64, u64)>,
+    live_cpu_percent: Option<f32>,
     /// Monotonic timestamp of the last refresh (ms).
     last_refresh_ms: u64,
     /// Free-text filter applied to the process list (synchronous UI state).
@@ -112,9 +183,13 @@ impl TaskManagerRuntime {
             sampling_override_ms: Arc::new(RwLock::new(None)),
             paused_tabs: Arc::new(RwLock::new(HashMap::new())),
             native_collector: NativeProcessCollector::new(),
+            live_mode: false,
+            live_sampler: None,
             cpu_tracker: CpuTracker::new(),
             processes: Vec::new(),
             system_metrics: SystemMetrics::default(),
+            previous_system_ticks: None,
+            live_cpu_percent: None,
             last_refresh_ms: 0,
             filter_query: String::new(),
             widget_tab: TabId::Processes,
@@ -122,6 +197,33 @@ impl TaskManagerRuntime {
             sort_order: SortOrder::Descending,
             selected_pid: None,
         }
+    }
+
+    /// Start read-only, live sampling for an embedded desktop window.
+    pub fn new_live(config: TaskManagerConfig) -> Self {
+        let mut runtime = Self::new(config);
+        runtime.live_mode = true;
+        match LiveSampler::start() {
+            Ok(sampler) => runtime.live_sampler = Some(sampler),
+            Err(error) => tracing::warn!(%error, "could not start Task Manager sampling"),
+        }
+        runtime
+    }
+
+    pub(crate) fn is_live(&self) -> bool {
+        self.live_mode
+    }
+
+    pub(crate) fn sampling_available(&self) -> bool {
+        self.live_sampler.is_some()
+    }
+
+    pub(crate) fn poll_live_sample(&mut self) -> bool {
+        let Some(sample) = self.live_sampler.as_ref().and_then(LiveSampler::take) else {
+            return false;
+        };
+        self.apply_collection(sample.processes, sample.metrics, sample.now_ms);
+        true
     }
 
     /// Current free-text process filter query.
@@ -211,13 +313,30 @@ impl TaskManagerRuntime {
     /// `now_ms` is a monotonic timestamp in milliseconds used for delta-based
     /// CPU percentage computation and time-series recording.
     pub fn refresh(&mut self, now_ms: u64) {
+        let processes = self.native_collector.collect_processes();
+        let metrics = self.native_collector.collect_system_metrics();
+        self.apply_collection(processes, metrics, now_ms);
+    }
+
+    fn apply_collection(
+        &mut self,
+        mut procs: Vec<ProcessInfo>,
+        metrics: SystemMetrics,
+        now_ms: u64,
+    ) {
         let elapsed = now_ms.saturating_sub(self.last_refresh_ms);
-
-        // Collect processes via native FFI
-        let mut procs = self.native_collector.collect_processes();
-
-        // Collect system metrics
-        self.system_metrics = self.native_collector.collect_system_metrics();
+        let current_ticks = metrics.cpu_ticks;
+        self.live_cpu_percent = self.previous_system_ticks.zip(current_ticks).and_then(
+            |((previous_busy, previous_total), (busy, total))| {
+                let elapsed = total.checked_sub(previous_total)?;
+                let used = busy.checked_sub(previous_busy)?;
+                (elapsed > 0 && used <= elapsed)
+                    .then(|| (used as f64 / elapsed as f64 * 100.0) as f32)
+            },
+        );
+        self.previous_system_ticks = current_ticks;
+        self.system_metrics = metrics;
+        self.system_metrics.cpu_percent = self.live_cpu_percent.unwrap_or(0.0);
 
         // Update CPU tracker with processor count
         self.cpu_tracker
@@ -245,6 +364,9 @@ impl TaskManagerRuntime {
         // Garbage-collect stale CPU tracker entries
         let live_pids: HashSet<u32> = procs.iter().map(|p| p.pid).collect();
         self.cpu_tracker.gc(&live_pids);
+        if self.selected_pid.is_some_and(|pid| !live_pids.contains(&pid)) {
+            self.selected_pid = None;
+        }
 
         // Sort by CPU% descending (like Win11 default)
         procs.sort_by(|a, b| {
@@ -381,6 +503,9 @@ impl TaskManagerRuntime {
     /// is dropped from the snapshot and the selection cleared. Returns `true` if
     /// a process was removed.
     pub fn end_selected_task(&mut self) -> bool {
+        if self.live_mode {
+            return false;
+        }
         let Some(pid) = self.selected_pid else {
             return false;
         };
@@ -404,6 +529,14 @@ impl TaskManagerRuntime {
     }
 
     /// Get the most recent system-wide metrics.
+    pub(crate) fn process_cpu_available(&self, pid: u32) -> bool {
+        !cfg!(target_os = "macos") && self.cpu_tracker.has_interval(pid)
+    }
+
+    pub fn live_cpu_percent(&self) -> Option<f32> {
+        self.live_cpu_percent
+    }
+
     pub fn system_metrics(&self) -> &SystemMetrics {
         &self.system_metrics
     }
@@ -446,4 +579,43 @@ pub struct RuntimeStatus {
     pub sampling_ms: u64,
     /// Number of event subscribers.
     pub subscriber_count: usize,
+}
+
+
+#[cfg(all(test, any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+mod live_sampling_tests {
+    use super::*;
+    use liquide_interop::AppView;
+
+    #[test]
+    fn system_cpu_reports_the_interval_not_the_since_boot_average() {
+        let mut runtime = TaskManagerRuntime::new(TaskManagerConfig::default());
+        let sample = |cpu_ticks| SystemMetrics { cpu_ticks, ..SystemMetrics::default() };
+        runtime.apply_collection(Vec::new(), sample(Some((2000, 10000))), 1000);
+        assert_eq!(runtime.live_cpu_percent(), None);
+        runtime.apply_collection(Vec::new(), sample(Some((2100, 10100))), 2000);
+        assert_eq!(runtime.live_cpu_percent(), Some(100.0));
+        runtime.apply_collection(Vec::new(), sample(Some((2100, 10200))), 3000);
+        assert_eq!(runtime.live_cpu_percent(), Some(0.0));
+        runtime.apply_collection(Vec::new(), sample(Some((1, 2))), 4000);
+        assert_eq!(runtime.live_cpu_percent(), None);
+    }
+
+    #[test]
+    fn embedded_task_manager_receives_real_native_processes_without_fake_end_task() {
+        let mut runtime = TaskManagerRuntime::new_live(TaskManagerConfig::default());
+        let this_pid = std::process::id();
+        let until = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < until {
+            if runtime.tick() && runtime.processes.iter().any(|process| process.pid == this_pid) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(runtime.processes.iter().any(|process| process.pid == this_pid));
+        assert!(runtime.system_metrics.process_count > 0);
+        assert!(runtime.select_pid(this_pid));
+        assert!(!runtime.end_selected_task());
+        assert!(runtime.processes.iter().any(|process| process.pid == this_pid));
+    }
 }
