@@ -9,6 +9,7 @@ on:
       - 'Cargo.toml'
       - 'crates/liquide-apps-task-manager/**'
       - 'crates/liquide-session/**'
+      - 'crates/liquide-platform/**'
   workflow_dispatch:
 
 permissions:
