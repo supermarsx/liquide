@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-event-log-lint]
+    branches: [diagnostics/overnight-common-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
