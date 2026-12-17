@@ -1,7 +1,7 @@
 name: LiquiDE 4K and 8K CPU baseline
 on:
   push:
-    branches: [diagnostics/liquide-8k-cpu-baseline-native]
+    branches: [diagnostics/liquide-8k-cpu-stage-split-v2]
 permissions:
   contents: read
 jobs:
@@ -32,7 +32,7 @@ jobs:
               $env:LIQUIDE_BENCH_HEIGHT = if ($width -eq 3840) { "2160" } else { "4320" }
               $log = "bench/$theme-$width.txt"
               cargo +1.100.1 test --locked --release -p liquide-session --lib native_windows_latency_bench -- --ignored --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath $log
-              if ($LASTEXITCODE -ne 0 -or -not (Select-String -Quiet -Path $log -Pattern "BENCH_END")) { $failed = 1 }
+              if ($LASTEXITCODE -ne 0 -or -not (Select-String -Quiet -Path $log -Pattern "BENCH_WORKER")) { $failed = 1 }
             }
           }
           exit $failed
