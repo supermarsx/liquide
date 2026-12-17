@@ -91,17 +91,12 @@ pub struct FontFaceRule {
 }
 
 /// @font-face font-style value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum FontFaceStyle {
+    #[default]
     Normal,
     Italic,
     Oblique(i16, i16), // angle range in degrees
-}
-
-impl Default for FontFaceStyle {
-    fn default() -> Self {
-        Self::Normal
-    }
 }
 
 /// State for a font face being loaded.
@@ -168,8 +163,8 @@ impl FontFaceLoader {
                         }
                         FontSource::Url(url) => {
                             // Handle file:// URLs and local paths
-                            let path = if url.starts_with("file://") {
-                                PathBuf::from(&url[7..])
+                            let path = if let Some(path) = url.strip_prefix("file://") {
+                                PathBuf::from(path)
                             } else if !url.starts_with("http://") && !url.starts_with("https://") {
                                 PathBuf::from(url)
                             } else {

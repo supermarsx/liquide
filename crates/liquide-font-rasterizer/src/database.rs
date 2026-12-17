@@ -220,12 +220,12 @@ impl VariationSettings {
             let tokens: Vec<&str> = part.split_whitespace().collect();
             if tokens.len() == 2 {
                 let tag_str = tokens[0].trim_matches(|c| c == '\'' || c == '"');
-                if let Ok(value) = tokens[1].parse::<f32>() {
-                    if tag_str.len() == 4 {
-                        let mut tag = [0u8; 4];
-                        tag.copy_from_slice(tag_str.as_bytes());
-                        settings.set(tag, value);
-                    }
+                if let Ok(value) = tokens[1].parse::<f32>()
+                    && tag_str.len() == 4
+                {
+                    let mut tag = [0u8; 4];
+                    tag.copy_from_slice(tag_str.as_bytes());
+                    settings.set(tag, value);
                 }
             }
         }
@@ -623,10 +623,11 @@ impl FontDatabase {
 
         // First: exact match.
         for &id in candidates {
-            if let Some(face) = self.faces.get(&id) {
-                if face.weight == weight && face.italic == italic {
-                    return Some(id);
-                }
+            if let Some(face) = self.faces.get(&id)
+                && face.weight == weight
+                && face.italic == italic
+            {
+                return Some(id);
             }
         }
 
@@ -634,13 +635,13 @@ impl FontDatabase {
         let mut best_id = None;
         let mut best_distance = u16::MAX;
         for &id in candidates {
-            if let Some(face) = self.faces.get(&id) {
-                if face.italic == italic {
-                    let dist = (face.weight as i32 - weight as i32).unsigned_abs() as u16;
-                    if dist < best_distance {
-                        best_distance = dist;
-                        best_id = Some(id);
-                    }
+            if let Some(face) = self.faces.get(&id)
+                && face.italic == italic
+            {
+                let dist = (face.weight as i32 - weight as i32).unsigned_abs() as u16;
+                if dist < best_distance {
+                    best_distance = dist;
+                    best_id = Some(id);
                 }
             }
         }
@@ -880,25 +881,23 @@ impl FontDatabase {
             }
         }
         let inter_italic = dir.join("Inter").join("InterVariable-Italic.ttf");
-        if inter_italic.exists() {
-            if self.load_file(&inter_italic, "Inter", 400, true).is_ok() {
-                loaded += 1;
-            }
+        if inter_italic.exists() && self.load_file(&inter_italic, "Inter", 400, true).is_ok() {
+            loaded += 1;
         }
 
         // Manrope — Primary UI, Status Bar, Dock, Notification, Launcher
         let manrope_dir = dir.join("Manrope");
-        if manrope_dir.exists() {
-            // Look for variable or static weight files
-            for entry in std::fs::read_dir(&manrope_dir).into_iter().flatten() {
-                if let Ok(entry) = entry {
-                    let p = entry.path();
-                    if p.extension().is_some_and(|e| e == "ttf") {
-                        let name = p.file_stem().unwrap_or_default().to_string_lossy();
-                        let weight = Self::infer_weight_from_filename(&name);
-                        if self.load_file(&p, "Manrope", weight, false).is_ok() {
-                            loaded += 1;
-                        }
+        if manrope_dir.exists()
+            && let Ok(entries) = std::fs::read_dir(&manrope_dir)
+        {
+            // Look for variable or static weight files.
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.extension().is_some_and(|e| e == "ttf") {
+                    let name = p.file_stem().unwrap_or_default().to_string_lossy();
+                    let weight = Self::infer_weight_from_filename(&name);
+                    if self.load_file(&p, "Manrope", weight, false).is_ok() {
+                        loaded += 1;
                     }
                 }
             }
@@ -915,10 +914,8 @@ impl FontDatabase {
             ];
             for (suffix, w) in weight_map {
                 let p = sg_dir.join(format!("SpaceGrotesk-{suffix}.ttf"));
-                if p.exists() {
-                    if self.load_file(&p, "Space Grotesk", w, false).is_ok() {
-                        loaded += 1;
-                    }
+                if p.exists() && self.load_file(&p, "Space Grotesk", w, false).is_ok() {
+                    loaded += 1;
                 }
             }
         }
@@ -937,19 +934,16 @@ impl FontDatabase {
             ];
             for (suffix, w) in &weight_map {
                 let p = jb_dir.join(format!("JetBrainsMono-{suffix}.ttf"));
-                if p.exists() {
-                    if self.load_file(&p, "JetBrains Mono", *w, false).is_ok() {
-                        loaded += 1;
-                    }
+                if p.exists() && self.load_file(&p, "JetBrains Mono", *w, false).is_ok() {
+                    loaded += 1;
                 }
                 let p_italic = jb_dir.join(format!("JetBrainsMono-{suffix}Italic.ttf"));
-                if p_italic.exists() {
-                    if self
+                if p_italic.exists()
+                    && self
                         .load_file(&p_italic, "JetBrains Mono", *w, true)
                         .is_ok()
-                    {
-                        loaded += 1;
-                    }
+                {
+                    loaded += 1;
                 }
             }
         }
@@ -970,16 +964,12 @@ impl FontDatabase {
             ];
             for (suffix, w) in &weight_map {
                 let p = noto_dir.join(format!("NotoSans-{suffix}.ttf"));
-                if p.exists() {
-                    if self.load_file(&p, "Noto Sans", *w, false).is_ok() {
-                        loaded += 1;
-                    }
+                if p.exists() && self.load_file(&p, "Noto Sans", *w, false).is_ok() {
+                    loaded += 1;
                 }
                 let p_italic = noto_dir.join(format!("NotoSans-{suffix}Italic.ttf"));
-                if p_italic.exists() {
-                    if self.load_file(&p_italic, "Noto Sans", *w, true).is_ok() {
-                        loaded += 1;
-                    }
+                if p_italic.exists() && self.load_file(&p_italic, "Noto Sans", *w, true).is_ok() {
+                    loaded += 1;
                 }
             }
         }

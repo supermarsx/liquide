@@ -184,7 +184,7 @@ impl<'a> FontMetricsProvider<'a> {
             underline_thickness: (size_px * 0.07).max(1.0),
             strikethrough_offset: x_height * 0.5,
             strikethrough_thickness: (size_px * 0.07).max(1.0),
-            units_per_em: face.font.units_per_em().unwrap_or(1000.0) as f32,
+            units_per_em: face.font.units_per_em().unwrap_or(1000.0),
         }
     }
 

@@ -153,7 +153,7 @@ impl FontFeature {
     }
 
     /// Convert to rustybuzz Feature.
-    fn to_rustybuzz(&self) -> rustybuzz::Feature {
+    fn to_rustybuzz(self) -> rustybuzz::Feature {
         rustybuzz::Feature::new(
             rustybuzz::ttf_parser::Tag::from_bytes_lossy(&self.tag),
             self.value,
@@ -211,10 +211,8 @@ pub fn parse_font_feature_settings(s: &str) -> Vec<FontFeature> {
         }
         let tag: [u8; 4] = tag_str.as_bytes()[..4].try_into().unwrap();
 
-        let value = if rest.is_empty() {
+        let value = if rest.is_empty() || rest.eq_ignore_ascii_case("on") {
             1 // bare tag means enable
-        } else if rest.eq_ignore_ascii_case("on") {
-            1
         } else if rest.eq_ignore_ascii_case("off") {
             0
         } else if let Ok(n) = rest.parse::<u32>() {

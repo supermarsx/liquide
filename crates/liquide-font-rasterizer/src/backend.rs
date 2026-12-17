@@ -118,16 +118,16 @@ impl LruShapeCache {
     }
 
     fn insert(&mut self, k: ShapeCacheKey, v: Vec<ShapedGlyph>) {
-        if self.map.contains_key(&k) {
-            self.map.insert(k, v);
+        if let std::collections::hash_map::Entry::Occupied(mut entry) = self.map.entry(k) {
+            entry.insert(v);
             self.touch(&k);
             return;
         }
-        if self.map.len() >= self.capacity {
-            if let Some(t) = self.tail {
-                self.unlink(&t);
-                self.map.remove(&t);
-            }
+        if self.map.len() >= self.capacity
+            && let Some(t) = self.tail
+        {
+            self.unlink(&t);
+            self.map.remove(&t);
         }
         self.map.insert(k, v);
         self.push_front(k);
@@ -322,10 +322,10 @@ impl ShaperBackend for RustybuzzShaperBackend {
     ) -> Option<Vec<ShapedGlyph>> {
         // Check shaping cache
         let key = Self::cache_key(text, font_id, size, direction, config);
-        if let Ok(mut cache) = self.shape_cache.lock() {
-            if let Some(cached) = cache.get(&key) {
-                return Some(cached);
-            }
+        if let Ok(mut cache) = self.shape_cache.lock()
+            && let Some(cached) = cache.get(&key)
+        {
+            return Some(cached);
         }
 
         let face = self.db.get(font_id.into())?;
