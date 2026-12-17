@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-compositor-strict-lint]
+    branches: [diagnostics/overnight-dom-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -49,6 +49,9 @@ jobs:
 
       - name: Verify compositor unit tests after lint refactoring
         run: cargo test --locked -p liquide-compositor --all-features
+
+      - name: Verify DOM event and template behavior after lint refactoring
+        run: cargo test --locked -p liquide-dom --all-features
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings

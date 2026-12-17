@@ -508,13 +508,12 @@ impl TemplateRegistry {
             let path = entry.path();
             if path.is_dir() {
                 count += self.load_dir_recursive(base, &path);
-            } else if path.extension().is_some_and(|ext| ext == "html") {
-                if let Some(name) = self.template_name_from_path(base, &path) {
-                    if let Ok(source) = std::fs::read_to_string(&path) {
-                        self.templates.insert(name, source);
-                        count += 1;
-                    }
-                }
+            } else if path.extension().is_some_and(|ext| ext == "html")
+                && let Some(name) = self.template_name_from_path(base, &path)
+                && let Ok(source) = std::fs::read_to_string(&path)
+            {
+                self.templates.insert(name, source);
+                count += 1;
             }
         }
         count
@@ -762,11 +761,11 @@ impl<'a> HtmlChunkParser<'a> {
         }
 
         // Skip comments <!-- ... -->
-        if self.rest.starts_with("<!--") {
-            if let Some(end) = self.rest.find("-->") {
-                self.rest = &self.rest[end + 3..];
-                return self.next();
-            }
+        if self.rest.starts_with("<!--")
+            && let Some(end) = self.rest.find("-->")
+        {
+            self.rest = &self.rest[end + 3..];
+            return self.next();
         }
 
         // Find the end of this tag.

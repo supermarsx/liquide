@@ -117,11 +117,11 @@ impl<'a> Parser<'a> {
                 break;
             }
             // Handle basic entities
-            if c == b'&' {
-                if let Some(decoded) = self.try_decode_entity() {
-                    value.extend_from_slice(decoded.as_bytes());
-                    continue;
-                }
+            if c == b'&'
+                && let Some(decoded) = self.try_decode_entity()
+            {
+                value.extend_from_slice(decoded.as_bytes());
+                continue;
             }
             value.push(c);
             self.advance();
@@ -243,11 +243,11 @@ impl<'a> Parser<'a> {
             }
             let c = self.input[self.pos];
             // Handle entities in text
-            if c == b'&' {
-                if let Some(decoded) = self.try_decode_entity() {
-                    text.extend_from_slice(decoded.as_bytes());
-                    continue;
-                }
+            if c == b'&'
+                && let Some(decoded) = self.try_decode_entity()
+            {
+                text.extend_from_slice(decoded.as_bytes());
+                continue;
             }
             text.push(c);
             self.advance();

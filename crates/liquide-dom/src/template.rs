@@ -162,15 +162,15 @@ fn expand(source: &str, ctx: &TemplateContext) -> String {
             out.push_str(&source[pos..start]);
 
             // Triple-brace raw variable: {{{var}}}
-            if source[start..].starts_with("{{{") {
-                if let Some(end) = find_substr(source, start + 3, "}}}") {
-                    let key = source[start + 3..end].trim();
-                    if let Some(val) = ctx.get_string(key) {
-                        out.push_str(val);
-                    }
-                    pos = end + 3;
-                    continue;
+            if source[start..].starts_with("{{{")
+                && let Some(end) = find_substr(source, start + 3, "}}}")
+            {
+                let key = source[start + 3..end].trim();
+                if let Some(val) = ctx.get_string(key) {
+                    out.push_str(val);
                 }
+                pos = end + 3;
+                continue;
             }
 
             // Find closing `}}`
@@ -424,13 +424,13 @@ impl<'a> HtmlToDom<'a> {
             }
 
             // Check for closing tag
-            if let Some(tag) = parent_tag {
-                if self.starts_with("</") {
-                    let after = &self.input[self.pos + 2..];
-                    let close_name = Self::peek_tag_name(after);
-                    if close_name.eq_ignore_ascii_case(tag) {
-                        break;
-                    }
+            if let Some(tag) = parent_tag
+                && self.starts_with("</")
+            {
+                let after = &self.input[self.pos + 2..];
+                let close_name = Self::peek_tag_name(after);
+                if close_name.eq_ignore_ascii_case(tag) {
+                    break;
                 }
             }
 
