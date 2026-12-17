@@ -1,7 +1,7 @@
-name: LiquiDE 8K bilinear sampling comparison
+name: LiquiDE 8K cached shadow comparison
 on:
   push:
-    branches: [diagnostics/liquide-8k-bilinear-axes]
+    branches: [diagnostics/liquide-8k-shadow-reuse]
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,7 @@ jobs:
       - name: Verify native gradient rows against scalar and existing gradient tests
         run: cargo +1.100.1 test --locked --release -p liquide-renderer-cpu gradient
       - name: Verify the exact CSS direction contract
-        run: cargo +1.100.1 test --locked --release -p liquide-renderer-cpu renderer::images
+        run: cargo +1.100.1 test --locked --release -p liquide-renderer-cpu renderer::effects
       - name: Alternate native and scalar on the same 8K runner
         shell: pwsh
         run: |
@@ -33,9 +33,9 @@ jobs:
           $env:LIQUIDE_BENCH_HEIGHT = "4320"
           New-Item -ItemType Directory -Force -Path bench | Out-Null
           $failed = 0
-          foreach ($trial in @("axes-1","reference-1","reference-2","axes-2")) {
-            if ($trial -like "reference-*") { $env:LIQUIDE_BENCH_IMAGE_REFERENCE = '1' }
-            else { Remove-Item Env:LIQUIDE_BENCH_IMAGE_REFERENCE -ErrorAction SilentlyContinue }
+          foreach ($trial in @("reuse-1","reference-1","reference-2","reuse-2")) {
+            if ($trial -like "reference-*") { $env:LIQUIDE_BENCH_SHADOW_REFERENCE = '1' }
+            else { Remove-Item Env:LIQUIDE_BENCH_SHADOW_REFERENCE -ErrorAction SilentlyContinue }
             Write-Output "BENCH_VARIANT $trial"
             $log = "bench/$trial.txt"
             cargo +1.100.1 test --locked --release -p liquide-session --lib native_windows_latency_bench -- --ignored --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath $log
