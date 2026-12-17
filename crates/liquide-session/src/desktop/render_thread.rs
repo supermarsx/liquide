@@ -4306,6 +4306,7 @@ impl DesktopCompositor {
         // double-composites them (trails / stale glass). See the helper for the
         // full correctness argument. No-op on a full/empty damage set, and the
         // post-raster hash trim keeps the PRESENTED damage minimal.
+        let bench_before_group = damage.len();
         expand_damage_for_group_layers(
             &mut damage,
             flat_nodes_buf,
@@ -4313,6 +4314,7 @@ impl DesktopCompositor {
             latest_job.width,
             latest_job.height,
         );
+        let bench_after_group = damage.len();
 
         // 5a-blit. SELF-BLIT the window's previously-presented pixels from its
         // OLD position to its NEW position BEFORE clearing/rastering. The copy
@@ -4506,7 +4508,9 @@ impl DesktopCompositor {
             #[cfg(not(target_arch = "x86_64"))]
             let sse42 = false;
             eprintln!(
-                "BENCH_TRIM candidates={} full={} changed={} sse42={} crc_ms={:.3} filter_ms={:.3}",
+                "BENCH_TRIM before_group={} after_group={} candidates={} full={} changed={} sse42={} crc_ms={:.3} filter_ms={:.3}",
+                bench_before_group,
+                bench_after_group,
                 bench_candidate_count,
                 bench_full_candidates,
                 changed.len(),
