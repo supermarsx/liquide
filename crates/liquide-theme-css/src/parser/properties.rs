@@ -73,13 +73,11 @@ impl ThemeParser {
 
                 if layer_count == 1
                     && image_values.first().map(|value| value.as_str()) == Some("none")
-                {
-                    if let Some(color) = backgrounds
+                    && let Some(color) = backgrounds
                         .first()
                         .and_then(|layer| self.convert_color(&layer.color))
-                    {
-                        properties.insert("background-color".into(), color);
-                    }
+                {
+                    properties.insert("background-color".into(), color);
                 }
 
                 if let Some(gradient) = single_gradient {
@@ -980,10 +978,10 @@ impl ThemeParser {
             _ => {
                 let prop_id = prop.property_id();
                 let name = self.to_css_string(&prop_id);
-                if !name.is_empty() {
-                    if let Some(value_str) = self.serialize_property_value(prop) {
-                        properties.insert(name, self.parse_value_string(&value_str));
-                    }
+                if !name.is_empty()
+                    && let Some(value_str) = self.serialize_property_value(prop)
+                {
+                    properties.insert(name, self.parse_value_string(&value_str));
                 }
             }
         }

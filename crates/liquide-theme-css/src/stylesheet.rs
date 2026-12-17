@@ -360,15 +360,15 @@ impl StyleSheet {
         let mut matching = Vec::new();
 
         for rule in &self.rules {
-            if let Some(ref condition) = rule.media_condition {
-                if !self.evaluate_media_condition(condition, env) {
-                    continue;
-                }
+            if let Some(ref condition) = rule.media_condition
+                && !self.evaluate_media_condition(condition, env)
+            {
+                continue;
             }
-            if let Some(ref condition) = rule.supports_condition {
-                if !self.evaluate_supports_condition(condition, env) {
-                    continue;
-                }
+            if let Some(ref condition) = rule.supports_condition
+                && !self.evaluate_supports_condition(condition, env)
+            {
+                continue;
             }
             if rule.selector.matches(element, classes, id, pseudo_classes) {
                 matching.push(rule);
@@ -376,7 +376,7 @@ impl StyleSheet {
         }
 
         // Keep deterministic fallback ordering when callers use this API directly.
-        matching.sort_by(|a, b| b.specificity.cmp(&a.specificity));
+        matching.sort_by_key(|rule| std::cmp::Reverse(rule.specificity));
 
         matching
     }
@@ -411,15 +411,15 @@ impl StyleSheet {
 
         let mut matching: Vec<(usize, &StyleRule)> = Vec::new();
         for (source_order, rule) in self.rules.iter().enumerate() {
-            if let Some(ref condition) = rule.media_condition {
-                if !self.evaluate_media_condition(condition, env) {
-                    continue;
-                }
+            if let Some(ref condition) = rule.media_condition
+                && !self.evaluate_media_condition(condition, env)
+            {
+                continue;
             }
-            if let Some(ref condition) = rule.supports_condition {
-                if !self.evaluate_supports_condition(condition, env) {
-                    continue;
-                }
+            if let Some(ref condition) = rule.supports_condition
+                && !self.evaluate_supports_condition(condition, env)
+            {
+                continue;
             }
             if rule.selector.matches(element, classes, id, pseudo_classes) {
                 matching.push((source_order, rule));
@@ -487,15 +487,15 @@ impl StyleSheet {
             if !Self::is_root_scope_selector(&rule.selector) {
                 continue;
             }
-            if let Some(ref condition) = rule.media_condition {
-                if !self.evaluate_media_condition(condition, env) {
-                    continue;
-                }
+            if let Some(ref condition) = rule.media_condition
+                && !self.evaluate_media_condition(condition, env)
+            {
+                continue;
             }
-            if let Some(ref condition) = rule.supports_condition {
-                if !self.evaluate_supports_condition(condition, env) {
-                    continue;
-                }
+            if let Some(ref condition) = rule.supports_condition
+                && !self.evaluate_supports_condition(condition, env)
+            {
+                continue;
             }
             for (name, value) in rule.properties.iter() {
                 if name.starts_with("--") {
@@ -624,13 +624,11 @@ impl StyleSheet {
 
         let substitution = match scope.get(var_name) {
             Some(value) => Self::custom_property_text(value),
-            None => match fallback {
-                Some(fallback) => {
-                    // The fallback may itself contain var() references.
-                    Self::resolve_var_text(fallback.trim(), scope, depth + 1)?
-                }
-                None => return None,
-            },
+            None => {
+                let fallback = fallback?;
+                // The fallback may itself contain var() references.
+                Self::resolve_var_text(fallback.trim(), scope, depth + 1)?
+            }
         };
 
         // Replace this var(...) occurrence and continue resolving the rest.
@@ -938,10 +936,10 @@ impl StyleSheet {
             let base_dir = candidate.parent().unwrap_or_else(|| Path::new("."));
             for import in sheet.imports() {
                 let import_path = base_dir.join(Self::strip_import_url(&import.url));
-                if let Ok(canonical) = import_path.canonicalize() {
-                    if candidate_set.contains(&canonical) {
-                        imported.insert(canonical);
-                    }
+                if let Ok(canonical) = import_path.canonicalize()
+                    && candidate_set.contains(&canonical)
+                {
+                    imported.insert(canonical);
                 }
             }
         }

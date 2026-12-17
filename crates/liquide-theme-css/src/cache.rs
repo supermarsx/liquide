@@ -4,6 +4,9 @@ use crate::property::PropertySet;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, RwLock};
 
+/// Owned selector inputs for prewarming the query cache.
+pub type CacheQuery = (String, Vec<String>, Option<String>, Vec<String>);
+
 /// Cache key for style queries
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
 struct CacheKey {
@@ -131,20 +134,20 @@ impl QueryCache {
         // If the key is already present, refresh its value but keep its original
         // insertion slot — we don't reset FIFO position on re-insert, which
         // keeps eviction deterministic and predictable under churn.
-        if cache.contains_key(&key) {
-            cache.insert(key, properties);
+        if let Some(value) = cache.get_mut(&key) {
+            *value = properties;
             return;
         }
 
         // Evict the actual oldest entry when at capacity (true FIFO via
         // `VecDeque<CacheKey>`; the previous `HashMap::keys().next()`
         // approach produced implementation-defined order).
-        if self.max_size > 0 && cache.len() >= self.max_size {
-            if let Some(oldest) = order.pop_front() {
-                cache.remove(&oldest);
-                let mut stats = liquide_common::sync::write_or_recover(&self.stats);
-                stats.evictions += 1;
-            }
+        if self.max_size > 0 && cache.len() >= self.max_size
+            && let Some(oldest) = order.pop_front()
+        {
+            cache.remove(&oldest);
+            let mut stats = liquide_common::sync::write_or_recover(&self.stats);
+            stats.evictions += 1;
         }
 
         order.push_back(key.clone());
@@ -178,11 +181,8 @@ impl QueryCache {
     }
 
     /// Pre-warm cache with common queries
-    pub fn prewarm<F>(
-        &self,
-        queries: &[(String, Vec<String>, Option<String>, Vec<String>)],
-        compute_fn: F,
-    ) where
+    pub fn prewarm<F>(&self, queries: &[CacheQuery], compute_fn: F)
+    where
         F: Fn(&str, &[String], Option<&str>, &[String]) -> PropertySet,
     {
         for (element, classes, id, pseudo_classes) in queries {

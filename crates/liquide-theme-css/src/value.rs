@@ -192,8 +192,8 @@ impl Color {
             }
             "rec2020" => {
                 // Rec. 2020 → linear sRGB
-                let a_coeff = 1.09929682680944;
-                let b_coeff = 0.018053968510807;
+                let a_coeff = 1.099_296_8;
+                let b_coeff = 0.018_053_97;
                 let linearize = |c: f32| -> f32 {
                     if c < b_coeff * 4.5 {
                         c / 4.5
@@ -212,7 +212,7 @@ impl Color {
             "xyz" | "xyz-d65" => {
                 // CIE XYZ D65 → linear sRGB
                 let r = 3.2404542 * c0 - 1.5371385 * c1 - 0.4985314 * c2;
-                let g = -0.9692660 * c0 + 1.8760108 * c1 + 0.0415560 * c2;
+                let g = -0.969_266 * c0 + 1.8760108 * c1 + 0.0415560 * c2;
                 let b = 0.0556434 * c0 - 0.2040259 * c1 + 1.0572252 * c2;
                 (r, g, b)
             }
@@ -222,7 +222,7 @@ impl Color {
                 let y65 = -0.0282895 * c0 + 1.0099416 * c1 + 0.0210077 * c2;
                 let z65 = 0.0122982 * c0 - 0.0204830 * c1 + 1.3299098 * c2;
                 let r = 3.2404542 * x65 - 1.5371385 * y65 - 0.4985314 * z65;
-                let g = -0.9692660 * x65 + 1.8760108 * y65 + 0.0415560 * z65;
+                let g = -0.969_266 * x65 + 1.8760108 * y65 + 0.0415560 * z65;
                 let b = 0.0556434 * x65 - 0.2040259 * y65 + 1.0572252 * z65;
                 (r, g, b)
             }
@@ -280,17 +280,17 @@ impl Color {
         let b_lab = c * h_rad.sin();
 
         // oklab to linear sRGB
-        let l_ = l + 0.3963377774 * a_lab + 0.2158037573 * b_lab;
-        let m_ = l - 0.1055613458 * a_lab - 0.0638541728 * b_lab;
-        let s_ = l - 0.0894841775 * a_lab - 1.2914855480 * b_lab;
+        let l_ = l + 0.396_337_78 * a_lab + 0.215_803_76 * b_lab;
+        let m_ = l - 0.105_561_346 * a_lab - 0.063_854_17 * b_lab;
+        let s_ = l - 0.089_484_18 * a_lab - 1.291_485_5 * b_lab;
 
         let l3 = l_ * l_ * l_;
         let m3 = m_ * m_ * m_;
         let s3 = s_ * s_ * s_;
 
-        let r = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
-        let g = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
-        let b = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3;
+        let r = 4.076_741_7 * l3 - 3.307_711_6 * m3 + 0.230_969_94 * s3;
+        let g = -1.268_438 * l3 + 2.609_757_4 * m3 - 0.341_319_38 * s3;
+        let b = -0.0041960863 * l3 - 0.703_418_6 * m3 + 1.707_614_7 * s3;
 
         // Gamma correction and clamp
         fn linear_to_srgb(c: f32) -> u8 {
@@ -342,17 +342,17 @@ impl Color {
         let b_lab = parts[2].parse::<f32>().unwrap_or(0.0);
 
         // oklab to linear sRGB
-        let l_ = l + 0.3963377774 * a_lab + 0.2158037573 * b_lab;
-        let m_ = l - 0.1055613458 * a_lab - 0.0638541728 * b_lab;
-        let s_ = l - 0.0894841775 * a_lab - 1.2914855480 * b_lab;
+        let l_ = l + 0.396_337_78 * a_lab + 0.215_803_76 * b_lab;
+        let m_ = l - 0.105_561_346 * a_lab - 0.063_854_17 * b_lab;
+        let s_ = l - 0.089_484_18 * a_lab - 1.291_485_5 * b_lab;
 
         let l3 = l_ * l_ * l_;
         let m3 = m_ * m_ * m_;
         let s3 = s_ * s_ * s_;
 
-        let r = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
-        let g = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
-        let b = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3;
+        let r = 4.076_741_7 * l3 - 3.307_711_6 * m3 + 0.230_969_94 * s3;
+        let g = -1.268_438 * l3 + 2.609_757_4 * m3 - 0.341_319_38 * s3;
+        let b = -0.0041960863 * l3 - 0.703_418_6 * m3 + 1.707_614_7 * s3;
 
         fn linear_to_srgb(c: f32) -> u8 {
             let c = c.clamp(0.0, 1.0);
@@ -1154,10 +1154,10 @@ impl fmt::Display for RadialGradientShape {
             } => write!(f, "circle {}", radius),
             RadialGradientShape::Circle { extent, .. } => {
                 write!(f, "circle")?;
-                if let Some(extent) = extent {
-                    if *extent != RadialGradientExtent::FarthestCorner {
-                        write!(f, " {}", extent)?;
-                    }
+                if let Some(extent) = extent
+                    && *extent != RadialGradientExtent::FarthestCorner
+                {
+                    write!(f, " {}", extent)?;
                 }
                 Ok(())
             }
@@ -1168,10 +1168,10 @@ impl fmt::Display for RadialGradientShape {
             } => write!(f, "ellipse {} {}", radius_x, radius_y),
             RadialGradientShape::Ellipse { extent, .. } => {
                 write!(f, "ellipse")?;
-                if let Some(extent) = extent {
-                    if *extent != RadialGradientExtent::FarthestCorner {
-                        write!(f, " {}", extent)?;
-                    }
+                if let Some(extent) = extent
+                    && *extent != RadialGradientExtent::FarthestCorner
+                {
+                    write!(f, " {}", extent)?;
                 }
                 Ok(())
             }

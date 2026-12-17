@@ -171,15 +171,11 @@ impl Selector {
                 '"' | '\'' => quote = Some(ch),
                 '(' => paren_depth += 1,
                 ')' => {
-                    if paren_depth > 0 {
-                        paren_depth -= 1;
-                    }
+                    paren_depth = paren_depth.saturating_sub(1);
                 }
                 '[' => bracket_depth += 1,
                 ']' => {
-                    if bracket_depth > 0 {
-                        bracket_depth -= 1;
-                    }
+                    bracket_depth = bracket_depth.saturating_sub(1);
                 }
                 ' ' | '>' | '+' | '~' if paren_depth == 0 && bracket_depth == 0 => {
                     let mut next = index + 1;
@@ -268,10 +264,10 @@ impl Selector {
                     index += if is_pseudo_element { 2 } else { 1 };
                     let pseudo = Self::parse_identifier(&chars, &mut index).unwrap_or_default();
 
-                    if index < len && chars[index] == '(' {
-                        if let Some(next_index) = Self::consume_enclosed(&chars, index, '(', ')') {
-                            index = next_index;
-                        }
+                    if index < len && chars[index] == '('
+                        && let Some(next_index) = Self::consume_enclosed(&chars, index, '(', ')')
+                    {
+                        index = next_index;
                     }
 
                     if is_pseudo_element {
@@ -374,10 +370,10 @@ impl Selector {
         }
 
         // Check ID
-        if let Some(ref sel_id) = self.id {
-            if id != Some(sel_id.as_str()) {
-                return false;
-            }
+        if let Some(ref sel_id) = self.id
+            && id != Some(sel_id.as_str())
+        {
+            return false;
         }
 
         // Check classes (all must match)

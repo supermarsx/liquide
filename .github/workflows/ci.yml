@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-interop-strict-lint]
+    branches: [diagnostics/overnight-theme-css-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -70,6 +70,9 @@ jobs:
 
       - name: Verify the widget interop defaults and serialization
         run: cargo test --locked -p liquide-interop --all-features
+
+      - name: Verify CSS selectors, cascade, and colors
+        run: cargo test --locked -p liquide-theme-css --all-features
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings

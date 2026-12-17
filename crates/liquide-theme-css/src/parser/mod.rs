@@ -63,9 +63,7 @@ impl ThemeParser {
         let css = format!("x{{{}:{}}}", name, value);
         let sheet = self.parse_str(&css).ok()?;
         let props = sheet.rules().first().map(|rule| rule.properties.clone())?;
-        if props.iter().next().is_none() {
-            return None;
-        }
+        props.iter().next()?;
         Some(props)
     }
 

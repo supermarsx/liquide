@@ -1,6 +1,6 @@
 //! Theme engine for applying CSS styles
 
-use crate::cache::QueryCache;
+use crate::cache::{CacheQuery, QueryCache};
 use crate::error::Result;
 use crate::parser::ThemeParser;
 use crate::property::PropertySet;
@@ -179,7 +179,7 @@ impl ThemeEngine {
     /// ];
     /// engine.prewarm_cache(&common_queries);
     /// ```
-    pub fn prewarm_cache(&self, queries: &[(String, Vec<String>, Option<String>, Vec<String>)]) {
+    pub fn prewarm_cache(&self, queries: &[CacheQuery]) {
         self.cache
             .prewarm(queries, |element, classes, id, pseudo_classes| {
                 self.stylesheet

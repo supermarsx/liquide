@@ -214,26 +214,25 @@ impl ThemeParser {
             return PropertyValue::Color(color);
         }
         // csscolorparser handles rgb()/rgba()/hsl()/named too
-        if s.starts_with("rgb") || s.starts_with("hsl") || s.starts_with("hwb") {
-            if let Ok(c) = csscolorparser::parse(s) {
-                return PropertyValue::Color(Color::new(
-                    (c.r * 255.0) as u8,
-                    (c.g * 255.0) as u8,
-                    (c.b * 255.0) as u8,
-                    (c.a * 255.0) as u8,
-                ));
-            }
+        if (s.starts_with("rgb") || s.starts_with("hsl") || s.starts_with("hwb"))
+            && let Ok(c) = csscolorparser::parse(s)
+        {
+            return PropertyValue::Color(Color::new(
+                (c.r * 255.0) as u8,
+                (c.g * 255.0) as u8,
+                (c.b * 255.0) as u8,
+                (c.a * 255.0) as u8,
+            ));
         }
 
         // Try calc() / min() / max() / clamp() math expressions
-        if s.starts_with("calc(")
+        if (s.starts_with("calc(")
             || s.starts_with("min(")
             || s.starts_with("max(")
-            || s.starts_with("clamp(")
+            || s.starts_with("clamp("))
+            && let Some(expr) = self.parse_math_expr(s)
         {
-            if let Some(expr) = self.parse_math_expr(s) {
-                return PropertyValue::MathExpr(expr);
-            }
+            return PropertyValue::MathExpr(expr);
         }
 
         // Try as length only when the raw text actually contains a length unit.

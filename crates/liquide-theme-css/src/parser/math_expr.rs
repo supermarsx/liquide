@@ -87,10 +87,8 @@ impl ThemeParser {
             return self.parse_calc_expr(&s[1..s.len() - 1]);
         }
         // Try as length
-        if let Some(pv) = self.parse_explicit_length_value(s) {
-            if let PropertyValue::Length(lu) = pv {
-                return Some(crate::value::CssMathExpr::Value(lu));
-            }
+        if let Some(PropertyValue::Length(lu)) = self.parse_explicit_length_value(s) {
+            return Some(crate::value::CssMathExpr::Value(lu));
         }
         // Try as bare number
         if let Ok(n) = s.parse::<f32>() {
@@ -166,10 +164,10 @@ impl ThemeParser {
                 b'(' => depth -= 1,
                 b'+' if depth == 0 && i > 0 => {
                     // Require whitespace around operator for calc
-                    return Some((&s[..i].trim_end(), '+', &s[i + 1..]));
+                    return Some((s[..i].trim_end(), '+', &s[i + 1..]));
                 }
                 b'-' if depth == 0 && i > 0 && bytes[i - 1] == b' ' => {
-                    return Some((&s[..i].trim_end(), '-', &s[i + 1..]));
+                    return Some((s[..i].trim_end(), '-', &s[i + 1..]));
                 }
                 _ => {}
             }
