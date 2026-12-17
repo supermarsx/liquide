@@ -3203,7 +3203,8 @@ impl DesktopCompositor {
                 self.active_render_sequence = None;
                 self.render_in_flight = false;
                 let submitted_at = self.render_inflight_since.take();
-                let dequeued_at = self.debug_perf.then(Instant::now);
+                let bench_frame = frame.width == 7680 && frame.height == 4320;
+                let dequeued_at = (self.debug_perf || bench_frame).then(Instant::now);
 
                 // Bounded glyph-fill follow-up (de-choppy #1): a LiveFull frame
                 // may have painted before all its text glyphs finished
@@ -3257,6 +3258,9 @@ impl DesktopCompositor {
                         frame_content_hash = format!("{:016x}", frame.content_hash),
                         "deferring new-surface frame present until glyphs fill in"
                     );
+                    if bench_frame {
+                        eprintln!("BENCH_PRESENT_DEFER count={}", self.pending_glyph_defers);
+                    }
                     // Consume the frame but do NOT present it; the follow-up
                     // (already scheduled) carries the filled text.
                     return false;
@@ -3304,7 +3308,7 @@ impl DesktopCompositor {
                 // Encode tiles for remote transmission from the completed
                 // frame snapshot before handing those same pixels to the
                 // platform present path.
-                let encode_started_at = self.debug_perf.then(Instant::now);
+                let encode_started_at = (self.debug_perf || bench_frame).then(Instant::now);
                 // A failed native present does not invalidate the remote
                 // baseline: its tiles were already handed to the encoder.
                 if !damage_empty || keepalive || recover_deferred {
@@ -3324,6 +3328,7 @@ impl DesktopCompositor {
 
                 // Present the rendered pixels.
                 let t4 = Instant::now();
+                let mut bench_rects_ms = 0.0;
                 if let Some(handle) = self.window_handle {
                     let metadata = liquide_platform::FramePresentationMetadata::new(
                         self.frame_count.saturating_add(1),
@@ -3334,6 +3339,9 @@ impl DesktopCompositor {
                     } else {
                         damage_present_rects(frame.damage.as_ref(), frame.width, frame.height)
                     };
+                    if bench_frame {
+                        bench_rects_ms = t4.elapsed().as_secs_f64() * 1000.0;
+                    }
                     if let Err(error) = platform.present_frame_damaged(
                         handle,
                         &frame.pixels,
@@ -3361,6 +3369,10 @@ impl DesktopCompositor {
                 }
                 let present_returned_at = Instant::now();
                 let present_ms = present_returned_at.duration_since(t4).as_secs_f64() * 1000.0;
+                if bench_frame {
+                    let ms = |start: Instant, end: Instant| end.saturating_duration_since(start).as_secs_f64() * 1000.0;
+                    eprintln!("BENCH_PRESENT submit_to_dequeue_ms={:.3} encode_ms={:.3} rects_ms={:.3} platform_and_refresh_ms={:.3}", submitted_at.zip(dequeued_at).map_or(0.0, |(a,b)| ms(a,b)), encode_started_at.map_or(0.0, |a| ms(a,t4)), bench_rects_ms, present_ms - bench_rects_ms);
+                }
 
                 self.frame_count += 1;
 
