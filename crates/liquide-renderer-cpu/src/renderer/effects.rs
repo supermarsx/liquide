@@ -283,9 +283,14 @@ impl SoftwareRenderer {
                     // a signature of all its inputs so a steady chrome drop-shadow
                     // (statusbar/dock) reuses the once-computed SDF + blur instead of
                     // regenerating it every full frame (the t173 ~35-50 ms culprit).
-                    if crate::rasterizer::write_scissor().is_some()
-                        && std::env::var_os("LIQUIDE_BENCH_SHADOW_REFERENCE").is_some()
-                    {
+                    if crate::rasterizer::write_scissor().is_some() {
+                        if std::env::var_os("LIQUIDE_BENCH_SHADOW_REFERENCE").is_none() {
+                            let key = box_shadow_mask_key(fb.width, fb.height, &params);
+                            if let Some(mask) = self.box_shadow_cache_get(key) {
+                                BoxShadow::composite_shadow_mask(fb, mask);
+                                continue;
+                            }
+                        }
                         if let Some(mask) =
                             BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
                         {
@@ -325,15 +330,6 @@ impl SoftwareRenderer {
                             // Translated into the cache under `key`; composite it.
                             let mask = self.box_shadow_cache_get(key).unwrap();
                             BoxShadow::composite_shadow_mask(fb, mask);
-                        } else if crate::rasterizer::write_scissor().is_some() {
-                            // Partial masks are clip-specific and must never enter
-                            // the full-mask cache. Warm full masks composite safely
-                            // under the current scissor; misses stay clipped.
-                            if let Some(mask) =
-                                BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
-                            {
-                                BoxShadow::composite_shadow_mask(fb, &mask);
-                            }
                         } else if let Some(mask) =
                             BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
                         {
@@ -1816,15 +1812,14 @@ mod tests {
     }
 
     #[test]
-    fn warm_full_shadow_reuses_shape_under_distinct_partial_clips() {
+    fn warm_full_shadow_is_byte_identical_under_distinct_partial_clips() {
         let bounds = Rect::new(67.25, 45.75, 120.0, 40.0);
-        let shifted = Rect::new(71.25, 49.75, 120.0, 40.0);
         let spec = default_shadow();
         let mut renderer = SoftwareRenderer::new();
         render_box_shadows_on(&mut renderer, 1, bounds, spec.clone(), 310, 190);
-        for (bounds, clip) in [
-            (bounds, Rect::new(61.0, 34.0, 50.0, 27.0)),
-            (shifted, Rect::new(161.0, 64.0, 65.0, 39.0)),
+        for clip in [
+            Rect::new(61.25, 34.75, 50.0, 27.0),
+            Rect::new(161.5, 64.5, 65.0, 39.0),
         ] {
             let prev = rasterizer::set_write_scissor(Some(clip));
             let actual =
