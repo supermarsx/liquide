@@ -62,12 +62,10 @@
 //!     not about the snap behavior being absent — the behavior is live.
 
 use liquide_input::mouse::MouseButton;
-use liquide_visual_test::diff::{DiffOptions, diff_frames};
-use liquide_visual_test::scenarios::{
-    ScriptedScenario, scenario_options, themed_desktop_capture,
-};
-use liquide_visual_test::{Frame, capture_desktop_scripted_readback};
 use liquide_shell::{ShellAction, WindowState};
+use liquide_visual_test::diff::{DiffOptions, diff_frames};
+use liquide_visual_test::scenarios::{ScriptedScenario, scenario_options, themed_desktop_capture};
+use liquide_visual_test::{Frame, capture_desktop_scripted_readback};
 
 const THEME: &str = "liquid-glass";
 
@@ -143,7 +141,12 @@ fn click_dock_item_opens_window() {
     // PIXELS: the opened window paints a body block over the centre of the
     // screen, differing from the no-window base desktop.
     assert_eq!((base.width, base.height), (frame.width, frame.height));
-    let region = (frame.width / 4, frame.height / 6, frame.width / 2, frame.height / 2);
+    let region = (
+        frame.width / 4,
+        frame.height / 6,
+        frame.width / 2,
+        frame.height / 2,
+    );
     let base_body = base.crop(region.0, region.1, region.2, region.3);
     let now_body = frame.crop(region.0, region.1, region.2, region.3);
     let delta = diff_frames(&base_body, &now_body, DiffOptions::default());

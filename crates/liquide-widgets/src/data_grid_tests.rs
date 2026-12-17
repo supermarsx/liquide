@@ -8,7 +8,7 @@
 
 use crate::behavior::{KeyInput, WidgetBehavior};
 use crate::data_grid::{
-    clamp_range, DataGrid, RESIZED_ACTION, SCROLLED_ACTION, SELECTED_ACTION, SORTED_ACTION,
+    DataGrid, RESIZED_ACTION, SCROLLED_ACTION, SELECTED_ACTION, SORTED_ACTION, clamp_range,
 };
 use crate::gallery::Gallery;
 use crate::keys;
@@ -67,7 +67,11 @@ fn only_visible_rows_are_materialized() {
         n > 0 && n < 60,
         "windowed render: expected a small visible window, got {n} rows materialized"
     );
-    assert_eq!(as_grid(&g, "dg").row_count(), 1000, "but the model holds all rows");
+    assert_eq!(
+        as_grid(&g, "dg").row_count(),
+        1000,
+        "but the model holds all rows"
+    );
 }
 
 /// VIRTUALIZATION + GEOMETRY: scrolling down materializes LATER rows (a row that
@@ -84,7 +88,10 @@ fn scrolling_windows_to_later_rows() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "row-500").is_some()
     };
-    assert!(!row_500_before, "row 500 is far below the viewport initially");
+    assert!(
+        !row_500_before,
+        "row 500 is far below the viewport initially"
+    );
 
     // Scroll far down (row 500 * 28px = 14000px). Wheel over the viewport.
     let vp = {
@@ -106,7 +113,10 @@ fn scrolling_windows_to_later_rows() {
         row_500_after,
         "after scrolling to row 500's band, that row is now materialized"
     );
-    assert!(as_grid(&g, "dg").scroll_y() > 1000.0, "scroll offset advanced");
+    assert!(
+        as_grid(&g, "dg").scroll_y() > 1000.0,
+        "scroll offset advanced"
+    );
 }
 
 /// CELL HIT FROM LAYOUT: clicking inside a specific cell's REAL box selects that
@@ -132,8 +142,15 @@ fn cell_click_selects_from_layout() {
     };
     g.left_click(cell.x + cell.width / 2.0, cell.y + cell.height / 2.0);
     let acts = g.process();
-    let sel = acts.iter().find(|a| a.name == SELECTED_ACTION).expect("selected action");
-    assert_eq!(sel.payload.as_deref(), Some("2,1"), "click in cell-2-1's REAL box -> data row 2, col 1");
+    let sel = acts
+        .iter()
+        .find(|a| a.name == SELECTED_ACTION)
+        .expect("selected action");
+    assert_eq!(
+        sel.payload.as_deref(),
+        Some("2,1"),
+        "click in cell-2-1's REAL box -> data row 2, col 1"
+    );
     assert_eq!(as_grid(&g, "dg").selected(), Some((2, 1)));
 }
 
@@ -163,7 +180,10 @@ fn header_click_sorts_ascending() {
     };
     g.left_click(head0.x + 16.0, head0.y + head0.height / 2.0);
     let a = g.process();
-    let s = a.iter().find(|a| a.name == SORTED_ACTION).expect("sorted action");
+    let s = a
+        .iter()
+        .find(|a| a.name == SORTED_ACTION)
+        .expect("sorted action");
     assert_eq!(s.payload.as_deref(), Some("0:asc"));
     g.relayout();
     // Ascending by numeric id: display position 0 = "1", last = "9".
@@ -214,10 +234,21 @@ fn header_reclick_toggles_descending() {
     };
     g2.left_click(head.x + 16.0, head.y + head.height / 2.0);
     let a = g2.process();
-    let s = a.iter().find(|a| a.name == SORTED_ACTION).expect("sorted action");
-    assert_eq!(s.payload.as_deref(), Some("0:desc"), "re-sort toggles to descending");
+    let s = a
+        .iter()
+        .find(|a| a.name == SORTED_ACTION)
+        .expect("sorted action");
+    assert_eq!(
+        s.payload.as_deref(),
+        Some("0:desc"),
+        "re-sort toggles to descending"
+    );
     g2.relayout();
-    assert_eq!(as_grid(&g2, "dg2").cell(0, 0), Some("9"), "desc: largest id on top");
+    assert_eq!(
+        as_grid(&g2, "dg2").cell(0, 0),
+        Some("9"),
+        "desc: largest id on top"
+    );
 }
 
 /// RESIZE: dragging a column separator from its LAID-OUT box widens the column;
@@ -266,7 +297,10 @@ fn keyboard_paging_scrolls() {
     g.key(KeyInput::new(keys::PAGE_DOWN, 0));
     g.relayout();
     let after_page = as_grid(&g, "dg").scroll_y();
-    assert!(after_page > 100.0, "PageDown advanced the scroll (got {after_page})");
+    assert!(
+        after_page > 100.0,
+        "PageDown advanced the scroll (got {after_page})"
+    );
 
     g.key(KeyInput::new(keys::HOME, 0));
     g.relayout();
@@ -318,7 +352,10 @@ fn selected_cell_restyles_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "cell-1-0").expect("cell-1-0 box")
     };
-    let (sx, sy) = ((cell.x + cell.width / 2.0) as u32, (cell.y + cell.height / 2.0) as u32);
+    let (sx, sy) = (
+        (cell.x + cell.width / 2.0) as u32,
+        (cell.y + cell.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
     g.left_click(cell.x + cell.width / 2.0, cell.y + cell.height / 2.0);
     let _ = g.process();
@@ -378,7 +415,10 @@ fn hovered_header_restyles_pixels() {
         q.box_of_part(root, "head-1").expect("head-1 box")
     };
     // Sample near the trailing edge of the header (away from the label glyphs).
-    let (sx, sy) = ((head1.x + head1.width - 16.0) as u32, (head1.y + head1.height / 2.0) as u32);
+    let (sx, sy) = (
+        (head1.x + head1.width - 16.0) as u32,
+        (head1.y + head1.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
     g.pointer_move(head1.x + head1.width - 16.0, head1.y + head1.height / 2.0);
     // NB: header hover is a pure CSS :hover (the widget does not track header
@@ -433,27 +473,37 @@ fn sort_indicator_paints_after_glyph() {
         let fb = g.rasterize();
         let x0 = (head0.x + 30.0) as u32;
         let x1 = (head0.x + head0.width - 8.0) as u32;
-        (x0..x1).flat_map(|x| {
-            let p = Gallery::pixel(&fb, x, band_y);
-            [p.r, p.g, p.b, p.a]
-        }).collect()
+        (x0..x1)
+            .flat_map(|x| {
+                let p = Gallery::pixel(&fb, x, band_y);
+                [p.r, p.g, p.b, p.a]
+            })
+            .collect()
     };
 
     g.left_click(head0.x + 16.0, head0.y + head0.height / 2.0);
     let a = g.process();
-    assert!(a.iter().any(|a| a.name == SORTED_ACTION), "header click sorts");
+    assert!(
+        a.iter().any(|a| a.name == SORTED_ACTION),
+        "header click sorts"
+    );
     g.relayout();
 
     let after_ink: Vec<u8> = {
         let fb = g.rasterize();
         let x0 = (head0.x + 30.0) as u32;
         let x1 = (head0.x + head0.width - 8.0) as u32;
-        (x0..x1).flat_map(|x| {
-            let p = Gallery::pixel(&fb, x, band_y);
-            [p.r, p.g, p.b, p.a]
-        }).collect()
+        (x0..x1)
+            .flat_map(|x| {
+                let p = Gallery::pixel(&fb, x, band_y);
+                [p.r, p.g, p.b, p.a]
+            })
+            .collect()
     };
-    assert!(scan(&mut g), "the sort indicator must paint SOME ink after the label");
+    assert!(
+        scan(&mut g),
+        "the sort indicator must paint SOME ink after the label"
+    );
     assert!(
         before_ink != after_ink,
         "the sort-indicator ::after glyph must change the header's trailing pixels"
@@ -476,7 +526,10 @@ fn selection_moves_off_previous_cell() {
             q.box_of_part(root, "cell-3-0").expect("cell-3-0 box"),
         )
     };
-    let (ax, ay) = ((c1.x + c1.width / 2.0) as u32, (c1.y + c1.height / 2.0) as u32);
+    let (ax, ay) = (
+        (c1.x + c1.width / 2.0) as u32,
+        (c1.y + c1.height / 2.0) as u32,
+    );
     let baseline_a = Gallery::pixel(&g.rasterize(), ax, ay);
 
     // Select cell 1,0 — it gains the selection fill.
@@ -484,7 +537,10 @@ fn selection_moves_off_previous_cell() {
     let _ = g.process();
     g.relayout();
     let selected_a = Gallery::pixel(&g.rasterize(), ax, ay);
-    assert!(selected_a != baseline_a, "cell 1,0 selected differs from baseline");
+    assert!(
+        selected_a != baseline_a,
+        "cell 1,0 selected differs from baseline"
+    );
     assert_eq!(as_grid(&g, "dg").selected(), Some((1, 0)));
 
     // Now select cell 3,0 — cell 1,0 must return to its unselected pixels.
@@ -514,6 +570,13 @@ fn disabled_grid_swallows_click() {
     g.left_click(cell.x + cell.width / 2.0, cell.y + cell.height / 2.0);
     let acts = g.process();
     assert!(acts.is_empty(), "disabled grid must emit nothing");
-    assert_eq!(as_grid(&g, "dg").selected(), None, "disabled grid selects nothing");
-    assert!(!as_grid(&g, "dg").focusable(), "disabled grid drops out of focus");
+    assert_eq!(
+        as_grid(&g, "dg").selected(),
+        None,
+        "disabled grid selects nothing"
+    );
+    assert!(
+        !as_grid(&g, "dg").focusable(),
+        "disabled grid drops out of focus"
+    );
 }

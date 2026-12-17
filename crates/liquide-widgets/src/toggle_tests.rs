@@ -4,16 +4,26 @@
 use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
-use crate::toggle::{RadioGroup, Toggle, CHANGED_ACTION};
+use crate::toggle::{CHANGED_ACTION, RadioGroup, Toggle};
 
 const W: u32 = 320;
 const H: u32 = 200;
 
 fn as_toggle<'a>(g: &'a Gallery, id: &str) -> &'a Toggle {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<Toggle>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<Toggle>()
+        .unwrap()
 }
 fn as_radio<'a>(g: &'a Gallery, id: &str) -> &'a RadioGroup {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<RadioGroup>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<RadioGroup>()
+        .unwrap()
 }
 
 /// A checkbox renders an indicator box and a click toggles :checked.
@@ -57,7 +67,10 @@ fn checked_restyles_indicator_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "indicator").expect("indicator box")
     };
-    let (ix, iy) = ((ind.x + ind.width / 2.0) as u32, (ind.y + ind.height / 2.0) as u32);
+    let (ix, iy) = (
+        (ind.x + ind.width / 2.0) as u32,
+        (ind.y + ind.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), ix, iy);
 
     // Toggle on via keyboard (Space), re-render, relayout, rasterize.
@@ -82,7 +95,10 @@ fn switch_space_toggles() {
     assert!(as_toggle(&g, "sw").is_checked());
     g.host.set_focus(Some("sw"), &mut g.doc, &mut g.dispatcher);
     g.key(KeyInput::new(keys::SPACE, 0));
-    assert!(!as_toggle(&g, "sw").is_checked(), "Space toggles the switch off");
+    assert!(
+        !as_toggle(&g, "sw").is_checked(),
+        "Space toggles the switch off"
+    );
 }
 
 /// Disabled toggle swallows clicks + Space.
@@ -129,7 +145,11 @@ fn radio_group_exclusive_selection_via_click() {
     let actions = g.process();
     assert_eq!(actions.len(), 1);
     assert_eq!(actions[0].payload.as_deref(), Some("l"));
-    assert_eq!(as_radio(&g, "rg").selected_index(), 2, "only the clicked option is selected");
+    assert_eq!(
+        as_radio(&g, "rg").selected_index(),
+        2,
+        "only the clicked option is selected"
+    );
     assert_eq!(as_radio(&g, "rg").selected_value(), Some("l"));
 }
 
@@ -179,7 +199,11 @@ fn radio_per_option_hit_from_layout() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "option-1").expect("option-1 box")
     };
-    assert!((opt1.height - 41.0).abs() < 2.0, "precondition: 41px option (got {})", opt1.height);
+    assert!(
+        (opt1.height - 41.0).abs() < 2.0,
+        "precondition: 41px option (got {})",
+        opt1.height
+    );
     // y must be ~ second row; a 24px constant assumption would land in option-0.
     g.left_click(opt1.x + 9.0, opt1.y + opt1.height / 2.0);
     let _ = g.process();
@@ -199,7 +223,10 @@ fn indicator_center(g: &Gallery, id: &str) -> (u32, u32) {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let ind = q.box_of_part(root, "indicator").expect("indicator box");
-    ((ind.x + ind.width / 2.0) as u32, (ind.y + ind.height / 2.0) as u32)
+    (
+        (ind.x + ind.width / 2.0) as u32,
+        (ind.y + ind.height / 2.0) as u32,
+    )
 }
 
 fn indicator_box(g: &Gallery, id: &str) -> liquide_layout::geometry::Rect {

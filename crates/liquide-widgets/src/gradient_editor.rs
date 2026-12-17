@@ -26,7 +26,7 @@ use liquide_hit_test::event::{DomEvent, DomEventKind, MouseButton};
 use liquide_layout::geometry::Point;
 
 use crate::behavior::{KeyInput, WidgetBehavior, WidgetKind, WidgetOutcome};
-use crate::color_picker::{Rgb, DEFAULT_PALETTE};
+use crate::color_picker::{DEFAULT_PALETTE, Rgb};
 use crate::focus::FOCUSABLE_ATTR;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
@@ -88,7 +88,11 @@ impl GradientEditor {
                 color: (255, 255, 255),
             });
         }
-        stops.sort_by(|a, b| a.pos.partial_cmp(&b.pos).unwrap_or(std::cmp::Ordering::Equal));
+        stops.sort_by(|a, b| {
+            a.pos
+                .partial_cmp(&b.pos)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         Self {
             stops,
             selected: 0,
@@ -170,15 +174,14 @@ impl GradientEditor {
             return;
         }
         let sel_ptr = self.stops[self.selected.min(self.stops.len() - 1)];
-        self.stops
-            .sort_by(|a, b| a.pos.partial_cmp(&b.pos).unwrap_or(std::cmp::Ordering::Equal));
+        self.stops.sort_by(|a, b| {
+            a.pos
+                .partial_cmp(&b.pos)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         // Find where the selected stop landed (by identity of pos+color; ties
         // resolve to the first match, which is acceptable for selection).
-        self.selected = self
-            .stops
-            .iter()
-            .position(|s| *s == sel_ptr)
-            .unwrap_or(0);
+        self.selected = self.stops.iter().position(|s| *s == sel_ptr).unwrap_or(0);
     }
 
     /// Index of the stop whose laid-out handle box contains `p`, if any.
@@ -223,8 +226,11 @@ impl GradientEditor {
         self.stops.push(Stop { pos, color });
         // Select the newly added stop.
         let added = Stop { pos, color };
-        self.stops
-            .sort_by(|a, b| a.pos.partial_cmp(&b.pos).unwrap_or(std::cmp::Ordering::Equal));
+        self.stops.sort_by(|a, b| {
+            a.pos
+                .partial_cmp(&b.pos)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         self.selected = self.stops.iter().position(|s| *s == added).unwrap_or(0);
         WidgetOutcome::action_with(CHANGED_ACTION, self.payload())
     }

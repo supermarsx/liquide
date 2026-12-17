@@ -1737,7 +1737,15 @@ mod stroke_band_tests {
             let t = Instant::now();
             for _ in 0..iters {
                 let mut fb = checker(w, h);
-                stroke_rounded_rect(&mut fb, rect, radius, width, color, BlendMode::SrcOver, &lut);
+                stroke_rounded_rect(
+                    &mut fb,
+                    rect,
+                    radius,
+                    width,
+                    color,
+                    BlendMode::SrcOver,
+                    &lut,
+                );
                 std::hint::black_box(&fb);
             }
             t.elapsed().as_secs_f64() * 1000.0 / iters as f64

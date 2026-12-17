@@ -441,7 +441,10 @@ impl HitTestEngine {
         // Generated-content boxes (::before / ::after) are non-interactive per
         // CSS: they must NOT register a hit on the host node at their own rect
         // (t88-p0a). They carry the host node id only as a style back-reference.
-        if matches!(layout_box.box_type, liquide_layout::tree::BoxType::PseudoElement { .. }) {
+        if matches!(
+            layout_box.box_type,
+            liquide_layout::tree::BoxType::PseudoElement { .. }
+        ) {
             return None;
         }
 
@@ -574,8 +577,10 @@ impl HitTestEngine {
         // visibility:hidden or pointer-events:none). Generated-content boxes
         // (::before / ::after) are non-interactive and never register a hit on
         // the host node (t88-p0a).
-        let is_generated =
-            matches!(layout_box.box_type, liquide_layout::tree::BoxType::PseudoElement { .. });
+        let is_generated = matches!(
+            layout_box.box_type,
+            liquide_layout::tree::BoxType::PseudoElement { .. }
+        );
         if self_in_bounds
             && !is_generated
             && style.visibility != Visibility::Hidden
@@ -730,7 +735,14 @@ fn compose_transform_matrix(
         match t {
             Transform::Translate(x, y) => {
                 // translate(%) resolves against the element's own box: X% width, Y% height.
-                mul(1.0, 0.0, 0.0, 1.0, x.resolve(box_width), y.resolve(box_height));
+                mul(
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    x.resolve(box_width),
+                    y.resolve(box_height),
+                );
             }
             Transform::Scale(sx, sy) => {
                 mul(*sx, 0.0, 0.0, *sy, 0.0, 0.0);
@@ -910,11 +922,18 @@ mod tests {
         );
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
         let engine = HitTestEngine::from_owned(layout_tree, style_map);
 
         // Point inside the pseudo box (top-left 20x20 region).
-        let hit = engine.hit_test(Point::new(5.0, 5.0)).expect("host should be hit");
+        let hit = engine
+            .hit_test(Point::new(5.0, 5.0))
+            .expect("host should be hit");
         assert_eq!(hit.node, host, "hit must resolve to the host element");
         assert!(
             hit.bounds.width > 100.0,

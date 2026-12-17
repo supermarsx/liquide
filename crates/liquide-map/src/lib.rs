@@ -39,8 +39,8 @@ pub mod viewport;
 
 pub use cache::TileCache;
 pub use manager::{TileManager, TileState};
-pub use slippy::{LatLon, TileCoord, TileId, MAX_ZOOM, TILE_SIZE};
-pub use tile_url::{parse_tile_image_key, tile_image_key, DEFAULT_OSM_TEMPLATE};
+pub use slippy::{LatLon, MAX_ZOOM, TILE_SIZE, TileCoord, TileId};
+pub use tile_url::{DEFAULT_OSM_TEMPLATE, parse_tile_image_key, tile_image_key};
 pub use viewport::{PlacedTile, Viewport};
 
 use liquide_http::HttpClientApi;

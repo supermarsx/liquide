@@ -63,7 +63,10 @@ pub enum PseudoElementKind {
 /// `accumulated_offset` to avoid double-counting ancestor offsets across a
 /// positioning containing-block boundary.
 fn is_positioned_box(box_type: &BoxType) -> bool {
-    matches!(box_type, BoxType::Absolute | BoxType::Fixed | BoxType::Sticky)
+    matches!(
+        box_type,
+        BoxType::Absolute | BoxType::Fixed | BoxType::Sticky
+    )
 }
 
 /// A line box within a text layout.

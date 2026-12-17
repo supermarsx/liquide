@@ -815,9 +815,7 @@ fn repeating_gradient_flag_propagates_to_gradient_spec() {
     assert!(matches!(
         {
             let mut engine = StyleEngine::default();
-            engine.add_stylesheet(
-                "div { background: repeating-radial-gradient(red, blue 20px); }",
-            );
+            engine.add_stylesheet("div { background: repeating-radial-gradient(red, blue 20px); }");
             let mut doc = Document::new();
             let root = doc.root();
             let div = doc.create_element("div");
@@ -907,9 +905,7 @@ fn restyle_path_preserves_padding_and_margin_shorthands() {
     use crate::Dimension;
 
     let mut engine = StyleEngine::default();
-    engine.add_stylesheet(
-        "menu-item { padding: 5px 10px 15px 20px; margin: 3px 6px; }",
-    );
+    engine.add_stylesheet("menu-item { padding: 5px 10px 15px 20px; margin: 3px 6px; }");
 
     let mut doc = Document::new();
     let root = doc.root();
@@ -939,9 +935,7 @@ fn restyle_path_unset_logical_does_not_clobber_physical() {
     // Element sets ONLY physical longhands; the logical longhands stay at their
     // (now `Auto`) default. They must NOT overwrite the physical values.
     let mut engine = StyleEngine::default();
-    engine.add_stylesheet(
-        "menu-item { padding-left: 12px; padding-top: 7px; margin-left: 4px; }",
-    );
+    engine.add_stylesheet("menu-item { padding-left: 12px; padding-top: 7px; margin-left: 4px; }");
 
     let mut doc = Document::new();
     let root = doc.root();
@@ -950,9 +944,21 @@ fn restyle_path_unset_logical_does_not_clobber_physical() {
 
     let map = engine.restyle_all(&doc);
     let style = map.get(item).unwrap();
-    assert_eq!(style.padding.left, Dimension::Px(12.0), "padding.left survives");
-    assert_eq!(style.padding.top, Dimension::Px(7.0), "padding.top survives");
-    assert_eq!(style.margin.left, Dimension::Px(4.0), "margin.left survives");
+    assert_eq!(
+        style.padding.left,
+        Dimension::Px(12.0),
+        "padding.left survives"
+    );
+    assert_eq!(
+        style.padding.top,
+        Dimension::Px(7.0),
+        "padding.top survives"
+    );
+    assert_eq!(
+        style.margin.left,
+        Dimension::Px(4.0),
+        "margin.left survives"
+    );
 }
 
 #[test]
@@ -1007,10 +1013,22 @@ fn box_shadow_via_var_renders_multi_token_shadow() {
         "box-shadow: var(--window-shadow) must produce exactly one shadow"
     );
     let sh = &style.box_shadow[0];
-    assert_eq!(sh.offset_x, 0.0, "offset-x must come from the var() shorthand");
-    assert_eq!(sh.offset_y, 8.0, "offset-y (elevation) must come from the var() shorthand");
-    assert_eq!(sh.blur_radius, 32.0, "blur must come from the var() shorthand");
-    assert_eq!(sh.color.a, 128, "shadow alpha (0.50) must survive var() substitution");
+    assert_eq!(
+        sh.offset_x, 0.0,
+        "offset-x must come from the var() shorthand"
+    );
+    assert_eq!(
+        sh.offset_y, 8.0,
+        "offset-y (elevation) must come from the var() shorthand"
+    );
+    assert_eq!(
+        sh.blur_radius, 32.0,
+        "blur must come from the var() shorthand"
+    );
+    assert_eq!(
+        sh.color.a, 128,
+        "shadow alpha (0.50) must survive var() substitution"
+    );
     assert!(
         sh.offset_y > 0.0 && sh.blur_radius > sh.offset_y,
         "must be a real elevated drop-shadow, not a tight glow"
@@ -1049,7 +1067,10 @@ fn custom_shadow_longhands_express_elevation() {
     );
     let sh = &style.box_shadow[0];
     assert_eq!(sh.offset_y, 8.0, "shadow-offset-y must drive elevation");
-    assert_eq!(sh.blur_radius, 32.0, "shadow-blur must override the old hardcoded 2.0");
+    assert_eq!(
+        sh.blur_radius, 32.0,
+        "shadow-blur must override the old hardcoded 2.0"
+    );
     assert_eq!(sh.spread_radius, 2.0, "shadow-spread must be honored");
     assert_eq!(sh.color.a, 102, "box-shadow-color alpha (0.40) must apply");
     assert!(
@@ -1192,8 +1213,9 @@ fn t147_inline_linear_gradient_produces_a_linear_gradient_spec() {
 
     let style = engine.compute_style(&doc, el);
 
-    let g = background_gradient(&style)
-        .expect("inline linear-gradient must yield a paintable Gradient (was dropped to a Keyword)");
+    let g = background_gradient(&style).expect(
+        "inline linear-gradient must yield a paintable Gradient (was dropped to a Keyword)",
+    );
     assert!(
         matches!(g, GradientSpec::Linear { .. }),
         "inline background:linear-gradient(...) must be a Linear GradientSpec, got {:?}",
@@ -1223,8 +1245,16 @@ fn t147_stylesheet_percent_and_gradient_still_work() {
 
     let style = engine.compute_style(&doc, el);
 
-    assert_eq!(style.width, Dimension::Percent(50.0), "stylesheet width:50% regressed");
-    assert_eq!(style.height, Dimension::Percent(50.0), "stylesheet height:50% regressed");
+    assert_eq!(
+        style.width,
+        Dimension::Percent(50.0),
+        "stylesheet width:50% regressed"
+    );
+    assert_eq!(
+        style.height,
+        Dimension::Percent(50.0),
+        "stylesheet height:50% regressed"
+    );
     let g = background_gradient(&style).expect("stylesheet conic-gradient regressed");
     assert!(
         matches!(g, GradientSpec::Conic { .. }),

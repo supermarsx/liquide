@@ -623,7 +623,9 @@ impl StandalonePlatform {
                         // Never invent an ack or recycle a buffer whose scanout
                         // state is now unknown. The owner will restore on exit.
                         self.output_error = Some(error);
-                        lock_shared(&self.shared).event_queue.push_front(PlatformEvent::Quit);
+                        lock_shared(&self.shared)
+                            .event_queue
+                            .push_front(PlatformEvent::Quit);
                         return;
                     }
                     Err(_) => {}
@@ -1618,7 +1620,14 @@ mod tests {
         )
         .unwrap();
         let submit = |platform: &mut StandalonePlatform| {
-            platform.present_frame(NativeWindowHandle(1), &[1, 2, 3, 4], 1, 1, 4, PixelFormat::Bgra8)
+            platform.present_frame(
+                NativeWindowHandle(1),
+                &[1, 2, 3, 4],
+                1,
+                1,
+                4,
+                PixelFormat::Bgra8,
+            )
         };
         submit(&mut platform).unwrap();
         let pending = platform.pending_flip.expect("first frame was queued");
@@ -1627,8 +1636,14 @@ mod tests {
 
         pipe.close_write_end();
         assert!(matches!(platform.poll_event(), Some(PlatformEvent::Quit)));
-        assert!(platform.poll_event().is_none(), "quit must only be queued once");
-        assert!(matches!(platform.output_error(), Some(liquide_drm::DrmError::DeviceLost)));
+        assert!(
+            platform.poll_event().is_none(),
+            "quit must only be queued once"
+        );
+        assert!(matches!(
+            platform.output_error(),
+            Some(liquide_drm::DrmError::DeviceLost)
+        ));
         assert!(!platform.can_accept_present());
         assert!(submit(&mut platform).is_err());
         assert!(platform.take_present_feedback().is_none());

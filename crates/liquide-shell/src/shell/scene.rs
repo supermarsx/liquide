@@ -134,7 +134,9 @@ fn content_sig_of<H: std::hash::Hash>(value: &H) -> u64 {
 fn kind_is_backdrop_dependent(kind: &SceneNodeKind) -> bool {
     matches!(
         kind,
-        SceneNodeKind::Glass(_) | SceneNodeKind::BlurBackdrop | SceneNodeKind::BackdropFilter { .. }
+        SceneNodeKind::Glass(_)
+            | SceneNodeKind::BlurBackdrop
+            | SceneNodeKind::BackdropFilter { .. }
     )
 }
 
@@ -317,7 +319,12 @@ fn app_content_caret_rect_for_model(
     } else {
         2.0
     };
-    Some(Rect::new(caret_x, caret_y, caret_w, APP_CONTENT_CELL_H - 2.0))
+    Some(Rect::new(
+        caret_x,
+        caret_y,
+        caret_w,
+        APP_CONTENT_CELL_H - 2.0,
+    ))
 }
 
 /// A transient POP-UP overlay whose appear / move / DISMISS may not land in the
@@ -525,7 +532,10 @@ fn scale_within(w: u32, h: u32, max_edge: u32) -> (u32, u32) {
         return (w.max(1), h.max(1));
     }
     let s = max_edge as f32 / longer as f32;
-    (((w as f32 * s).round() as u32).max(1), ((h as f32 * s).round() as u32).max(1))
+    (
+        ((w as f32 * s).round() as u32).max(1),
+        ((h as f32 * s).round() as u32).max(1),
+    )
 }
 
 /// Fit `(w, h)` inside `(box_w, box_h)` preserving aspect (never upscales past
@@ -596,7 +606,8 @@ pub(crate) struct FullSceneCache {
     /// instead of the whole window footprint. `RefCell` so the `&self` draw path
     /// can record without threading `&mut` through the scene build; the damage path
     /// reads it (before the build overwrites it) via `&mut self`.
-    app_content_baseline: std::cell::RefCell<std::collections::HashMap<u64, liquide_interop::AppContentView>>,
+    app_content_baseline:
+        std::cell::RefCell<std::collections::HashMap<u64, liquide_interop::AppContentView>>,
     /// Signature of the dock-hover tooltip baked into the currently cached root
     /// (jank fix). `None` when the cached root carries no tooltip. The idle
     /// fast-path serves the cached root only when THIS frame's tooltip signature
@@ -619,7 +630,8 @@ pub(crate) struct FullSceneCache {
     /// instead of calling the app's `content_view` a SECOND time (the damage diff
     /// and the paint would otherwise each invoke it once per changed frame). Keyed
     /// by window id; consumed (taken) by the build and cleared each frame.
-    pending_models: std::cell::RefCell<std::collections::HashMap<u64, liquide_interop::AppContentView>>,
+    pending_models:
+        std::cell::RefCell<std::collections::HashMap<u64, liquide_interop::AppContentView>>,
 }
 
 impl FullSceneCache {
@@ -1144,8 +1156,8 @@ impl WindowSceneSignature {
     /// single content line), so they keep the full-footprint damage.
     fn border_changed_for(&self, other: &Self, window_id: u64) -> bool {
         let is = |id: Option<u64>| id == Some(window_id);
-        let focus = self.focused_id != other.focused_id
-            && (is(self.focused_id) || is(other.focused_id));
+        let focus =
+            self.focused_id != other.focused_id && (is(self.focused_id) || is(other.focused_id));
         let hover = self.hovered_button != other.hovered_button
             && (self.hovered_button.map(|h| h.window_id) == Some(window_id)
                 || other.hovered_button.map(|h| h.window_id) == Some(window_id));
@@ -1799,7 +1811,8 @@ impl Shell {
         // the overlay) so next frame's diff is correct.
         let new_overlays = self.transient_overlay_footprints(&pipeline_output.layout);
         let old_overlays = self.full_scene_cache.overlay_rects().clone();
-        self.full_scene_cache.set_overlay_rects(new_overlays.clone());
+        self.full_scene_cache
+            .set_overlay_rects(new_overlays.clone());
         let mut overlay_damage: Vec<Rect> = Vec::new();
         {
             let mut keys: std::collections::HashSet<TransientOverlay> =
@@ -2602,14 +2615,14 @@ impl Shell {
         // Anchor at the clamped tooltip position, then keep the bubble fully on
         // screen (the anchor is the box's top-left; clamp the right/bottom edges).
         let screen = self.screen_rect;
-        let x = self
-            .tooltip_pos
-            .x
-            .clamp(screen.x + 2.0, (screen.x + screen.width - bubble_w - 2.0).max(screen.x + 2.0));
-        let y = self
-            .tooltip_pos
-            .y
-            .clamp(screen.y + 2.0, (screen.y + screen.height - bubble_h - 2.0).max(screen.y + 2.0));
+        let x = self.tooltip_pos.x.clamp(
+            screen.x + 2.0,
+            (screen.x + screen.width - bubble_w - 2.0).max(screen.x + 2.0),
+        );
+        let y = self.tooltip_pos.y.clamp(
+            screen.y + 2.0,
+            (screen.y + screen.height - bubble_h - 2.0).max(screen.y + 2.0),
+        );
         Some(Rect::new(x, y, bubble_w, bubble_h))
     }
 
@@ -2632,9 +2645,7 @@ impl Shell {
         let label_size = 12.0_f32;
         let pad_y = (bubble.height - label_size) / 2.0;
 
-        use liquide_compositor::scene::{
-            BorderSide, BorderSideStyle, BorderSides, GlassParams,
-        };
+        use liquide_compositor::scene::{BorderSide, BorderSideStyle, BorderSides, GlassParams};
 
         // Fade opacity from the canonical manager (FadingIn → 1.0 → FadingOut).
         // Applied to EVERY tooltip node so the bubble ramps in/out instead of
@@ -2896,13 +2907,8 @@ impl Shell {
                             surface_id: window.id.0,
                             buffer: Some(scaled),
                         },
-                        NodeProperties::new(Rect::new(
-                            off_x,
-                            off_y,
-                            fit_w as f32,
-                            fit_h as f32,
-                        ))
-                        .with_z_order(tile_z + 1),
+                        NodeProperties::new(Rect::new(off_x, off_y, fit_w as f32, fit_h as f32))
+                            .with_z_order(tile_z + 1),
                     ));
                 }
                 None => {
@@ -3038,7 +3044,11 @@ impl Shell {
             if style.background_color.a == 0 {
                 return None;
             }
-            let icon = if style.color.a == 0 { def_icon } else { style.color };
+            let icon = if style.color.a == 0 {
+                def_icon
+            } else {
+                style.color
+            };
             Some((style.background_color, icon))
         };
 
@@ -3046,12 +3056,10 @@ impl Shell {
         // load-bearing signal that the base decoration rules are actually in the
         // cascade this frame. Otherwise keep ALL resolver/default colors.
         let (close_bg, close_icon) = read("close", defaults.close_icon)?;
-        let (min_bg, min_icon) =
-            read("min", defaults.minimize_icon)
-                .unwrap_or((defaults.minimize_bg, defaults.minimize_icon));
-        let (max_bg, max_icon) =
-            read("max", defaults.maximize_icon)
-                .unwrap_or((defaults.maximize_bg, defaults.maximize_icon));
+        let (min_bg, min_icon) = read("min", defaults.minimize_icon)
+            .unwrap_or((defaults.minimize_bg, defaults.minimize_icon));
+        let (max_bg, max_icon) = read("max", defaults.maximize_icon)
+            .unwrap_or((defaults.maximize_bg, defaults.maximize_icon));
 
         Some(DecorationCssColors {
             close_bg,
@@ -3098,8 +3106,8 @@ impl Shell {
         // Right margin = gap from the window's right edge to the close button's
         // right edge (the renderer measures buttons leftward from the right
         // edge). Clamp to >= 0 so a sub-pixel overhang can't flip it negative.
-        let right_margin = (paint_bounds.x + paint_bounds.width - (close_box.x + close_box.width))
-            .max(0.0);
+        let right_margin =
+            (paint_bounds.x + paint_bounds.width - (close_box.x + close_box.width)).max(0.0);
 
         // Per-button CSS screen boxes for EXACT paint↔hit parity (t113-deco-
         // handoff). Each button's painted rect is read from the SAME laid-out
@@ -3389,12 +3397,8 @@ impl Shell {
                     .decoration_layout_from_css(window.id, paint_bounds)
                     .unwrap_or(*button_layout);
                 let title_h = effective_layout.title_bar_height;
-                let title_bar_bounds = Rect::new(
-                    paint_bounds.x,
-                    paint_bounds.y,
-                    paint_bounds.width,
-                    title_h,
-                );
+                let title_bar_bounds =
+                    Rect::new(paint_bounds.x, paint_bounds.y, paint_bounds.width, title_h);
 
                 win_group.add_child(SceneNode::new(
                     win_base + 10,
@@ -3829,13 +3833,23 @@ impl Shell {
         let field_y = cy + (content.height * 0.5 - field_h * 0.5).max(0.0);
         let field = Rect::new(cx + 16.0, field_y, (cw - 32.0).max(0.0), field_h);
         // Field background so the input area is unambiguous.
-        parent.add_child(solid_rect(win_base + 900, theme.app_browser_urlbar, field, z + 4));
+        parent.add_child(solid_rect(
+            win_base + 900,
+            theme.app_browser_urlbar,
+            field,
+            z + 4,
+        ));
         // The typed text itself.
         parent.add_child(text_node(
             win_base + 901,
             text.to_string(),
             text_color,
-            Rect::new(field.x + 8.0, field.y + 5.0, (field.width - 16.0).max(0.0), 20.0),
+            Rect::new(
+                field.x + 8.0,
+                field.y + 5.0,
+                (field.width - 16.0).max(0.0),
+                20.0,
+            ),
             z + 5,
             1,
         ));
@@ -3964,7 +3978,12 @@ impl Shell {
                 next_id(),
                 row.text.clone(),
                 row_fg,
-                Rect::new(text_x, ry, (content.x + content.width - text_x - 4.0).max(0.0), cell_h),
+                Rect::new(
+                    text_x,
+                    ry,
+                    (content.x + content.width - text_x - 4.0).max(0.0),
+                    cell_h,
+                ),
                 z + 3,
                 1,
             ));
@@ -4095,7 +4114,12 @@ mod damage_confine_tests {
 
     /// Full-frame damage set (every tile).
     fn full_damage() -> DamageSet {
-        DamageSet::full(TILE, W.div_ceil(TILE), H.div_ceil(TILE), DamageClass::UiPrimitive)
+        DamageSet::full(
+            TILE,
+            W.div_ceil(TILE),
+            H.div_ceil(TILE),
+            DamageClass::UiPrimitive,
+        )
     }
 
     /// Rasterise `nodes` onto a FRESH (zeroed) framebuffer with FULL damage — the
@@ -4156,7 +4180,10 @@ mod damage_confine_tests {
         let damage = shell
             .take_precomputed_damage()
             .expect("a confined interactive change must emit precomputed damage, not None");
-        assert!(!damage.is_empty(), "confined damage must have at least one rect");
+        assert!(
+            !damage.is_empty(),
+            "confined damage must have at least one rect"
+        );
 
         // Quiesce the async glyph atlas against BOTH node sets so both full renders
         // paint identical glyphs (the atlas only grows; warming with both first
@@ -4202,7 +4229,10 @@ mod damage_confine_tests {
     fn assert_confined_safe(setup: impl FnOnce(&mut Shell), mutate: impl FnOnce(&mut Shell)) {
         let (damage, prev, full) = render_n_and_n1(setup, mutate);
         let (uncovered, changed) = uncovered_changed_pixels(&damage, &prev, &full);
-        assert!(changed > 0, "the confined change must actually change pixels (test is vacuous otherwise)");
+        assert!(
+            changed > 0,
+            "the confined change must actually change pixels (test is vacuous otherwise)"
+        );
         assert_eq!(
             uncovered, 0,
             "{uncovered} of {changed} changed pixels fell OUTSIDE the confined damage — \
@@ -4283,7 +4313,11 @@ mod damage_confine_tests {
         };
         assert_confined_safe(
             setup,
-            content_mutate(rows.clone(), (3..9).map(|i| format!("line {i}")).collect(), &win),
+            content_mutate(
+                rows.clone(),
+                (3..9).map(|i| format!("line {i}")).collect(),
+                &win,
+            ),
         );
     }
 
@@ -4561,13 +4595,7 @@ mod damage_confine_tests {
             Rect::new(200.0, 160.0, 480.0, 360.0),
             "com.liquide.test.caret",
         );
-        shell.register_app_view(
-            id,
-            Box::new(CaretApp {
-                rows,
-                cursor,
-            }),
-        );
+        shell.register_app_view(id, Box::new(CaretApp { rows, cursor }));
 
         // Warm with blink FROZEN ON (caret drawn each frame).
         let _ = build(&mut shell);
@@ -4578,11 +4606,17 @@ mod damage_confine_tests {
         shell.cursor_blink_on = true;
         shell.cursor_blink_time_us = 0;
         let nodes_off = shell.build_scene().flatten(); // blink toggled → caret OFF
-        assert!(!shell.cursor_blink_on, "the blink must have toggled OFF this frame");
+        assert!(
+            !shell.cursor_blink_on,
+            "the blink must have toggled OFF this frame"
+        );
         let damage = shell.take_precomputed_damage().expect(
             "a caret-blink frame must emit CONFINED caret damage, not None (a full-screen repaint)",
         );
-        assert!(!damage.is_empty(), "blink damage must have at least one rect");
+        assert!(
+            !damage.is_empty(),
+            "blink damage must have at least one rect"
+        );
 
         // Bounded: caret-sized, NOT the whole screen.
         let screen_area = (W * H) as f32;
@@ -4609,7 +4643,10 @@ mod damage_confine_tests {
         let prev = render_full(&mut rnd, &nodes_on); // caret ON
         let full = render_full(&mut rnd, &nodes_off); // caret OFF
         let (uncovered, changed) = uncovered_changed_pixels(&damage, &prev, &full);
-        assert!(changed > 0, "the blink must actually change pixels (the caret toggled)");
+        assert!(
+            changed > 0,
+            "the blink must actually change pixels (the caret toggled)"
+        );
         assert_eq!(
             uncovered, 0,
             "{uncovered}/{changed} blink-changed pixels fell OUTSIDE the caret damage — \
@@ -5090,7 +5127,11 @@ mod surface_key_tests {
             base, hidpi,
             "two keys differing only in dpi_scale must be unequal (DPI invalidates)"
         );
-        assert_eq!(base, SurfaceKey { ..base }, "an identical key must compare equal");
+        assert_eq!(
+            base,
+            SurfaceKey { ..base },
+            "an identical key must compare equal"
+        );
     }
 
     #[test]
@@ -5268,7 +5309,9 @@ mod left_traffic_light_tests {
     fn buttons_are_on_the_left_in_macos_order() {
         let shell = shell_with_window();
         let wid = shell.visible_windows()[0].id;
-        let tb = shell.window_titlebar_bounds_from_css(wid).expect("titlebar box");
+        let tb = shell
+            .window_titlebar_bounds_from_css(wid)
+            .expect("titlebar box");
         let center_x = tb.x + tb.width / 2.0;
 
         let close = box_of(&shell, "close");
@@ -5287,7 +5330,8 @@ mod left_traffic_light_tests {
         assert!(
             close.x - tb.x < tb.width * 0.25,
             "close dot must hug the LEFT edge of the titlebar (close.x={}, tb.x={})",
-            close.x, tb.x
+            close.x,
+            tb.x
         );
 
         // macOS left→right order: close, minimize, maximize.
@@ -5295,7 +5339,9 @@ mod left_traffic_light_tests {
             close.x < min.x && min.x < max.x,
             "macOS order must be close<minimize<maximize left-to-right, got \
              close.x={} min.x={} max.x={}",
-            close.x, min.x, max.x
+            close.x,
+            min.x,
+            max.x
         );
     }
 
@@ -5370,10 +5416,7 @@ mod left_traffic_light_tests {
     fn emitted_decoration_colors(
         root: &SceneNode,
     ) -> Option<liquide_compositor::scene::DecorationColors> {
-        fn walk(
-            node: &SceneNode,
-            out: &mut Option<liquide_compositor::scene::DecorationColors>,
-        ) {
+        fn walk(node: &SceneNode, out: &mut Option<liquide_compositor::scene::DecorationColors>) {
             if let SceneNodeKind::Decoration { button_colors, .. } = &node.kind {
                 *out = Some(button_colors.clone());
             }
@@ -5422,8 +5465,16 @@ mod left_traffic_light_tests {
         // Anti-fake-green: yellow and green must be DISTINCT (proves min/max are
         // not both the same gray fallback / the same token).
         assert_ne!(
-            (colors.minimize_bg.r, colors.minimize_bg.g, colors.minimize_bg.b),
-            (colors.maximize_bg.r, colors.maximize_bg.g, colors.maximize_bg.b),
+            (
+                colors.minimize_bg.r,
+                colors.minimize_bg.g,
+                colors.minimize_bg.b
+            ),
+            (
+                colors.maximize_bg.r,
+                colors.maximize_bg.g,
+                colors.maximize_bg.b
+            ),
             "minimize (yellow) and maximize (green) must be distinct colors"
         );
     }
@@ -5728,7 +5779,12 @@ mod tooltip_render_tests {
     }
 
     fn full_damage() -> DamageSet {
-        DamageSet::full(TILE, W.div_ceil(TILE), H.div_ceil(TILE), DamageClass::UiPrimitive)
+        DamageSet::full(
+            TILE,
+            W.div_ceil(TILE),
+            H.div_ceil(TILE),
+            DamageClass::UiPrimitive,
+        )
     }
 
     fn render(nodes: &[liquide_compositor::scene::FlatNode]) -> FrameBuffer {
@@ -5917,7 +5973,10 @@ mod tooltip_render_tests {
             cache.tick_tooltip_dirty(0.5),
             "appear/fade-in must request a frame"
         );
-        assert!(cache.tick_tooltip_dirty(0.8), "mid-fade must request a frame");
+        assert!(
+            cache.tick_tooltip_dirty(0.8),
+            "mid-fade must request a frame"
+        );
         assert!(
             cache.tick_tooltip_dirty(1.0),
             "the fade→steady settle frame requests once"
@@ -5930,7 +5989,10 @@ mod tooltip_render_tests {
             !cache.tick_tooltip_dirty(1.0),
             "a steady tooltip stays silent frame over frame"
         );
-        assert!(cache.tick_tooltip_dirty(0.6), "fade-out must request frames");
+        assert!(
+            cache.tick_tooltip_dirty(0.6),
+            "fade-out must request frames"
+        );
         assert!(
             cache.tick_tooltip_dirty(0.0),
             "the erase frame (…→0) requests once"
@@ -5978,7 +6040,8 @@ mod tooltip_render_tests {
         // Confined: no damage rect may span the whole screen (that would be a full
         // chrome repaint, the jank we are removing).
         assert!(
-            dmg.iter().all(|r| r.width < W as f32 || r.height < H as f32),
+            dmg.iter()
+                .all(|r| r.width < W as f32 || r.height < H as f32),
             "fade damage must stay confined to the tooltip region, not the full \
              chrome; got {dmg:?}"
         );

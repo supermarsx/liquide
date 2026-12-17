@@ -6,7 +6,9 @@
 //! [`WasmHostError::Unavailable`], the same way `liquide-platform`'s `Null*`
 //! hosts stand in for an absent backend.
 
-use crate::{AppWidgetAction, AppWidgetModel, Result, WasmHostApi, WasmHostError, WasmSandboxConfig};
+use crate::{
+    AppWidgetAction, AppWidgetModel, Result, WasmHostApi, WasmHostError, WasmSandboxConfig,
+};
 
 /// A no-op WASM host used when the runtime is not compiled in.
 ///

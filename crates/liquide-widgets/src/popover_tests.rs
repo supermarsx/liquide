@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::popover::{Placement, Popover, CLOSE_ACTION};
+use crate::popover::{CLOSE_ACTION, Placement, Popover};
 
 const W: u32 = 600;
 const H: u32 = 400;
@@ -22,7 +22,8 @@ fn as_po<'a>(g: &'a Gallery, id: &str) -> &'a Popover {
 fn part_box(g: &Gallery, id: &str, part: &str) -> liquide_layout::geometry::Rect {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    q.box_of_part(root, part).unwrap_or_else(|| panic!("part {part} box"))
+    q.box_of_part(root, part)
+        .unwrap_or_else(|| panic!("part {part} box"))
 }
 
 /// The standard measure-then-place second pass an embedding surface runs: read
@@ -79,14 +80,23 @@ fn bottom_placement_derives_from_trigger_box() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
     g.mount(
         "po",
-        Box::new(Popover::new("Menu", Placement::Bottom).content("Panel body").open(true)),
+        Box::new(
+            Popover::new("Menu", Placement::Bottom)
+                .content("Panel body")
+                .open(true),
+        ),
     );
     g.relayout();
     place(&mut g, "po");
     let trig = part_box(&g, "po", "trigger");
     let panel = part_box(&g, "po", "panel");
     // The panel is BELOW the trigger.
-    assert!(panel.y >= trig.bottom() - 1.0, "bottom panel below trigger (panel.y={}, trig.bottom={})", panel.y, trig.bottom());
+    assert!(
+        panel.y >= trig.bottom() - 1.0,
+        "bottom panel below trigger (panel.y={}, trig.bottom={})",
+        panel.y,
+        trig.bottom()
+    );
     // And it is horizontally centered on the trigger (within a tolerance).
     let trig_cx = trig.x + trig.width / 2.0;
     let panel_cx = panel.x + panel.width / 2.0;
@@ -115,17 +125,27 @@ fn right_placement_differs_from_bottom() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
     g.mount(
         "po",
-        Box::new(Popover::new("Menu", Placement::Right).content("Panel body").open(true)),
+        Box::new(
+            Popover::new("Menu", Placement::Right)
+                .content("Panel body")
+                .open(true),
+        ),
     );
     g.relayout();
     place(&mut g, "po");
     let trig = part_box(&g, "po", "trigger");
     let panel = part_box(&g, "po", "panel");
-    assert!(panel.x >= trig.right() - 1.0, "right panel is to the right of the trigger");
+    assert!(
+        panel.x >= trig.right() - 1.0,
+        "right panel is to the right of the trigger"
+    );
     // Vertically centered on the trigger.
     let trig_cy = trig.y + trig.height / 2.0;
     let panel_cy = panel.y + panel.height / 2.0;
-    assert!((trig_cy - panel_cy).abs() < 3.0, "right panel vertically centers on trigger");
+    assert!(
+        (trig_cy - panel_cy).abs() < 3.0,
+        "right panel vertically centers on trigger"
+    );
 }
 
 /// NO-FAKE-GREEN tooth: the placement tracks the trigger BOX. Widen the trigger;
@@ -134,8 +154,19 @@ fn right_placement_differs_from_bottom() {
 #[test]
 fn placement_follows_trigger_width() {
     // Narrow trigger.
-    let mut g1 = Gallery::new(W, H, "lq-gallery { padding: 40px; } lq-popover-trigger { width: 80px; }");
-    g1.mount("po", Box::new(Popover::new("M", Placement::Bottom).content("Body").open(true)));
+    let mut g1 = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 40px; } lq-popover-trigger { width: 80px; }",
+    );
+    g1.mount(
+        "po",
+        Box::new(
+            Popover::new("M", Placement::Bottom)
+                .content("Body")
+                .open(true),
+        ),
+    );
     g1.relayout();
     place(&mut g1, "po");
     let t1 = part_box(&g1, "po", "trigger");
@@ -143,8 +174,19 @@ fn placement_follows_trigger_width() {
     let center_delta_1 = (t1.x + t1.width / 2.0) - (p1.x + p1.width / 2.0);
 
     // Wide trigger.
-    let mut g2 = Gallery::new(W, H, "lq-gallery { padding: 40px; } lq-popover-trigger { width: 240px; }");
-    g2.mount("po", Box::new(Popover::new("M", Placement::Bottom).content("Body").open(true)));
+    let mut g2 = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 40px; } lq-popover-trigger { width: 240px; }",
+    );
+    g2.mount(
+        "po",
+        Box::new(
+            Popover::new("M", Placement::Bottom)
+                .content("Body")
+                .open(true),
+        ),
+    );
     g2.relayout();
     place(&mut g2, "po");
     let t2 = part_box(&g2, "po", "trigger");
@@ -155,8 +197,14 @@ fn placement_follows_trigger_width() {
     assert!(t2.width > t1.width + 100.0, "precondition: trigger widened");
     // In BOTH cases the panel stays centered on its trigger (delta ≈ 0). A fixed
     // pixel offset would make the centers diverge as the trigger grows.
-    assert!(center_delta_1.abs() < 4.0, "narrow: panel centered (delta {center_delta_1})");
-    assert!(center_delta_2.abs() < 4.0, "wide: panel still centered (delta {center_delta_2})");
+    assert!(
+        center_delta_1.abs() < 4.0,
+        "narrow: panel centered (delta {center_delta_1})"
+    );
+    assert!(
+        center_delta_2.abs() < 4.0,
+        "wide: panel still centered (delta {center_delta_2})"
+    );
 }
 
 /// Esc closes an open popover (outside-click dismiss is the embedding surface's
@@ -165,7 +213,14 @@ fn placement_follows_trigger_width() {
 #[test]
 fn escape_closes() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body").open(true)));
+    g.mount(
+        "po",
+        Box::new(
+            Popover::new("Menu", Placement::Bottom)
+                .content("Body")
+                .open(true),
+        ),
+    );
     g.relayout();
     g.host.set_focus(Some("po"), &mut g.doc, &mut g.dispatcher);
     assert!(as_po(&g, "po").is_open());
@@ -180,7 +235,14 @@ fn escape_closes() {
 #[test]
 fn panel_click_keeps_open() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body").open(true)));
+    g.mount(
+        "po",
+        Box::new(
+            Popover::new("Menu", Placement::Bottom)
+                .content("Body")
+                .open(true),
+        ),
+    );
     g.relayout();
     place(&mut g, "po");
     let panel = part_box(&g, "po", "panel");
@@ -188,24 +250,40 @@ fn panel_click_keeps_open() {
     let a = g.process();
     assert!(a.is_empty(), "panel click emits nothing");
     g.relayout();
-    assert!(as_po(&g, "po").is_open(), "panel click keeps the popover open");
+    assert!(
+        as_po(&g, "po").is_open(),
+        "panel click keeps the popover open"
+    );
 }
 
 /// Opening restyles pixels (the panel appears below the trigger).
 #[test]
 fn open_changes_pixels() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body")));
+    g.mount(
+        "po",
+        Box::new(Popover::new("Menu", Placement::Bottom).content("Body")),
+    );
     g.relayout();
     let trig = part_box(&g, "po", "trigger");
     let (sx, sy) = ((trig.x + 10.0) as u32, (trig.bottom() + 30.0) as u32);
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
 
-    g.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body").open(true)));
+    g.mount(
+        "po",
+        Box::new(
+            Popover::new("Menu", Placement::Bottom)
+                .content("Body")
+                .open(true),
+        ),
+    );
     g.relayout();
     place(&mut g, "po");
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(before != after, "the panel must paint below the trigger when open");
+    assert!(
+        before != after,
+        "the panel must paint below the trigger when open"
+    );
 }
 
 // ── Added: deep visual-STATE / placement coverage (no fake-green) ────────────
@@ -216,17 +294,29 @@ fn top_placement_sits_above_trigger() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 60px; }");
     g.mount(
         "po",
-        Box::new(Popover::new("Menu", Placement::Top).content("Panel body").open(true)),
+        Box::new(
+            Popover::new("Menu", Placement::Top)
+                .content("Panel body")
+                .open(true),
+        ),
     );
     g.relayout();
     place(&mut g, "po");
     let trig = part_box(&g, "po", "trigger");
     let panel = part_box(&g, "po", "panel");
-    assert!(panel.bottom() <= trig.y + 1.0, "top panel is above the trigger (panel.bottom={}, trig.y={})", panel.bottom(), trig.y);
+    assert!(
+        panel.bottom() <= trig.y + 1.0,
+        "top panel is above the trigger (panel.bottom={}, trig.y={})",
+        panel.bottom(),
+        trig.y
+    );
     // Horizontally centered on the trigger.
     let trig_cx = trig.x + trig.width / 2.0;
     let panel_cx = panel.x + panel.width / 2.0;
-    assert!((trig_cx - panel_cx).abs() < 3.0, "top panel centers on the trigger");
+    assert!(
+        (trig_cx - panel_cx).abs() < 3.0,
+        "top panel centers on the trigger"
+    );
 }
 
 /// A Left popover's panel sits to the LEFT of the trigger.
@@ -235,16 +325,28 @@ fn left_placement_sits_left_of_trigger() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 60px; }");
     g.mount(
         "po",
-        Box::new(Popover::new("Menu", Placement::Left).content("Panel body").open(true)),
+        Box::new(
+            Popover::new("Menu", Placement::Left)
+                .content("Panel body")
+                .open(true),
+        ),
     );
     g.relayout();
     place(&mut g, "po");
     let trig = part_box(&g, "po", "trigger");
     let panel = part_box(&g, "po", "panel");
-    assert!(panel.right() <= trig.x + 1.0, "left panel is left of the trigger (panel.right={}, trig.x={})", panel.right(), trig.x);
+    assert!(
+        panel.right() <= trig.x + 1.0,
+        "left panel is left of the trigger (panel.right={}, trig.x={})",
+        panel.right(),
+        trig.x
+    );
     let trig_cy = trig.y + trig.height / 2.0;
     let panel_cy = panel.y + panel.height / 2.0;
-    assert!((trig_cy - panel_cy).abs() < 3.0, "left panel vertically centers on trigger");
+    assert!(
+        (trig_cy - panel_cy).abs() < 3.0,
+        "left panel vertically centers on trigger"
+    );
 }
 
 /// :hover restyles the trigger's BORDER (the dispatcher sets :hover on the
@@ -252,7 +354,10 @@ fn left_placement_sits_left_of_trigger() {
 #[test]
 fn trigger_hover_restyles_border_pixels() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body")));
+    g.mount(
+        "po",
+        Box::new(Popover::new("Menu", Placement::Bottom).content("Body")),
+    );
     g.relayout();
     let trig = part_box(&g, "po", "trigger");
     // Sample on the top border line of the trigger.
@@ -276,17 +381,30 @@ fn trigger_hover_restyles_border_pixels() {
 fn open_trigger_active_restyles_background() {
     // Closed trigger.
     let mut g_closed = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g_closed.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body")));
+    g_closed.mount(
+        "po",
+        Box::new(Popover::new("Menu", Placement::Bottom).content("Body")),
+    );
     g_closed.relayout();
     let tc = part_box(&g_closed, "po", "trigger");
     let fb_closed = g_closed.rasterize();
 
     // Open trigger (carries :active).
     let mut g_open = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g_open.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body").open(true)));
+    g_open.mount(
+        "po",
+        Box::new(
+            Popover::new("Menu", Placement::Bottom)
+                .content("Body")
+                .open(true),
+        ),
+    );
     g_open.relayout();
     let to = part_box(&g_open, "po", "trigger");
-    assert!((tc.x - to.x).abs() < 0.5 && (tc.width - to.width).abs() < 0.5, "same trigger geometry");
+    assert!(
+        (tc.x - to.x).abs() < 0.5 && (tc.width - to.width).abs() < 0.5,
+        "same trigger geometry"
+    );
     let fb_open = g_open.rasterize();
 
     // Scan the trigger's interior (its padding band, away from the glyphs) for the
@@ -316,14 +434,27 @@ fn open_trigger_active_restyles_background() {
 fn panel_paints_distinct_surface() {
     // Capture the bare gallery background under the panel region first.
     let mut g_closed = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g_closed.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body")));
+    g_closed.mount(
+        "po",
+        Box::new(Popover::new("Menu", Placement::Bottom).content("Body")),
+    );
     g_closed.relayout();
     let trig = part_box(&g_closed, "po", "trigger");
-    let (sx, sy) = ((trig.x + trig.width / 2.0) as u32, (trig.bottom() + 30.0) as u32);
+    let (sx, sy) = (
+        (trig.x + trig.width / 2.0) as u32,
+        (trig.bottom() + 30.0) as u32,
+    );
     let bg = Gallery::pixel(&g_closed.rasterize(), sx, sy);
 
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 40px; }");
-    g.mount("po", Box::new(Popover::new("Menu", Placement::Bottom).content("Body").open(true)));
+    g.mount(
+        "po",
+        Box::new(
+            Popover::new("Menu", Placement::Bottom)
+                .content("Body")
+                .open(true),
+        ),
+    );
     g.relayout();
     place(&mut g, "po");
     let panel = part_box(&g, "po", "panel");

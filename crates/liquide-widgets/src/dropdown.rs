@@ -148,7 +148,9 @@ impl Dropdown {
 
     /// The visible option indices, in order.
     fn visible_indices(&self) -> Vec<usize> {
-        (0..self.options.len()).filter(|&i| self.visible(i)).collect()
+        (0..self.options.len())
+            .filter(|&i| self.visible(i))
+            .collect()
     }
 
     fn open_popup(&mut self) -> WidgetOutcome {
@@ -395,7 +397,10 @@ impl WidgetBehavior for Dropdown {
 
         let button = TemplateNode::el("lq-dropdown-button")
             .attr("data-part", "button")
-            .class_if("placeholder", self.selected.is_none() && self.filter.is_empty())
+            .class_if(
+                "placeholder",
+                self.selected.is_none() && self.filter.is_empty(),
+            )
             .child(
                 TemplateNode::el("lq-dropdown-value")
                     .attr("data-part", "value")

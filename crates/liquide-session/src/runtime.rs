@@ -144,12 +144,7 @@ impl SessionRuntime {
     /// the freshly built plane.
     pub fn attach_authz(&mut self, uid: u32, pid: u32) -> &mut SessionAuthz {
         let session_id = self.state_machine.session_id().to_string();
-        let authz = SessionAuthz::with_platform_audit(
-            self.principal.clone(),
-            uid,
-            pid,
-            session_id,
-        );
+        let authz = SessionAuthz::with_platform_audit(self.principal.clone(), uid, pid, session_id);
         self.authz.insert(authz)
     }
 

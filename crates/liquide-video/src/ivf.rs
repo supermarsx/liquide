@@ -199,7 +199,14 @@ mod tests {
     use super::*;
 
     /// Build a minimal valid IVF buffer with the given per-frame payloads.
-    fn make_ivf(fourcc: &[u8; 4], w: u16, h: u16, den: u32, num: u32, frames: &[(u64, &[u8])]) -> Vec<u8> {
+    fn make_ivf(
+        fourcc: &[u8; 4],
+        w: u16,
+        h: u16,
+        den: u32,
+        num: u32,
+        frames: &[(u64, &[u8])],
+    ) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(b"DKIF");
         out.extend_from_slice(&0u16.to_le_bytes());

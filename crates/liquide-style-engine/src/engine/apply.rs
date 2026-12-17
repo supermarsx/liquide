@@ -139,9 +139,7 @@ fn stop_position_to_unit(position: &GradientStopPosition) -> Option<f32> {
 /// shadow regardless of cascade application order. The default starts at
 /// offset 0 / blur 0 (a no-op until a property gives it real extent), so a
 /// theme can build up an elevated shadow from the companion longhands.
-fn primary_box_shadow(
-    style: &mut ComputedStyle,
-) -> &mut liquide_compositor::scene::BoxShadowSpec {
+fn primary_box_shadow(style: &mut ComputedStyle) -> &mut liquide_compositor::scene::BoxShadowSpec {
     if style.box_shadow.is_empty() {
         style
             .box_shadow

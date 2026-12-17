@@ -441,9 +441,11 @@ impl DesktopCompositor {
     /// Enabling starts a new stream from the last presented frame, if available.
     pub fn set_remote_tile_output_enabled(&mut self, enabled: bool) {
         if self.tiles.set_enabled(enabled) && enabled {
-            if let Some(snapshot) = self.last_presented_frame.as_ref().filter(|frame| {
-                frame.width == self.width && frame.height == self.height
-            }) {
+            if let Some(snapshot) = self
+                .last_presented_frame
+                .as_ref()
+                .filter(|frame| frame.width == self.width && frame.height == self.height)
+            {
                 self.tiles.encode_frame(
                     &snapshot.pixels,
                     snapshot.width,
@@ -924,7 +926,11 @@ mod tests {
         desktop.attach_remote_tile_sink(sender);
         let received: Vec<_> = receiver.try_iter().collect();
         assert_eq!(received.len(), 1);
-        assert_eq!(received[0].tiles.len(), 4, "first batch must cover the screen");
+        assert_eq!(
+            received[0].tiles.len(),
+            4,
+            "first batch must cover the screen"
+        );
         assert!(desktop.drain_encoded_batches().is_empty());
     }
 
@@ -966,7 +972,9 @@ mod tests {
             let mut damage = DamageSet::new(64);
             damage.mark_tile(0, 0);
             pixels[0] = 77;
-            desktop.tiles.encode_frame(&pixels, 128, 128, 512, Some(&damage));
+            desktop
+                .tiles
+                .encode_frame(&pixels, 128, 128, 512, Some(&damage));
             desktop.last_presented_frame = Some(snapshot(&pixels));
             if let Some(receiver_a) = &receiver_a {
                 assert!(receiver_a.try_recv().is_some());
@@ -974,15 +982,27 @@ mod tests {
 
             let (sender_b, receiver_b) = tile_channel();
             desktop.attach_remote_tile_sink(sender_b);
-            let baseline = receiver_b.try_recv().expect("B must receive a baseline while idle");
-            let mut client = FrameAssembler::new(128, 128, PixelFormat::Bgra8, TileConfig::default());
-            client.apply_batch(&baseline).expect("B can decode without A's history");
+            let baseline = receiver_b
+                .try_recv()
+                .expect("B must receive a baseline while idle");
+            let mut client =
+                FrameAssembler::new(128, 128, PixelFormat::Bgra8, TileConfig::default());
+            client
+                .apply_batch(&baseline)
+                .expect("B can decode without A's history");
             assert_eq!(client.surface().pixels(), pixels.as_slice());
-            assert!(receiver_b.try_recv().is_none(), "must not replay A's backlog");
+            assert!(
+                receiver_b.try_recv().is_none(),
+                "must not replay A's backlog"
+            );
 
             pixels[4] = 91;
-            desktop.tiles.encode_frame(&pixels, 128, 128, 512, Some(&damage));
-            let update = receiver_b.try_recv().expect("B receives later sparse damage");
+            desktop
+                .tiles
+                .encode_frame(&pixels, 128, 128, 512, Some(&damage));
+            let update = receiver_b
+                .try_recv()
+                .expect("B receives later sparse damage");
             client.apply_batch(&update).unwrap();
             assert_eq!(client.surface().pixels(), pixels.as_slice());
             if let Some(receiver_a) = &receiver_a {

@@ -76,9 +76,7 @@ fn css_pipeline_produces_chrome_so_fallback_is_never_taken() {
     );
 
     // And there IS chrome composited at the CSS chrome z-band (statusbar/dock).
-    let has_chrome = nodes
-        .iter()
-        .any(|n| n.properties.z_order >= CHROME_Z_BASE);
+    let has_chrome = nodes.iter().any(|n| n.properties.z_order >= CHROME_Z_BASE);
     assert!(
         has_chrome,
         "CSS pipeline must emit shell chrome at the CHROME_Z_BASE band"

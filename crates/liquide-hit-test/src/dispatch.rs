@@ -616,12 +616,11 @@ impl EventDispatcher {
 
             // A panicking handler must not freeze the whole event pipeline:
             // isolate it, treat the panic as "Continue", and keep dispatching.
-            let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                handler(&scoped)
-            })) {
-                Ok(r) => r,
-                Err(_) => Propagation::Continue,
-            };
+            let result =
+                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(&scoped))) {
+                    Ok(r) => r,
+                    Err(_) => Propagation::Continue,
+                };
 
             match result {
                 Propagation::StopImmediate => {

@@ -214,7 +214,8 @@ impl CpuTracker {
         self.available.clear();
         if wall_elapsed_ms == 0 {
             for proc in processes {
-                self.prev_times.insert(proc.pid, (proc.cpu_user_ms, proc.cpu_kernel_ms));
+                self.prev_times
+                    .insert(proc.pid, (proc.cpu_user_ms, proc.cpu_kernel_ms));
             }
             return;
         }
@@ -226,8 +227,11 @@ impl CpuTracker {
             let current_kernel = proc.cpu_kernel_ms;
             let current_total = current_user + current_kernel;
 
-            let previous = self.prev_times.insert(proc.pid, (current_user, current_kernel));
-            let delta = previous.and_then(|(user, kernel)| current_total.checked_sub(user + kernel));
+            let previous = self
+                .prev_times
+                .insert(proc.pid, (current_user, current_kernel));
+            let delta =
+                previous.and_then(|(user, kernel)| current_total.checked_sub(user + kernel));
             if let Some(delta) = delta {
                 self.available.insert(proc.pid);
                 proc.cpu_percent = (delta as f64 / total_budget_ms * 100.0).min(100.0);

@@ -68,7 +68,12 @@ fn paint_unique(fb: &mut FrameBuffer) {
             fb.set_pixel(
                 x,
                 y,
-                Color::new((x & 0xff) as u8, (y & 0xff) as u8, ((x + y) & 0xff) as u8, 255),
+                Color::new(
+                    (x & 0xff) as u8,
+                    (y & 0xff) as u8,
+                    ((x + y) & 0xff) as u8,
+                    255,
+                ),
             );
         }
     }
@@ -115,7 +120,8 @@ fn assert_self_blit_translates(dx: i32, dy: i32) {
             let d = fb.get_pixel((dst_x + col) as u32, (dst_y + row) as u32);
             let expected = at(&before, 32, (sx + col) as u32, (sy + row) as u32);
             assert_eq!(
-                d, expected,
+                d,
+                expected,
                 "self-blit dx={dx} dy={dy}: dst ({},{}) should equal src ({},{})",
                 dst_x + col,
                 dst_y + row,
@@ -160,7 +166,11 @@ fn blit_within_noop_for_zero_move() {
     paint_unique(&mut fb);
     let before = snapshot(&fb);
     blit_within(&mut fb, Rect::new(2.0, 2.0, 8.0, 8.0), 2, 2);
-    assert_eq!(snapshot(&fb), before, "zero-offset self-blit must be a no-op");
+    assert_eq!(
+        snapshot(&fb),
+        before,
+        "zero-offset self-blit must be a no-op"
+    );
 }
 
 #[test]

@@ -168,9 +168,7 @@ pub fn build_root_from_runtime(runtime: &EditorRuntime) -> TextArea {
         .map(|r| r.text.clone())
         .collect::<Vec<_>>()
         .join("\n");
-    TextArea::new()
-        .with_placeholder(title)
-        .with_text(&body)
+    TextArea::new().with_placeholder(title).with_text(&body)
 }
 
 /// Run the default text editor GUI path.

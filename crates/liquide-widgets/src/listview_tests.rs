@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::listview::{ListView, ViewItem, ViewMode, CHANGED_ACTION};
+use crate::listview::{CHANGED_ACTION, ListView, ViewItem, ViewMode};
 
 const W: u32 = 460;
 const H: u32 = 420;
@@ -23,9 +23,15 @@ fn files(mode: ViewMode) -> ListView {
     ListView::new(
         mode,
         [
-            ViewItem::new("readme", "\u{1F4C4}", "readme.txt").subline("2 KB").columns(vec!["2 KB".into(), "Text".into()]),
-            ViewItem::new("photo", "\u{1F5BC}", "photo.png").subline("1.2 MB").columns(vec!["1.2 MB".into(), "Image".into()]),
-            ViewItem::new("song", "\u{1F3B5}", "song.mp3").subline("4 MB").columns(vec!["4 MB".into(), "Audio".into()]),
+            ViewItem::new("readme", "\u{1F4C4}", "readme.txt")
+                .subline("2 KB")
+                .columns(vec!["2 KB".into(), "Text".into()]),
+            ViewItem::new("photo", "\u{1F5BC}", "photo.png")
+                .subline("1.2 MB")
+                .columns(vec!["1.2 MB".into(), "Image".into()]),
+            ViewItem::new("song", "\u{1F3B5}", "song.mp3")
+                .subline("4 MB")
+                .columns(vec!["4 MB".into(), "Audio".into()]),
         ],
     )
     .detail_headers(vec!["Size".into(), "Type".into()])
@@ -41,7 +47,12 @@ fn item_box(g: &Gallery, root: liquide_dom::NodeId, i: usize) -> liquide_layout:
 /// per-mode pitch constant, the hit comes from the box CSS produced).
 #[test]
 fn click_selects_in_every_mode() {
-    for mode in [ViewMode::Icons, ViewMode::List, ViewMode::Details, ViewMode::Tiles] {
+    for mode in [
+        ViewMode::Icons,
+        ViewMode::List,
+        ViewMode::Details,
+        ViewMode::Tiles,
+    ] {
         let mut g = Gallery::new(W, H, "");
         g.mount("lv", Box::new(files(mode)));
         g.relayout();
@@ -151,7 +162,12 @@ fn selection_restyles_pixels() {
 /// item out differently, but the selection fill paints in all of them).
 #[test]
 fn selection_restyles_pixels_in_every_mode() {
-    for mode in [ViewMode::Icons, ViewMode::List, ViewMode::Details, ViewMode::Tiles] {
+    for mode in [
+        ViewMode::Icons,
+        ViewMode::List,
+        ViewMode::Details,
+        ViewMode::Tiles,
+    ] {
         let mut g = Gallery::new(W, H, "");
         g.mount("lv", Box::new(files(mode)));
         g.relayout();
@@ -192,7 +208,10 @@ fn hovered_item_restyles_pixels() {
     g.relayout();
     let after_h = Gallery::pixel(&g.rasterize(), hx, hy);
     let after_n = Gallery::pixel(&g.rasterize(), nx, ny);
-    assert!(before_h != after_h, "hovered item must restyle (before {before_h:?} after {after_h:?})");
+    assert!(
+        before_h != after_h,
+        "hovered item must restyle (before {before_h:?} after {after_h:?})"
+    );
     assert_eq!(before_n, after_n, "a non-hovered item must not change");
 }
 
@@ -232,5 +251,9 @@ fn disabled_listview_swallows_click() {
     g.left_click(it.x + it.width / 2.0, it.y + it.height / 2.0);
     let acts = g.process();
     assert!(acts.is_empty(), "disabled listview must emit nothing");
-    assert_eq!(as_lv(&g, "lv").selected(), None, "disabled listview selects nothing");
+    assert_eq!(
+        as_lv(&g, "lv").selected(),
+        None,
+        "disabled listview selects nothing"
+    );
 }

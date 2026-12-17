@@ -84,10 +84,17 @@ fn painted_row(shell: &Shell, menu: &str, index: usize) -> liquide_layout::geome
         .iter()
         .copied()
         .find(|child| {
-            doc.get_attribute(*child, "data-index").and_then(|v| v.parse().ok()) == Some(index)
+            doc.get_attribute(*child, "data-index")
+                .and_then(|v| v.parse().ok())
+                == Some(index)
         })
         .expect("rendered row with model index");
-    shell.hit_test_engine.as_ref().unwrap().bounds_for_node(row).unwrap()
+    shell
+        .hit_test_engine
+        .as_ref()
+        .unwrap()
+        .bounds_for_node(row)
+        .unwrap()
 }
 
 /// Return the first hint rect that is a strict superset of `panel` (covers it
@@ -907,10 +914,12 @@ fn popup_pointer_actions_follow_themed_rows_and_skip_gaps() {
     for menu in ["context-menu", "session-menu", "app-menu"] {
         let mut shell = Shell::new(1920.0, 1080.0);
         shell.add_stylesheet(POINTER_MENU_CSS);
-        shell.add_stylesheet(r#"
+        shell.add_stylesheet(
+            r#"
             context-menu, session-menu, app-menu { gap: 12px; }
             menu-item[data-index="0"] { height: 72px; min-height: 72px; }
-        "#);
+        "#,
+        );
 
         let expected = match menu {
             "context-menu" => {
@@ -931,8 +940,14 @@ fn popup_pointer_actions_follow_themed_rows_and_skip_gaps() {
         let _ = shell.build_scene();
         let first = painted_row(&shell, menu, 0);
         let second = painted_row(&shell, menu, 1);
-        assert!(first.height > 60.0, "{menu}: first row should have themed height");
-        assert!(second.y > first.y + first.height, "{menu}: should have a row gap");
+        assert!(
+            first.height > 60.0,
+            "{menu}: first row should have themed height"
+        );
+        assert!(
+            second.y > first.y + first.height,
+            "{menu}: should have a row gap"
+        );
 
         let x = second.x + second.width / 2.0;
         let y = second.y + second.height / 2.0;
@@ -1028,10 +1043,7 @@ fn overlay_damage_is_never_narrower_than_the_menu_panel() {
     // future change narrowed the hint below the panel, no rect would satisfy
     // this and the test bites.
     let covers_panel_with_margin = hints.iter().any(|h| {
-        h.x < panel.x
-            && h.y < panel.y
-            && h.right() > panel.right()
-            && h.bottom() > panel.bottom()
+        h.x < panel.x && h.y < panel.y && h.right() > panel.right() && h.bottom() > panel.bottom()
     });
     assert!(
         covers_panel_with_margin,

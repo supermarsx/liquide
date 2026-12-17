@@ -306,11 +306,11 @@ impl WidgetBehavior for ColorPicker {
         if let Some(c) = sel {
             preview = preview.style("background-color", &Self::css_color(c));
         }
-        button = button.child(preview).child(
-            TemplateNode::el("lq-color-value").child(TemplateNode::text(
+        button = button
+            .child(preview)
+            .child(TemplateNode::el("lq-color-value").child(TemplateNode::text(
                 &sel.map(Self::hex).unwrap_or_else(|| "Pick…".to_string()),
-            )),
-        );
+            )));
         root = root.child(button);
 
         if self.open {

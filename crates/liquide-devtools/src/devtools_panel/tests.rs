@@ -212,7 +212,10 @@ fn toggle_detach_raises_then_clears_window_requests() {
 
     // Re-dock → teardown request.
     panel.toggle_detach();
-    assert!(!panel.is_detached(), "panel must return to a docked position");
+    assert!(
+        !panel.is_detached(),
+        "panel must return to a docked position"
+    );
     assert!(
         panel.close_window_requested(),
         "re-docking must request the separate window be torn down"
@@ -233,7 +236,10 @@ fn on_window_closed_redocks_without_new_requests() {
     assert!(panel.is_detached());
 
     panel.on_window_closed();
-    assert!(!panel.is_detached(), "closing the window must re-dock the panel");
+    assert!(
+        !panel.is_detached(),
+        "closing the window must re-dock the panel"
+    );
     assert!(!panel.detach_requested());
     assert!(!panel.close_window_requested());
 }
@@ -262,15 +268,18 @@ fn mount_perf_panel(panel: &DevToolsPanel) -> (liquide_dom::Document, liquide_do
     let root = doc.root();
     let parent = doc.create_element("perf");
     doc.append_child(root, parent);
-    let tmpl = TemplateNode::el("perf").children(panel.template_performance(&doc, &layout, &styles));
+    let tmpl =
+        TemplateNode::el("perf").children(panel.template_performance(&doc, &layout, &styles));
     TemplateRenderer::apply_to_node(&mut doc, parent, &tmpl);
     (doc, parent)
 }
 
 /// Find the text node whose ancestor row carries `label`, returning its NodeId.
-fn find_value_text(doc: &liquide_dom::Document, parent: liquide_dom::NodeId, label: &str)
-    -> Option<liquide_dom::NodeId>
-{
+fn find_value_text(
+    doc: &liquide_dom::Document,
+    parent: liquide_dom::NodeId,
+    label: &str,
+) -> Option<liquide_dom::NodeId> {
     for &row in doc.children(parent) {
         // Each row: <devtools-label>LABEL</> then <devtools-value><text></>.
         let kids: Vec<liquide_dom::NodeId> = doc.children(row).to_vec();
@@ -346,7 +355,10 @@ fn fps_readout_text_update_is_paint_only_not_layout() {
     TemplateRenderer::apply_to_node(&mut doc, parent, &tmpl2);
 
     // Rendered output still updates (the text genuinely changed).
-    assert_eq!(doc.get(fps_txt).and_then(|n| n.text_content()), Some("60.0"));
+    assert_eq!(
+        doc.get(fps_txt).and_then(|n| n.text_content()),
+        Some("60.0")
+    );
 
     // The FPS text update must be PAINT, NOT LAYOUT (the size-stable fast path).
     assert!(
@@ -369,7 +381,10 @@ fn fps_readout_text_update_is_paint_only_not_layout() {
     // SELECTIVITY / teeth: the unbounded Frame counter is deliberately left on the
     // conservative LAYOUT path (it can grow wide and reflow). If someone naively
     // marks ALL perf rows paint-only this assertion turns RED.
-    assert_eq!(doc.get(frame_txt).and_then(|n| n.text_content()), Some("11"));
+    assert_eq!(
+        doc.get(frame_txt).and_then(|n| n.text_content()),
+        Some("11")
+    );
     assert!(
         doc.dirty.layout.contains(&frame_txt),
         "the unbounded Frame counter must stay on the LAYOUT path"

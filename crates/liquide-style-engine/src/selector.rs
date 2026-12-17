@@ -1672,8 +1672,8 @@ mod tests {
             "article:has(> .x > .y)",
         ];
         for f in forms {
-            let sel = ComplexSelector::parse(f)
-                .unwrap_or_else(|| panic!("selector should parse: {f}"));
+            let sel =
+                ComplexSelector::parse(f).unwrap_or_else(|| panic!("selector should parse: {f}"));
             for &n in &[root, article, h1, p, img, span, aside, b, i_el] {
                 let _ = sel.matches(&doc, n);
             }
@@ -1681,25 +1681,35 @@ mod tests {
 
         // Teeth: correctness of representative leading-combinator forms.
         // `> img` is a DIRECT child of article? No — img is under p, not article.
-        assert!(!ComplexSelector::parse("article:has(> img)")
-            .unwrap()
-            .matches(&doc, article));
+        assert!(
+            !ComplexSelector::parse("article:has(> img)")
+                .unwrap()
+                .matches(&doc, article)
+        );
         // `> p > img` — p is a direct child of article and img a direct child of p.
-        assert!(ComplexSelector::parse("article:has(> p > img)")
-            .unwrap()
-            .matches(&doc, article));
+        assert!(
+            ComplexSelector::parse("article:has(> p > img)")
+                .unwrap()
+                .matches(&doc, article)
+        );
         // descendant `:has(img)` — img is a descendant of article.
-        assert!(ComplexSelector::parse("article:has(img)")
-            .unwrap()
-            .matches(&doc, article));
+        assert!(
+            ComplexSelector::parse("article:has(img)")
+                .unwrap()
+                .matches(&doc, article)
+        );
         // `+ aside` — aside is article's immediate next sibling.
-        assert!(ComplexSelector::parse("article:has(+ aside)")
-            .unwrap()
-            .matches(&doc, article));
+        assert!(
+            ComplexSelector::parse("article:has(+ aside)")
+                .unwrap()
+                .matches(&doc, article)
+        );
         // `~ aside b > i` — leading sibling combinator with a deeper inner chain.
-        assert!(ComplexSelector::parse("article:has(~ aside b > i)")
-            .unwrap()
-            .matches(&doc, article));
+        assert!(
+            ComplexSelector::parse("article:has(~ aside b > i)")
+                .unwrap()
+                .matches(&doc, article)
+        );
     }
 
     /// Teeth for the `match_rest` bounds guard: a manually-constructed relative

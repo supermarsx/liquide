@@ -99,13 +99,21 @@ mod tests {
     }
 
     fn padded_layout(format: ShmPixelFormat) -> ShmBufferLayout {
-        ShmBufferLayout { offset: 4, width: 1, height: 2, stride: 8, format }
+        ShmBufferLayout {
+            offset: 4,
+            width: 1,
+            height: 2,
+            stride: 8,
+            format,
+        }
     }
 
     #[test]
     fn client_pixels_copy_offset_and_skip_padding() {
         let file = backing(&[0xdead_beef, 0x8040_2010, 0xdead_beef, 0x2010_0804]);
-        let frame = padded_layout(ShmPixelFormat::Argb8888).snapshot(&file, 16).unwrap();
+        let frame = padded_layout(ShmPixelFormat::Argb8888)
+            .snapshot(&file, 16)
+            .unwrap();
         assert_eq!((frame.width, frame.height), (1, 2));
         assert_eq!(frame.bgra, [0x10, 0x20, 0x40, 0x80, 4, 8, 0x10, 0x20]);
     }
@@ -115,7 +123,10 @@ mod tests {
         let file = backing(&[0, 0x0012_3456, 0, 0x0065_4321]);
         let layout = padded_layout(ShmPixelFormat::Xrgb8888);
         assert!(layout.snapshot(&file, 15).is_err());
-        assert_eq!(layout.snapshot(&file, 16).unwrap().bgra, [0x56, 0x34, 0x12, 255, 0x21, 0x43, 0x65, 255]);
+        assert_eq!(
+            layout.snapshot(&file, 16).unwrap().bgra,
+            [0x56, 0x34, 0x12, 255, 0x21, 0x43, 0x65, 255]
+        );
         file.set_len(12).unwrap();
         assert!(layout.snapshot(&file, 16).is_err());
     }
@@ -126,7 +137,10 @@ mod tests {
         let base = padded_layout(ShmPixelFormat::Argb8888);
         for layout in [
             ShmBufferLayout { width: 0, ..base },
-            ShmBufferLayout { height: i32::MAX, ..base },
+            ShmBufferLayout {
+                height: i32::MAX,
+                ..base
+            },
             ShmBufferLayout { stride: 3, ..base },
             ShmBufferLayout { offset: -1, ..base },
         ] {

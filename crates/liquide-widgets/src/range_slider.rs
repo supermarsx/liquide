@@ -152,11 +152,7 @@ impl RangeSlider {
     fn nearest_thumb(&self, value: f32) -> Thumb {
         let dl = (value - self.low).abs();
         let dh = (value - self.high).abs();
-        if dl <= dh {
-            Thumb::Low
-        } else {
-            Thumb::High
-        }
+        if dl <= dh { Thumb::Low } else { Thumb::High }
     }
 
     /// Map a pointer x to a value via the LAID-OUT track box.
@@ -331,7 +327,10 @@ impl WidgetBehavior for RangeSlider {
             .attr("role", "slider")
             .attr("data-low", &format!("{}", self.low))
             .attr("data-high", &format!("{}", self.high))
-            .pseudo_if(PseudoStateFlags::ACTIVE, self.drag.is_some() && !self.disabled)
+            .pseudo_if(
+                PseudoStateFlags::ACTIVE,
+                self.drag.is_some() && !self.disabled,
+            )
             .pseudo_if(PseudoStateFlags::DISABLED, self.disabled)
             .child(
                 TemplateNode::el("lq-range-track")

@@ -27,7 +27,11 @@ fn col_box(g: &Gallery, id: &str, idx: usize) -> liquide_layout::geometry::Rect 
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let mut cols = Vec::new();
-    fn walk(doc: &liquide_dom::Document, n: liquide_dom::NodeId, out: &mut Vec<liquide_dom::NodeId>) {
+    fn walk(
+        doc: &liquide_dom::Document,
+        n: liquide_dom::NodeId,
+        out: &mut Vec<liquide_dom::NodeId>,
+    ) {
         if doc.get_attribute(n, "data-part").as_deref() == Some("col") {
             out.push(n);
         }
@@ -41,7 +45,12 @@ fn col_box(g: &Gallery, id: &str, idx: usize) -> liquide_layout::geometry::Rect 
 
 /// Count the painted accent (non-background) pixels in the column above the plot
 /// bottom — a proxy for the bar/point's painted vertical extent.
-fn painted_height(fb: &FrameBuffer, plot: liquide_layout::geometry::Rect, col: liquide_layout::geometry::Rect, bg: Color) -> u32 {
+fn painted_height(
+    fb: &FrameBuffer,
+    plot: liquide_layout::geometry::Rect,
+    col: liquide_layout::geometry::Rect,
+    bg: Color,
+) -> u32 {
     let x = (col.x + col.width / 2.0) as u32;
     let mut top = None;
     for y in (plot.y as u32)..((plot.y + plot.height) as u32) {
@@ -64,21 +73,38 @@ fn sparkline_renders() {
     g.mount("s", Box::new(Sparkline::bars(vec![1.0, 3.0, 2.0, 5.0])));
     g.relayout();
     let p = plot(&g, "s");
-    assert!(p.width > 50.0 && p.height > 10.0, "plot sized from CSS (got {}x{})", p.width, p.height);
+    assert!(
+        p.width > 50.0 && p.height > 10.0,
+        "plot sized from CSS (got {}x{})",
+        p.width,
+        p.height
+    );
 }
 
 /// NO-FAKE-GREEN: columns evenly divide the laid-out plot width (x is data/box
 /// driven). 3 data -> 3 equal columns spanning the plot.
 #[test]
 fn columns_divide_plot_width() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 8px; } lq-sparkline { width: 210px; height: 80px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 8px; } lq-sparkline { width: 210px; height: 80px; }",
+    );
     g.mount("s", Box::new(Sparkline::bars(vec![2.0, 4.0, 8.0])));
     g.relayout();
     let p = plot(&g, "s");
     let c0 = col_box(&g, "s", 0);
     let c2 = col_box(&g, "s", 2);
-    assert!((c0.width - p.width / 3.0).abs() < p.width * 0.06, "col ~1/3 of plot ({} vs {})", c0.width, p.width / 3.0);
-    assert!(c2.x > c0.x + p.width * 0.5, "col 2 is to the right of col 0");
+    assert!(
+        (c0.width - p.width / 3.0).abs() < p.width * 0.06,
+        "col ~1/3 of plot ({} vs {})",
+        c0.width,
+        p.width / 3.0
+    );
+    assert!(
+        c2.x > c0.x + p.width * 0.5,
+        "col 2 is to the right of col 0"
+    );
 }
 
 /// NO-FAKE-GREEN: bar painted heights are proportional to the data within the
@@ -86,7 +112,11 @@ fn columns_divide_plot_width() {
 /// ~half. A fixed-pixel bar fails this.
 #[test]
 fn bar_painted_heights_are_data_proportional() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 8px; } lq-sparkline { width: 200px; height: 80px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 8px; } lq-sparkline { width: 200px; height: 80px; }",
+    );
     g.mount("s", Box::new(Sparkline::bars(vec![0.0, 5.0, 10.0])));
     g.relayout();
     let p = plot(&g, "s");
@@ -94,9 +124,20 @@ fn bar_painted_heights_are_data_proportional() {
     let fb = g.rasterize();
     let h_mid = painted_height(&fb, p, col_box(&g, "s", 1), bg);
     let h_max = painted_height(&fb, p, col_box(&g, "s", 2), bg);
-    assert!(h_max > h_mid, "max bar paints taller than mid ({h_max} vs {h_mid})");
-    assert!((h_max as f32 - p.height).abs() < p.height * 0.2, "max bar ~= plot height ({h_max} vs {})", p.height);
-    assert!((h_mid as f32 - p.height * 0.5).abs() < p.height * 0.25, "mid bar ~= half plot ({h_mid} vs {})", p.height * 0.5);
+    assert!(
+        h_max > h_mid,
+        "max bar paints taller than mid ({h_max} vs {h_mid})"
+    );
+    assert!(
+        (h_max as f32 - p.height).abs() < p.height * 0.2,
+        "max bar ~= plot height ({h_max} vs {})",
+        p.height
+    );
+    assert!(
+        (h_mid as f32 - p.height * 0.5).abs() < p.height * 0.25,
+        "mid bar ~= half plot ({h_mid} vs {})",
+        p.height * 0.5
+    );
 }
 
 /// NO-FAKE-GREEN: bars rescale with the box. The max bar paints ~full plot height
@@ -112,10 +153,14 @@ fn bars_rescale_with_box() {
         let h = painted_height(&fb, p, col_box(&g, "s", 2), Color::new(0, 0, 0, 0));
         (p.height, h)
     };
-    let (ph_small, bh_small) = mk("lq-gallery{padding:8px;} lq-sparkline{width:200px;height:40px;}");
+    let (ph_small, bh_small) =
+        mk("lq-gallery{padding:8px;} lq-sparkline{width:200px;height:40px;}");
     let (ph_big, bh_big) = mk("lq-gallery{padding:8px;} lq-sparkline{width:200px;height:160px;}");
     assert!(ph_big > ph_small * 3.0, "precondition: taller plot");
-    assert!(bh_big as f32 > bh_small as f32 * 2.5, "max bar painted extent scales with the plot ({bh_small} -> {bh_big})");
+    assert!(
+        bh_big as f32 > bh_small as f32 * 2.5,
+        "max bar painted extent scales with the plot ({bh_small} -> {bh_big})"
+    );
 }
 
 /// NO-FAKE-GREEN: different data produces different painted geometry.
@@ -135,14 +180,21 @@ fn different_data_differs() {
     let pb = plot(&b, "s");
     let fb = b.rasterize();
     let b2 = painted_height(&fb, pb, col_box(&b, "s", 2), Color::new(0, 0, 0, 0));
-    assert!((a2 as i64 - b2 as i64).abs() > 10, "reversed data -> different bar-2 painted height ({a2} vs {b2})");
+    assert!(
+        (a2 as i64 - b2 as i64).abs() > 10,
+        "reversed data -> different bar-2 painted height ({a2} vs {b2})"
+    );
 }
 
 /// A line sparkline paints its points at data-proportional heights: the low-value
 /// point paints lower on screen than the high-value point.
 #[test]
 fn line_points_track_data() {
-    let mut g = Gallery::new(W, H, "lq-gallery{padding:8px;} lq-sparkline{width:200px;height:80px;}");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery{padding:8px;} lq-sparkline{width:200px;height:80px;}",
+    );
     g.mount("s", Box::new(Sparkline::line(vec![0.0, 10.0])));
     g.relayout();
     let p = plot(&g, "s");
@@ -160,7 +212,10 @@ fn line_points_track_data() {
     };
     let y0 = find_y(col_box(&g, "s", 0)).expect("point 0 paints");
     let y1 = find_y(col_box(&g, "s", 1)).expect("point 1 paints");
-    assert!(y0 > y1, "low value point paints lower on screen ({y0} vs {y1})");
+    assert!(
+        y0 > y1,
+        "low value point paints lower on screen ({y0} vs {y1})"
+    );
 }
 
 /// The sparkline is display-only.
@@ -185,7 +240,11 @@ fn sparkline_is_inert() {
 /// background: accent). Sample near the bottom of a tall bar where it is painted.
 #[test]
 fn bar_paints_accent_color() {
-    let mut g = Gallery::new(W, H, "lq-gallery{padding:8px;} lq-sparkline{width:200px;height:80px;}");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery{padding:8px;} lq-sparkline{width:200px;height:80px;}",
+    );
     g.mount("s", Box::new(Sparkline::bars(vec![10.0, 10.0, 10.0])));
     g.relayout();
     let p = plot(&g, "s");
@@ -196,7 +255,10 @@ fn bar_paints_accent_color() {
     let y = (p.y + p.height - 3.0) as u32;
     let px = fb.get_pixel(x, y);
     assert!(px.a > 0, "the bar must paint (alpha {})", px.a);
-    assert!(Gallery::is_graphite_accent(px), "the bar fill is the graphite accent (got {px:?})");
+    assert!(
+        Gallery::is_graphite_accent(px),
+        "the bar fill is the graphite accent (got {px:?})"
+    );
 }
 
 /// Bar vs line MODE paints a different mark for the SAME data: a bar fills a wide
@@ -225,7 +287,10 @@ fn bar_vs_line_mode_paint_differently() {
     line.relayout();
     let line_px = probe(&mut line);
 
-    assert!(bar_px.a > 0, "the wide bar paints at 18% across (got {bar_px:?})");
+    assert!(
+        bar_px.a > 0,
+        "the wide bar paints at 18% across (got {bar_px:?})"
+    );
     assert!(
         bar_px != line_px,
         "bar and line modes paint different marks at 18% across the column (bar {bar_px:?} line {line_px:?})"
@@ -236,7 +301,11 @@ fn bar_vs_line_mode_paint_differently() {
 /// flex layout does not divide by zero or collapse.
 #[test]
 fn single_datum_spans_plot() {
-    let mut g = Gallery::new(W, H, "lq-gallery{padding:8px;} lq-sparkline{width:200px;height:80px;}");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery{padding:8px;} lq-sparkline{width:200px;height:80px;}",
+    );
     g.mount("s", Box::new(Sparkline::bars(vec![5.0])));
     g.relayout();
     let p = plot(&g, "s");

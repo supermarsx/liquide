@@ -12,14 +12,19 @@ use crate::behavior::{KeyInput, WidgetBehavior};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::list::{List, CHANGED_ACTION};
+use crate::list::{CHANGED_ACTION, List};
 use liquide_components::template::TemplateNode;
 
 const W: u32 = 320;
 const H: u32 = 320;
 
 fn as_list<'a>(g: &'a Gallery, id: &str) -> &'a List {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<List>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<List>()
+        .unwrap()
 }
 
 fn items(n: usize) -> Vec<(String, String)> {
@@ -246,7 +251,11 @@ fn normal_render_paints_rows() {
     let fb = g.rasterize();
     for i in 0..5 {
         let r = row_box(&g, "l", i);
-        let px = Gallery::pixel(&fb, (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32);
+        let px = Gallery::pixel(
+            &fb,
+            (r.x + r.width / 2.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        );
         assert!(px.a > 0, "row {i} must paint (alpha {})", px.a);
     }
 }
@@ -376,7 +385,10 @@ fn item_with_icon_emits_data_icon_leaf_before_label() {
 
     // The FIRST child is the icon leaf with the bookmark's icon name.
     let icon = &row0.children[0];
-    assert_eq!(icon.tag, "lq-list-item-icon", "first child is the icon slot");
+    assert_eq!(
+        icon.tag, "lq-list-item-icon",
+        "first child is the icon slot"
+    );
     let name = icon
         .attrs
         .iter()

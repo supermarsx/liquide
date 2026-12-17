@@ -84,12 +84,16 @@ impl Transfer {
 
     /// The item id-indices currently in the SOURCE list, in id order.
     pub fn source_indices(&self) -> Vec<usize> {
-        (0..self.items.len()).filter(|&i| !self.in_target[i]).collect()
+        (0..self.items.len())
+            .filter(|&i| !self.in_target[i])
+            .collect()
     }
 
     /// The item id-indices currently in the TARGET list, in id order.
     pub fn target_indices(&self) -> Vec<usize> {
-        (0..self.items.len()).filter(|&i| self.in_target[i]).collect()
+        (0..self.items.len())
+            .filter(|&i| self.in_target[i])
+            .collect()
     }
 
     /// The TARGET list item ids, in id order (the emitted state).

@@ -33,9 +33,7 @@
 
 use std::path::PathBuf;
 
-use liquide_authz_runtime::{
-    AuditSinkConfig, AuthorizationRuntime, Resource, Subject,
-};
+use liquide_authz_runtime::{AuditSinkConfig, AuthorizationRuntime, Resource, Subject};
 use liquide_common::event_log::{AppendOnlyEventLog, EventLogService};
 use liquide_power::{GatedPowerManager, PowerBackend};
 

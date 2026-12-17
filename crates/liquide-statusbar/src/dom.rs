@@ -318,8 +318,9 @@ mod tests {
         }
 
         // Battery goes 85% → 100% (3 chars → 4 chars: a real width change).
-        if let crate::indicator::IndicatorKind::Battery { ref mut percent, .. } =
-            bar.indicators[1].kind
+        if let crate::indicator::IndicatorKind::Battery {
+            ref mut percent, ..
+        } = bar.indicators[1].kind
         {
             *percent = 100;
         }

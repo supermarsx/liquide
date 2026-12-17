@@ -579,5 +579,8 @@ fn legacy_entry_points_default_modifiers_to_zero() {
         .iter()
         .find(|e| matches!(e.kind, DomEventKind::MouseDown { .. }))
         .expect("should generate MouseDown");
-    assert_eq!(md.modifiers, 0, "legacy entry point defaults modifiers to 0");
+    assert_eq!(
+        md.modifiers, 0,
+        "legacy entry point defaults modifiers to 0"
+    );
 }

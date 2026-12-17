@@ -3,8 +3,8 @@
 use crate::shell::Shell;
 use crate::shortcuts::{ShellAction, ShortcutManager};
 use liquide_compositor::geometry::Rect;
-use liquide_display::display::{DisplayInfo, Resolution, Rotation};
 use liquide_display::DesktopLayout;
+use liquide_display::display::{DisplayInfo, Resolution, Rotation};
 use liquide_input::{KeyCode, KeyEvent, KeyState, Modifiers};
 use liquide_platform::{NativeWindowHandle, PlatformEvent};
 
@@ -159,7 +159,10 @@ fn ime_sequence_commits_text() {
         typed, "\u{304b}",
         "IME romaji sequence must commit 'か', got {typed:?}"
     );
-    assert!(shell.ime_preedit().is_empty(), "preedit cleared after commit");
+    assert!(
+        shell.ime_preedit().is_empty(),
+        "preedit cleared after commit"
+    );
 }
 
 #[test]
@@ -228,11 +231,17 @@ fn hotkey_action_map_is_complete_for_supported_actions() {
     let mut mgr = ShortcutManager::new();
     let n = mgr.import_hotkey_bindings(vec![
         (
-            liquide_hotkeys::KeyBinding::new(liquide_hotkeys::Modifiers::SUPER, liquide_hotkeys::Key::D),
+            liquide_hotkeys::KeyBinding::new(
+                liquide_hotkeys::Modifiers::SUPER,
+                liquide_hotkeys::Key::D,
+            ),
             HA::ShowDesktop,
         ),
         (
-            liquide_hotkeys::KeyBinding::new(liquide_hotkeys::Modifiers::NONE, liquide_hotkeys::Key::VolumeUp),
+            liquide_hotkeys::KeyBinding::new(
+                liquide_hotkeys::Modifiers::NONE,
+                liquide_hotkeys::Key::VolumeUp,
+            ),
             HA::VolumeUp, // unmapped → skipped
         ),
     ]);

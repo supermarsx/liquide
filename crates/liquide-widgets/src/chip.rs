@@ -152,10 +152,7 @@ impl WidgetBehavior for Chip {
                 }
                 // Otherwise a click on the chip body toggles selection (if
                 // selectable). Confirm the click is inside the chip box at all.
-                let inside = layout
-                    .box_of(root)
-                    .map(|r| r.contains(p))
-                    .unwrap_or(false);
+                let inside = layout.box_of(root).map(|r| r.contains(p)).unwrap_or(false);
                 if inside {
                     self.toggle_selected()
                 } else {
@@ -195,7 +192,11 @@ impl WidgetBehavior for Chip {
         let mut chip = TemplateNode::el("lq-chip")
             .attr(
                 FOCUSABLE_ATTR,
-                if interactive && !self.disabled { "true" } else { "false" },
+                if interactive && !self.disabled {
+                    "true"
+                } else {
+                    "false"
+                },
             )
             .class_if("selectable", self.selectable)
             .class_if("removable", self.removable)

@@ -10,7 +10,7 @@
 
 use std::time::{Duration, Instant};
 
-use liquide_video::yuv::{yuv_to_rgb, PixelLayout, YuvPlanes};
+use liquide_video::yuv::{PixelLayout, YuvPlanes, yuv_to_rgb};
 use liquide_video::{PlaybackState, VideoControl, VideoSource, VideoSourceApi};
 
 const FIXTURE: &[u8] = include_bytes!("fixtures/solid_av1.ivf");
@@ -60,7 +60,12 @@ fn decodes_the_real_av1_fixture_to_correct_rgba_dims_and_content() {
     let cx = (frame.width / 2) as usize;
     let cy = (frame.height / 2) as usize;
     let o = (cy * frame.width as usize + cx) * 4;
-    let (r, g, b, a) = (frame.rgba[o], frame.rgba[o + 1], frame.rgba[o + 2], frame.rgba[o + 3]);
+    let (r, g, b, a) = (
+        frame.rgba[o],
+        frame.rgba[o + 1],
+        frame.rgba[o + 2],
+        frame.rgba[o + 3],
+    );
     // Allow a small tolerance for any AV1 rounding on a flat frame.
     assert!((r as i32 - er as i32).abs() <= 4, "R {r} vs expected {er}");
     assert!((g as i32 - eg as i32).abs() <= 4, "G {g} vs expected {eg}");
@@ -69,7 +74,10 @@ fn decodes_the_real_av1_fixture_to_correct_rgba_dims_and_content() {
 
     // The decoded frame is NOT all-zero (the anti-fake-green tooth: a stub that
     // returned a blank buffer would be all zeros and fail this).
-    assert!(frame.rgba.iter().any(|&x| x != 0), "frame must carry real pixels");
+    assert!(
+        frame.rgba.iter().any(|&x| x != 0),
+        "frame must carry real pixels"
+    );
 
     // Sanity: a direct conversion of the SAME planar fill produces the same
     // center pixel (ties the test's expectation to the real yuv path).
@@ -87,7 +95,10 @@ fn decodes_the_real_av1_fixture_to_correct_rgba_dims_and_content() {
         layout: PixelLayout::I420,
     };
     let reference = liquide_video::yuv::yuv_to_rgba(&planes);
-    assert_eq!((reference[o], reference[o + 1], reference[o + 2]), (er, eg, eb));
+    assert_eq!(
+        (reference[o], reference[o + 1], reference[o + 2]),
+        (er, eg, eb)
+    );
 }
 
 #[test]
@@ -130,7 +141,10 @@ fn poll_frame_schedules_against_the_media_clock_play_pause() {
         std::thread::sleep(Duration::from_millis(5));
     }
     let pts = advanced.expect("a later frame becomes due after the clock advances");
-    assert!(pts > Duration::ZERO, "advanced past the first frame: {pts:?}");
+    assert!(
+        pts > Duration::ZERO,
+        "advanced past the first frame: {pts:?}"
+    );
 }
 
 #[test]

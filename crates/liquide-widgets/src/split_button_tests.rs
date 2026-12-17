@@ -42,7 +42,10 @@ fn primary_zone_fires_primary() {
     let a = g.process();
     assert_eq!(a.len(), 1);
     assert_eq!(a[0].name, "save");
-    assert!(!as_split(&g, "sb").is_open(), "primary click does not open the menu");
+    assert!(
+        !as_split(&g, "sb").is_open(),
+        "primary click does not open the menu"
+    );
 }
 
 /// NO-FAKE-GREEN tooth: primary vs caret is decided by the LAID-OUT boxes. The
@@ -98,7 +101,10 @@ fn menu_item_fires_and_closes() {
     let a = g.process();
     assert_eq!(a.len(), 1);
     assert_eq!(a[0].name, "save-all");
-    assert!(!as_split(&g, "sb").is_open(), "choosing an item closes the menu");
+    assert!(
+        !as_split(&g, "sb").is_open(),
+        "choosing an item closes the menu"
+    );
 }
 
 /// Esc dismisses an open menu. (A click on truly-empty gallery area never
@@ -144,7 +150,10 @@ fn in_widget_miss_click_dismisses() {
         a.iter().all(|act| act.name != "save"),
         "the dismiss click must NOT fire the primary action"
     );
-    assert!(!as_split(&g, "sb").is_open(), "in-widget miss click dismisses the menu");
+    assert!(
+        !as_split(&g, "sb").is_open(),
+        "in-widget miss click dismisses the menu"
+    );
 }
 
 /// Keyboard: Enter fires primary when closed; Down opens; Enter fires highlight.
@@ -178,7 +187,10 @@ fn menu_lays_out_only_when_open() {
     let root = g.host.root_of("sb").unwrap();
     {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        assert!(q.box_of_part(root, "item-0").is_none(), "closed: no item boxes");
+        assert!(
+            q.box_of_part(root, "item-0").is_none(),
+            "closed: no item boxes"
+        );
     }
     let caret = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
@@ -196,7 +208,10 @@ fn menu_lays_out_only_when_open() {
 #[test]
 fn disabled_swallows() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
-    g.mount("sb", Box::new(SplitButton::new("save", "Save", items()).disabled(true)));
+    g.mount(
+        "sb",
+        Box::new(SplitButton::new("save", "Save", items()).disabled(true)),
+    );
     g.relayout();
     let root = g.host.root_of("sb").unwrap();
     let prim = {
@@ -214,7 +229,8 @@ fn part_sum(g: &mut Gallery, id: &str, part: &str) -> u64 {
     let root = g.host.root_of(id).unwrap();
     let r = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(root, part).unwrap_or_else(|| panic!("part {part}"))
+        q.box_of_part(root, part)
+            .unwrap_or_else(|| panic!("part {part}"))
     };
     let fb = g.rasterize();
     let mut acc = 0u64;
@@ -294,7 +310,11 @@ fn caret_separator_paints() {
     let fb = g.rasterize();
     // The divider sits at the caret's left edge. Its column must paint (alpha).
     let sep = Gallery::pixel(&fb, caret.x as u32, (caret.y + caret.height / 2.0) as u32);
-    assert!(sep.a > 0, "the caret separator column must paint (alpha {})", sep.a);
+    assert!(
+        sep.a > 0,
+        "the caret separator column must paint (alpha {})",
+        sep.a
+    );
     // And the caret box paints its own accent fill (distinct from a transparent gap).
     let caret_body = Gallery::pixel(
         &fb,
@@ -340,7 +360,10 @@ fn highlighted_menu_item_restyles_pixels() {
 fn disabled_dims_pixels() {
     let mk = |dis: bool| {
         let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
-        g.mount("sb", Box::new(SplitButton::new("save", "Save", items()).disabled(dis)));
+        g.mount(
+            "sb",
+            Box::new(SplitButton::new("save", "Save", items()).disabled(dis)),
+        );
         g.relayout();
         part_sum(&mut g, "sb", "primary")
     };

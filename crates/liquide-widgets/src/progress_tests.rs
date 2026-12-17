@@ -47,11 +47,13 @@ fn progress_fill_width_is_value_fraction_of_track() {
     g.relayout();
     let track = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(g.host.root_of("p25").unwrap(), "track").unwrap()
+        q.box_of_part(g.host.root_of("p25").unwrap(), "track")
+            .unwrap()
     };
     let fill25 = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(g.host.root_of("p25").unwrap(), "fill").unwrap()
+        q.box_of_part(g.host.root_of("p25").unwrap(), "fill")
+            .unwrap()
     };
     let expected25 = track.width * 0.25;
     assert!(
@@ -67,7 +69,8 @@ fn progress_fill_width_is_value_fraction_of_track() {
     g2.relayout();
     let fill75 = {
         let q = LayoutQuery::new(g2.hit_test_engine(), g2.doc());
-        q.box_of_part(g2.host.root_of("p75").unwrap(), "fill").unwrap()
+        q.box_of_part(g2.host.root_of("p75").unwrap(), "fill")
+            .unwrap()
     };
     assert!(
         fill75.width > fill25.width * 2.0,
@@ -80,14 +83,23 @@ fn progress_fill_width_is_value_fraction_of_track() {
 /// An empty (0%) progress bar paints no fill width.
 #[test]
 fn empty_progress_has_no_fill() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; } lq-progress { width: 200px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 16px; } lq-progress { width: 200px; }",
+    );
     g.mount("p0", Box::new(Progress::new(0.0, 100.0)));
     g.relayout();
     let fill = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(g.host.root_of("p0").unwrap(), "fill").unwrap()
+        q.box_of_part(g.host.root_of("p0").unwrap(), "fill")
+            .unwrap()
     };
-    assert!(fill.width < 2.0, "0% fill should be ~0px (got {})", fill.width);
+    assert!(
+        fill.width < 2.0,
+        "0% fill should be ~0px (got {})",
+        fill.width
+    );
 }
 
 /// Progress is value-driven from the attribute: a low-value bar leaves a point
@@ -103,7 +115,8 @@ fn progress_value_drives_fill_pixels() {
     lo.relayout();
     let track = {
         let q = LayoutQuery::new(lo.hit_test_engine(), lo.doc());
-        q.box_of_part(lo.host.root_of("p").unwrap(), "track").unwrap()
+        q.box_of_part(lo.host.root_of("p").unwrap(), "track")
+            .unwrap()
     };
     // Sample a point ~80% along the track.
     let (sx, sy) = (
@@ -116,7 +129,10 @@ fn progress_value_drives_fill_pixels() {
     hi.mount("p", Box::new(Progress::new(90.0, 100.0)));
     hi.relayout();
     let hi_px = Gallery::pixel(&hi.rasterize(), sx, sy);
-    assert!(lo_px != hi_px, "a higher value must fill more of the track at 80%");
+    assert!(
+        lo_px != hi_px,
+        "a higher value must fill more of the track at 80%"
+    );
 
     // The settable path: set_value clamps + updates and the fraction follows.
     let mut p = Progress::new(10.0, 100.0);
@@ -146,7 +162,8 @@ fn progress_fill_paints_accent_distinct_from_track() {
     g.relayout();
     let track = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(g.host.root_of("p").unwrap(), "track").unwrap()
+        q.box_of_part(g.host.root_of("p").unwrap(), "track")
+            .unwrap()
     };
     let fb = g.rasterize();
     let filled = Gallery::pixel(
@@ -159,7 +176,10 @@ fn progress_fill_paints_accent_distinct_from_track() {
         (track.x + track.width * 0.9) as u32,
         (track.y + track.height / 2.0) as u32,
     );
-    assert!(filled != unfilled, "filled and unfilled regions must differ");
+    assert!(
+        filled != unfilled,
+        "filled and unfilled regions must differ"
+    );
     assert!(
         Gallery::is_graphite_accent(filled),
         "the fill must be the graphite accent (got {filled:?})"
@@ -176,7 +196,8 @@ fn full_progress_fills_far_point_that_empty_leaves_bare() {
     full.relayout();
     let track = {
         let q = LayoutQuery::new(full.hit_test_engine(), full.doc());
-        q.box_of_part(full.host.root_of("p").unwrap(), "track").unwrap()
+        q.box_of_part(full.host.root_of("p").unwrap(), "track")
+            .unwrap()
     };
     let (sx, sy) = (
         (track.x + track.width * 0.92) as u32,
@@ -188,8 +209,14 @@ fn full_progress_fills_far_point_that_empty_leaves_bare() {
     empty.mount("p", Box::new(Progress::new(0.0, 100.0)));
     empty.relayout();
     let empty_px = Gallery::pixel(&empty.rasterize(), sx, sy);
-    assert!(full_px != empty_px, "100% must paint the far point the empty bar leaves bare");
-    assert!(Gallery::is_graphite_accent(full_px), "the full bar's far point is the graphite accent fill (got {full_px:?})");
+    assert!(
+        full_px != empty_px,
+        "100% must paint the far point the empty bar leaves bare"
+    );
+    assert!(
+        Gallery::is_graphite_accent(full_px),
+        "the full bar's far point is the graphite accent fill (got {full_px:?})"
+    );
 }
 
 /// The spinner arc paints a real ring: the top edge carries the accent border
@@ -210,18 +237,35 @@ fn spinner_arc_paints_ring() {
     let top = Gallery::pixel(&fb, (arc.x + arc.width / 2.0) as u32, (arc.y + 1.0) as u32);
     // The hollow centre carries no background — so the ring edge must differ from
     // the interior, proving a real (bordered) ring is drawn.
-    let centre = Gallery::pixel(&fb, (arc.x + arc.width / 2.0) as u32, (arc.y + arc.height / 2.0) as u32);
-    assert!(top.a > 0, "the spinner ring must paint an opaque border (got {top:?})");
-    assert!(top != centre, "the ring edge differs from the hollow centre (edge {top:?} centre {centre:?})");
+    let centre = Gallery::pixel(
+        &fb,
+        (arc.x + arc.width / 2.0) as u32,
+        (arc.y + arc.height / 2.0) as u32,
+    );
+    assert!(
+        top.a > 0,
+        "the spinner ring must paint an opaque border (got {top:?})"
+    );
+    assert!(
+        top != centre,
+        "the ring edge differs from the hollow centre (edge {top:?} centre {centre:?})"
+    );
 }
 
 /// Progress is inert: clicking it emits nothing (no interactive behaviour).
 #[test]
 fn progress_is_inert() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; } lq-progress { width: 200px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 16px; } lq-progress { width: 200px; }",
+    );
     g.mount("p", Box::new(Progress::new(50.0, 100.0)));
     g.relayout();
     let r = g.box_of(g.host.root_of("p").unwrap()).unwrap();
     g.left_click(r.x + r.width / 2.0, r.y + r.height / 2.0);
-    assert!(g.process().is_empty(), "a progress bar emits nothing on click");
+    assert!(
+        g.process().is_empty(),
+        "a progress bar emits nothing on click"
+    );
 }

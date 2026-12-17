@@ -954,10 +954,12 @@ fn escalate_if_saturated_promotes_when_grid_covered() {
         });
         damage.merge(&part);
     }
-    assert!(!damage.is_full(), "precondition: still partial after merges");
+    assert!(
+        !damage.is_full(),
+        "precondition: still partial after merges"
+    );
 
-    let escalated =
-        damage.escalate_if_saturated(grid_w, grid_h, DamageClass::UiPrimitive);
+    let escalated = damage.escalate_if_saturated(grid_w, grid_h, DamageClass::UiPrimitive);
     assert!(escalated, "full grid coverage must escalate to full-frame");
     assert!(damage.is_full());
     assert_eq!(damage.len(), (grid_w * grid_h) as usize);
@@ -977,7 +979,10 @@ fn escalate_if_saturated_ignores_duplicates() {
         });
     }
     let escalated = damage.escalate_if_saturated(2, 2, DamageClass::UiPrimitive);
-    assert!(!escalated, "duplicates must not be counted as full coverage");
+    assert!(
+        !escalated,
+        "duplicates must not be counted as full coverage"
+    );
     assert!(!damage.is_full());
     assert_eq!(damage.len(), 1, "dedup should collapse duplicates");
 }

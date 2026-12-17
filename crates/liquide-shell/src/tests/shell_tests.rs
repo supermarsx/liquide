@@ -340,11 +340,21 @@ fn shell_sync_dom_marks_selected_launcher_item() {
         })
         .collect();
     assert!(
-        !shell.desktop_dom.doc.get(items2[0]).unwrap().has_class("selected"),
+        !shell
+            .desktop_dom
+            .doc
+            .get(items2[0])
+            .unwrap()
+            .has_class("selected"),
         "after select_next the first item must no longer be selected"
     );
     assert!(
-        shell.desktop_dom.doc.get(items2[1]).unwrap().has_class("selected"),
+        shell
+            .desktop_dom
+            .doc
+            .get(items2[1])
+            .unwrap()
+            .has_class("selected"),
         "after select_next the second item must be selected"
     );
 }
@@ -361,12 +371,14 @@ fn shell_sync_dom_renders_launcher_empty_state_on_no_match() {
 
     let doc = &shell.desktop_dom.doc;
     let all = doc.descendants(doc.root());
-    let has_empty = all
-        .iter()
-        .any(|&n| doc.get(n).map_or(false, |node| node.tag_name() == "launcher-empty"));
-    let has_results = all
-        .iter()
-        .any(|&n| doc.get(n).map_or(false, |node| node.tag_name() == "launcher-results"));
+    let has_empty = all.iter().any(|&n| {
+        doc.get(n)
+            .map_or(false, |node| node.tag_name() == "launcher-empty")
+    });
+    let has_results = all.iter().any(|&n| {
+        doc.get(n)
+            .map_or(false, |node| node.tag_name() == "launcher-results")
+    });
     assert!(has_empty, "no-match query must render <launcher-empty>");
     assert!(
         !has_results,
@@ -376,7 +388,10 @@ fn shell_sync_dom_renders_launcher_empty_state_on_no_match() {
     // The empty node carries the no-results message including the query.
     let empty = all
         .iter()
-        .find(|&&n| doc.get(n).map_or(false, |node| node.tag_name() == "launcher-empty"))
+        .find(|&&n| {
+            doc.get(n)
+                .map_or(false, |node| node.tag_name() == "launcher-empty")
+        })
         .copied()
         .expect("launcher-empty node");
     let text_node = doc.children(empty)[0];
@@ -392,13 +407,15 @@ fn shell_sync_dom_renders_launcher_empty_state_on_no_match() {
     let doc = &shell.desktop_dom.doc;
     let all = doc.descendants(doc.root());
     assert!(
-        all.iter()
-            .any(|&n| doc.get(n).map_or(false, |node| node.tag_name() == "launcher-results")),
+        all.iter().any(|&n| doc
+            .get(n)
+            .map_or(false, |node| node.tag_name() == "launcher-results")),
         "a matching query must render <launcher-results>"
     );
     assert!(
-        !all.iter()
-            .any(|&n| doc.get(n).map_or(false, |node| node.tag_name() == "launcher-empty")),
+        !all.iter().any(|&n| doc
+            .get(n)
+            .map_or(false, |node| node.tag_name() == "launcher-empty")),
         "a matching query must NOT render <launcher-empty>"
     );
 }
@@ -456,23 +473,23 @@ fn shell_clock_tick_patches_text_in_place_without_rebuilding_statusbar() {
     let clock_item = shell.desktop_dom.doc.children(center_slot)[0];
     let clock_text = shell.desktop_dom.doc.children(clock_item)[0];
     assert_eq!(
-        shell.desktop_dom.doc.get(clock_text).unwrap().text_content(),
+        shell
+            .desktop_dom
+            .doc
+            .get(clock_text)
+            .unwrap()
+            .text_content(),
         Some("13:00")
     );
 
     // Advance to the next minute.
-    shell
-        .status_bar
-        .update_clock((13 * 3600 + 60) * 1_000_000);
+    shell.status_bar.update_clock((13 * 3600 + 60) * 1_000_000);
     shell.sync_dom();
 
     // The statusbar element, its children, the clock item and the clock text
     // node must all be the SAME nodes (in-place patch, not rebuild).
     assert_eq!(
-        shell
-            .desktop_dom
-            .doc
-            .get_element_by_id("shell-statusbar"),
+        shell.desktop_dom.doc.get_element_by_id("shell-statusbar"),
         Some(statusbar),
         "statusbar element must not be recreated by a clock tick"
     );
@@ -520,19 +537,17 @@ fn shell_statusbar_structural_change_still_rebuilds() {
     let before = shell.desktop_dom.doc.children(center_slot).len();
 
     // Add a custom center item → one more child → structural change.
-    shell
-        .status_bar
-        .add_item(liquide_statusbar::StatusBarItem {
-            id: "custom-extra".to_string(),
-            kind: liquide_statusbar::StatusBarItemKind::Custom {
-                plugin_id: "test".to_string(),
-                content: "EXTRA".to_string(),
-            },
-            slot: liquide_statusbar::StatusBarSlot::Center,
-            visible: true,
-            cached: false,
-            last_update_us: 0,
-        });
+    shell.status_bar.add_item(liquide_statusbar::StatusBarItem {
+        id: "custom-extra".to_string(),
+        kind: liquide_statusbar::StatusBarItemKind::Custom {
+            plugin_id: "test".to_string(),
+            content: "EXTRA".to_string(),
+        },
+        slot: liquide_statusbar::StatusBarSlot::Center,
+        visible: true,
+        cached: false,
+        last_update_us: 0,
+    });
     shell.sync_dom();
 
     // Re-fetch the center slot: a structural change rebuilds the statusbar
@@ -859,10 +874,7 @@ mod fg_text_input {
         let id = shell.open_window("W", Rect::new(200.0, 200.0, 400.0, 300.0));
         let _ = shell.set_focus(id);
 
-        shell.handle_platform_event(&type_key(
-            KeyCode::C,
-            Modifiers::from_bits(Modifiers::CTRL),
-        ));
+        shell.handle_platform_event(&type_key(KeyCode::C, Modifiers::from_bits(Modifiers::CTRL)));
 
         assert_eq!(
             shell.window_text_input(id),

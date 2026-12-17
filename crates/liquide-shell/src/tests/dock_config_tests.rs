@@ -93,8 +93,14 @@ fn dock_magnification_peak_is_nearest_item_and_falls_off() {
 
     // (b) Monotonic falloff: each step away from the peak is no larger than the
     // one before it (smooth taper), and the farthest item is ~1.0.
-    assert!(scales[2] > scales[3], "scale must fall off with distance: {scales:?}");
-    assert!(scales[3] >= scales[4] - 1e-3, "monotone falloff: {scales:?}");
+    assert!(
+        scales[2] > scales[3],
+        "scale must fall off with distance: {scales:?}"
+    );
+    assert!(
+        scales[3] >= scales[4] - 1e-3,
+        "monotone falloff: {scales:?}"
+    );
     let last = *scales.last().unwrap();
     assert!(
         (last - 1.0).abs() < 0.05,
@@ -119,7 +125,10 @@ fn dock_magnification_peak_follows_the_cursor() {
     let peak_b = peak_index(&scales_b);
 
     assert_eq!(peak_a, 1, "peak under item 1");
-    assert_eq!(peak_b, 4, "peak moved to item 4 with the cursor: {scales_b:?}");
+    assert_eq!(
+        peak_b, 4,
+        "peak moved to item 4 with the cursor: {scales_b:?}"
+    );
     assert_ne!(
         peak_a, peak_b,
         "the magnification peak must FOLLOW the cursor, not stay fixed"
@@ -134,7 +143,10 @@ fn dock_magnification_resets_to_one_off_dock() {
     move_mouse(&mut shell, centers[2], cy);
     shell.sync_dom();
     let on = dock_item_scales(&shell);
-    assert!(on[2] > 1.2, "item under cursor is magnified on-dock: {on:?}");
+    assert!(
+        on[2] > 1.2,
+        "item under cursor is magnified on-dock: {on:?}"
+    );
 
     // Move the cursor far from the dock (top-left corner) → all reset to 1.0.
     move_mouse(&mut shell, 4.0, 4.0);
@@ -211,9 +223,9 @@ fn dock_css_renders_dark_styled_material_post_cascade_fix() {
     // macos_dark dock material is DARK (low RGB) and TRANSLUCENT (alpha < 255):
     // `--dock-bg`/glass-tint = rgba(40,40,42,0.45). Prove at least one such
     // material renders in the dock band.
-    let dark_translucent = mats.iter().any(|(c, _)| {
-        c.r < 90 && c.g < 90 && c.b < 90 && c.a > 10 && c.a < 250
-    });
+    let dark_translucent = mats
+        .iter()
+        .any(|(c, _)| c.r < 90 && c.g < 90 && c.b < 90 && c.a > 10 && c.a < 250);
     assert!(
         dark_translucent,
         "dock must render a DARK translucent material (macos_dark glass tint); got {mats:?}"
@@ -296,7 +308,10 @@ fn dock_honors_non_default_position_and_size() {
         (bounds.width - 96.0).abs() < 0.5,
         "left dock should be 96px wide: {bounds:?}"
     );
-    assert!(bounds.x < 1.0, "left dock anchors at the left edge: {bounds:?}");
+    assert!(
+        bounds.x < 1.0,
+        "left dock anchors at the left edge: {bounds:?}"
+    );
 
     // ...and the work area now reserves HORIZONTAL space (width shrinks by the
     // dock width) and shifts its x past the dock, not vertical space.

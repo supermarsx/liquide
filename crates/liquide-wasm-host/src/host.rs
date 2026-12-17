@@ -16,8 +16,8 @@ use wasmtime::{
 };
 
 use crate::{
-    APPLY_ACTION_EXPORT, AppWidgetAction, AppWidgetModel, HOST_MODULE, MEMORY_EXPORT, RENDER_EXPORT,
-    Result, WasmHostApi, WasmHostError, WasmSandboxConfig,
+    APPLY_ACTION_EXPORT, AppWidgetAction, AppWidgetModel, HOST_MODULE, MEMORY_EXPORT,
+    RENDER_EXPORT, Result, WasmHostApi, WasmHostError, WasmSandboxConfig,
 };
 
 /// Per-`Store` state. Holds the `StoreLimits` (consulted by the
@@ -56,10 +56,8 @@ impl WasmHost {
         // Wall-clock bound: a watchdog will bump the epoch on deadline.
         cfg.epoch_interruption(true);
 
-        let engine =
-            Engine::new(&cfg).map_err(|e| WasmHostError::Load(format!("engine: {e}")))?;
-        let module =
-            Module::new(&engine, wasm).map_err(|e| WasmHostError::Load(e.to_string()))?;
+        let engine = Engine::new(&cfg).map_err(|e| WasmHostError::Load(format!("engine: {e}")))?;
+        let module = Module::new(&engine, wasm).map_err(|e| WasmHostError::Load(e.to_string()))?;
 
         Ok(Self {
             engine,

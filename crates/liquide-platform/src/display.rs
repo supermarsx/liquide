@@ -54,7 +54,9 @@ pub trait DisplayBackend: Send {
 
     /// Find the monitor that contains the virtual-screen point, if any.
     fn monitor_at_point(&self, point: Point) -> Option<MonitorInfo> {
-        self.monitors().into_iter().find(|m| m.contains_point(point))
+        self.monitors()
+            .into_iter()
+            .find(|m| m.contains_point(point))
     }
 
     /// Find the monitor containing the point, falling back to the nearest
@@ -273,7 +275,10 @@ mod helper_tests {
     #[test]
     fn work_area_lookup() {
         let b = dual();
-        assert_eq!(b.work_area_of(1), Some(Rect::new(0.0, 40.0, 1920.0, 1040.0)));
+        assert_eq!(
+            b.work_area_of(1),
+            Some(Rect::new(0.0, 40.0, 1920.0, 1040.0))
+        );
         assert_eq!(
             b.work_area_of(2),
             Some(Rect::new(1920.0, 40.0, 1920.0, 1040.0))
@@ -325,6 +330,9 @@ mod helper_tests {
     #[test]
     fn move_rect_to_unknown_monitor_is_none() {
         let b = dual();
-        assert!(b.move_rect_to_monitor(Rect::new(0.0, 0.0, 10.0, 10.0), 99).is_none());
+        assert!(
+            b.move_rect_to_monitor(Rect::new(0.0, 0.0, 10.0, 10.0), 99)
+                .is_none()
+        );
     }
 }

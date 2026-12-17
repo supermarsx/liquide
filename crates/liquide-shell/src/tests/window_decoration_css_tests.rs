@@ -92,7 +92,16 @@ fn decoration_renders_as_dom_subtree() {
     let id = window_id(&shell).0;
     let doc = &shell.desktop_dom.doc;
 
-    for suffix in ["", "-titlebar", "-title", "-buttons", "-close", "-max", "-min", "-pin"] {
+    for suffix in [
+        "",
+        "-titlebar",
+        "-title",
+        "-buttons",
+        "-close",
+        "-max",
+        "-min",
+        "-pin",
+    ] {
         let el = format!("window-deco-{id}{suffix}");
         assert!(
             doc.get_element_by_id(&el).is_some(),
@@ -428,9 +437,8 @@ fn emitted_button_rects_match_the_css_laid_out_boxes() {
         ("min", rects.minimize),
         ("pin", rects.always_on_top),
     ] {
-        let css_rect = css_rect.unwrap_or_else(|| {
-            panic!("{suffix} button_rect must be populated from CSS, not None")
-        });
+        let css_rect = css_rect
+            .unwrap_or_else(|| panic!("{suffix} button_rect must be populated from CSS, not None"));
         let hit_box = shell
             .window_button_bounds_from_css(wid, suffix)
             .unwrap_or_else(|| panic!("{suffix} must have a laid-out CSS hit box"));
@@ -603,7 +611,9 @@ fn titlebar_handle_drag_moves_window_by_delta() {
     let mut shell = windowed_shell();
     let wid = window_id(&shell);
     let start = shell.windows[&wid].bounds;
-    let tb = shell.window_titlebar_bounds_from_css(wid).expect("titlebar box");
+    let tb = shell
+        .window_titlebar_bounds_from_css(wid)
+        .expect("titlebar box");
 
     // A point on the titlebar, RIGHT of the macOS LEFT traffic-light cluster (the
     // draggable title-region handle). The buttons now sit at the LEFT edge
@@ -686,7 +696,9 @@ fn drag_handle_is_css_titlebar_minus_buttons() {
     // Baseline: the gap just RIGHT of the rightmost button of the LEFT cluster
     // (the pin, order 4) is a drag handle. The macOS traffic lights sit at the
     // LEFT edge (t172-e2), so the draggable title region is to their RIGHT.
-    let pin_before = shell.window_button_bounds_from_css(wid, "pin").expect("pin box");
+    let pin_before = shell
+        .window_button_bounds_from_css(wid, "pin")
+        .expect("pin box");
     let probe_y = pin_before.y + pin_before.height / 2.0;
     let probe_x = pin_before.x + pin_before.width + 6.0; // just right of the narrow cluster
     assert_eq!(
@@ -703,7 +715,9 @@ fn drag_handle_is_css_titlebar_minus_buttons() {
     );
     let _ = shell.build_scene();
 
-    let pin_after = shell.window_button_bounds_from_css(wid, "pin").expect("pin box after");
+    let pin_after = shell
+        .window_button_bounds_from_css(wid, "pin")
+        .expect("pin box after");
     assert!(
         pin_after.width - pin_before.width > 10.0,
         "the override must widen the pin button (before {pin_before:?}, after {pin_after:?})"
@@ -843,7 +857,9 @@ const NIGHT_CSS: &str = include_str!("../../../../assets/themes/night.css");
 /// resolution — the shipped theme files use literal values, the same way the
 /// `ShellTheme` resolver parses them).
 fn engine_for(css: &str) -> ThemeEngine {
-    let stylesheet = ThemeParser::new().parse_str(css).expect("theme css must parse");
+    let stylesheet = ThemeParser::new()
+        .parse_str(css)
+        .expect("theme css must parse");
     ThemeEngine::new(stylesheet)
 }
 
@@ -899,8 +915,8 @@ fn non_window_surfaces_keep_their_shadows() {
     );
 
     let night = engine_for(NIGHT_CSS);
-    let dialog_alpha = box_shadow_alpha(&night, "dialog")
-        .expect("night dialog must specify a box-shadow");
+    let dialog_alpha =
+        box_shadow_alpha(&night, "dialog").expect("night dialog must specify a box-shadow");
     assert!(
         dialog_alpha > 0,
         "the night dialog must keep a visible (opaque) shadow, got alpha \

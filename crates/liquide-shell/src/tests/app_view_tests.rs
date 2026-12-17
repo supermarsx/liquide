@@ -58,7 +58,8 @@ impl AppContentProvider for FakeApp {
         let s = self.state.lock().unwrap();
         let mut view = AppContentView::new(ContentKind::List);
         view.title = Some("FakeApp".to_string());
-        view.rows.push(ContentRow::plain(format!("typed:{}", s.buffer)));
+        view.rows
+            .push(ContentRow::plain(format!("typed:{}", s.buffer)));
         view
     }
 }
@@ -120,8 +121,14 @@ fn registered_app_view_paints_real_content_not_placeholder() {
 
     let texts = scene_texts(&mut shell);
     // The app's real content (title + row) is painted...
-    assert!(texts.iter().any(|t| t == "FakeApp"), "title missing: {texts:?}");
-    assert!(texts.iter().any(|t| t == "typed:"), "row missing: {texts:?}");
+    assert!(
+        texts.iter().any(|t| t == "FakeApp"),
+        "title missing: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t == "typed:"),
+        "row missing: {texts:?}"
+    );
     // ...and the hard-coded terminal placeholder ("user@liquide:~$") is NOT.
     assert!(
         !texts.iter().any(|t| t.contains("user@liquide")),
@@ -147,7 +154,10 @@ fn typing_reaches_registered_app_model_and_repaints() {
 
     // The new text is painted from the app's content view.
     let texts = scene_texts(&mut shell);
-    assert!(texts.iter().any(|t| t == "typed:hi"), "repaint missing: {texts:?}");
+    assert!(
+        texts.iter().any(|t| t == "typed:hi"),
+        "repaint missing: {texts:?}"
+    );
 }
 
 #[test]
@@ -163,7 +173,11 @@ fn non_printable_keys_reach_registered_app() {
     }
     assert_eq!(
         state.lock().unwrap().keys,
-        vec!["Enter".to_string(), "Backspace".to_string(), "ArrowLeft".to_string()]
+        vec![
+            "Enter".to_string(),
+            "Backspace".to_string(),
+            "ArrowLeft".to_string()
+        ]
     );
 }
 
@@ -171,7 +185,10 @@ fn non_printable_keys_reach_registered_app() {
 fn close_window_drops_app_view() {
     let mut shell = Shell::new(1280.0, 720.0);
     let id = shell.open_fixture_app_window("com.liquide.terminal");
-    shell.register_app_view(id, Box::new(FakeApp::new(Arc::new(Mutex::new(FakeAppState::default())))));
+    shell.register_app_view(
+        id,
+        Box::new(FakeApp::new(Arc::new(Mutex::new(FakeAppState::default())))),
+    );
     assert!(shell.has_app_view(id));
     let _ = shell.close_window(id);
     assert!(!shell.has_app_view(WindowId(id.0)));
@@ -183,15 +200,22 @@ fn factory_constructs_and_registers_on_open() {
     // Install a host factory that backs exactly one id with a FakeApp.
     shell.set_app_view_factory(Box::new(|app_id| {
         if app_id == "com.liquide.terminal" {
-            Some(Box::new(FakeApp::new(Arc::new(Mutex::new(FakeAppState::default()))))
-                as Box<dyn AppView>)
+            Some(
+                Box::new(FakeApp::new(Arc::new(Mutex::new(FakeAppState::default()))))
+                    as Box<dyn AppView>,
+            )
         } else {
             None
         }
     }));
     // Opening the backed app constructs + registers the view automatically.
-    let id = shell.open_app_window("com.liquide.terminal").expect("real view opened");
-    assert!(shell.has_app_view(id), "factory should auto-register on open");
+    let id = shell
+        .open_app_window("com.liquide.terminal")
+        .expect("real view opened");
+    assert!(
+        shell.has_app_view(id),
+        "factory should auto-register on open"
+    );
     // An unbacked app must not produce either a window or a running marker.
     let before = shell.windows.len();
     assert!(shell.open_app_window("com.liquide.browser").is_none());
@@ -209,7 +233,13 @@ fn denied_app_launch_never_calls_factory_or_adds_window() {
     shell.set_app_view_factory(Box::new(|_| panic!("denied launch called factory")));
     assert!(shell.open_app_window(id).is_none());
     assert!(shell.windows.is_empty());
-    assert!(!shell.dock.items().iter().any(|item| item.app_id == id && item.running_window_count > 0));
+    assert!(
+        !shell
+            .dock
+            .items()
+            .iter()
+            .any(|item| item.app_id == id && item.running_window_count > 0)
+    );
 }
 
 #[test]

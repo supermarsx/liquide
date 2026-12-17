@@ -576,12 +576,7 @@ impl Shell {
             let scale = scales.get(i).copied().unwrap_or(1.0);
             // 4 decimals: smooth motion without thrashing the changed-check.
             let value = format!("scale({scale:.4})");
-            Self::set_inline_style_if_changed(
-                &mut self.desktop_dom.doc,
-                item,
-                "transform",
-                &value,
-            );
+            Self::set_inline_style_if_changed(&mut self.desktop_dom.doc, item, "transform", &value);
         }
     }
 
@@ -655,8 +650,19 @@ impl Shell {
         // of the center header or leaving invisible click targets.
         if let Some(area) = self.desktop_dom.doc.get_element_by_id("notification-area") {
             if self.notification_center_open() {
-                Self::set_inline_style_if_changed(&mut self.desktop_dom.doc, area, "display", "none");
-            } else if self.desktop_dom.doc.get_inline_style(area, "display").as_deref() == Some("none") {
+                Self::set_inline_style_if_changed(
+                    &mut self.desktop_dom.doc,
+                    area,
+                    "display",
+                    "none",
+                );
+            } else if self
+                .desktop_dom
+                .doc
+                .get_inline_style(area, "display")
+                .as_deref()
+                == Some("none")
+            {
                 self.desktop_dom.doc.remove_inline_style(area, "display");
             }
         }
@@ -954,8 +960,7 @@ impl Shell {
                 .collect();
             // Fold the selected index into the hash so moving the keyboard
             // selection (which only flips a `.selected` class) re-renders.
-            let state_hash =
-                template_state_hash(&(self.launcher.query(), selected, &result_state));
+            let state_hash = template_state_hash(&(self.launcher.query(), selected, &result_state));
             ctx.set("state_hash", &state_hash);
 
             if let Some(html) = self.template_registry.render("launcher", &ctx) {
@@ -1068,7 +1073,8 @@ impl Shell {
             // Position the context menu at the right-click location, clamped to screen.
             let ctx_x = self.context_menu_pos.x;
             let ctx_y = self.context_menu_pos.y;
-            let menu_h = self.menu_padding() * 2.0 + ctx_items.len() as f32 * self.menu_item_height();
+            let menu_h =
+                self.menu_padding() * 2.0 + ctx_items.len() as f32 * self.menu_item_height();
             let clamped_x = ctx_x
                 .min(self.screen_rect.width - self.context_menu_width() - 4.0)
                 .max(0.0);
@@ -1107,9 +1113,7 @@ impl Shell {
             };
             // The default/primary button gets the `primary` accent. Clamp the
             // canonical default index into range (falls back to the last button).
-            let primary_idx = content
-                .default_button
-                .min(labels.len().saturating_sub(1));
+            let primary_idx = content.default_button.min(labels.len().saturating_sub(1));
             let buttons: Vec<TemplateContext> = labels
                 .iter()
                 .enumerate()
@@ -1572,8 +1576,7 @@ impl Shell {
                 || !self.app_widget_hosts.contains_key(&st.id);
             if needs_mount {
                 // Tear down any previous host subtree + host state for this window.
-                let children: Vec<NodeId> =
-                    self.desktop_dom.doc.children(host_node).to_vec();
+                let children: Vec<NodeId> = self.desktop_dom.doc.children(host_node).to_vec();
                 for child in children {
                     self.desktop_dom.doc.remove_child(host_node, child);
                     self.desktop_dom.doc.destroy_node(child);
@@ -1605,7 +1608,9 @@ impl Shell {
                 self.desktop_dom
                     .doc
                     .set_id(body, &format!("app-content-body-{}", st.id.0));
-                self.desktop_dom.doc.set_inline_style(body, "display", "flex");
+                self.desktop_dom
+                    .doc
+                    .set_inline_style(body, "display", "flex");
                 self.desktop_dom
                     .doc
                     .set_inline_style(body, "flex-direction", "column");
@@ -1613,7 +1618,9 @@ impl Shell {
                     .doc
                     .set_inline_style(body, "align-items", "stretch");
                 self.desktop_dom.doc.set_inline_style(body, "width", "100%");
-                self.desktop_dom.doc.set_inline_style(body, "height", "100%");
+                self.desktop_dom
+                    .doc
+                    .set_inline_style(body, "height", "100%");
                 self.desktop_dom.doc.append_child(host_node, body);
 
                 let mut host = liquide_widgets::WidgetHost::new();
@@ -1692,15 +1699,13 @@ impl Shell {
             // 1. Drain queued pointer events against the behaviors (this also
             //    re-renders any widget whose own interaction state changed, e.g. a
             //    checkbox flipping `:checked`).
-            let mut actions =
-                host.process_pending(&mut self.desktop_dom.doc, &hit_test);
+            let mut actions = host.process_pending(&mut self.desktop_dom.doc, &hit_test);
 
             // 2. Route the focused widget's keyboard, when this is the focused
             //    window and a widget owns DOM focus.
             if self.focus.focused() == Some(wid) {
                 for key in std::mem::take(&mut self.pending_widget_keys) {
-                    let mut k =
-                        host.on_keyboard(key, &mut self.desktop_dom.doc, &hit_test);
+                    let mut k = host.on_keyboard(key, &mut self.desktop_dom.doc, &hit_test);
                     actions.append(&mut k);
                 }
             }
@@ -1714,17 +1719,13 @@ impl Shell {
                     // by the target widget's family.
                     let mut model = view.widget_model();
                     for action in &actions {
-                        let app_key =
-                            crate::app_widgets::strip_widget_id(wid.0, &action.widget);
+                        let app_key = crate::app_widgets::strip_widget_id(wid.0, &action.widget);
                         let model_widget = model
                             .as_mut()
                             .and_then(|m| m.find_mut(&app_key))
                             .map(|w| &*w);
-                        let translated = crate::app_widgets::translate_action(
-                            &app_key,
-                            model_widget,
-                            action,
-                        );
+                        let translated =
+                            crate::app_widgets::translate_action(&app_key, model_widget, action);
                         if view.apply_action(&translated) {
                             this_window_changed = true;
                             // Reconcile: re-render the acted widget from its host
@@ -2171,8 +2172,12 @@ impl Shell {
             (NodeData::Text(x), NodeData::Text(y)) => x == y,
             (NodeData::Comment(x), NodeData::Comment(y)) => x == y,
             (
-                NodeData::Image { src: s1, alt: a1, .. },
-                NodeData::Image { src: s2, alt: a2, .. },
+                NodeData::Image {
+                    src: s1, alt: a1, ..
+                },
+                NodeData::Image {
+                    src: s2, alt: a2, ..
+                },
             ) => s1 == s2 && a1 == a2,
             (NodeData::Surface { surface_id: x }, NodeData::Surface { surface_id: y }) => x == y,
             _ => std::mem::discriminant(a) == std::mem::discriminant(b),
@@ -2340,7 +2345,6 @@ impl Shell {
         // (Use element_id as cache key isn't 1:1 with template name, but the
         // apply_overlay caller passes matching names.)
     }
-
 }
 
 #[cfg(test)]
@@ -2464,9 +2468,7 @@ mod statusbar_clock_paint_only_tests {
         let mut shell = Shell::new(1920.0, 1080.0);
 
         // 12:00 (UTC, %H:%M → "12:00", a fixed 5-char width).
-        shell
-            .status_bar
-            .update_clock(12 * 3600 * 1_000_000);
+        shell.status_bar.update_clock(12 * 3600 * 1_000_000);
         shell.sync_statusbar_template();
 
         let clock_txt = clock_text_node(&shell);
@@ -2477,9 +2479,7 @@ mod statusbar_clock_paint_only_tests {
         clear_dirty(&mut shell, &[clock_txt, center_slot]);
 
         // Tick to 12:01 — same fixed-width "HH:MM" shape.
-        shell
-            .status_bar
-            .update_clock((12 * 3600 + 60) * 1_000_000);
+        shell.status_bar.update_clock((12 * 3600 + 60) * 1_000_000);
         shell.sync_statusbar_template();
 
         // Subtree NOT rebuilt: same text node + same center slot identity.
@@ -2538,8 +2538,8 @@ mod statusbar_clock_paint_only_tests {
         shell.status_bar.update_notification_count(0);
         shell.sync_statusbar_template();
 
-        let notif = element_by_id(&shell, "notifications")
-            .expect("notification indicator must be mounted");
+        let notif =
+            element_by_id(&shell, "notifications").expect("notification indicator must be mounted");
         let notif_txt = *shell
             .desktop_dom
             .doc
@@ -2607,7 +2607,10 @@ mod statusbar_clock_paint_only_tests {
         shell.sync_statusbar_template();
 
         let clock_txt_after = clock_text_node(&shell);
-        assert_eq!(text_of(&shell, clock_txt_after).as_deref(), Some("12:30:00"));
+        assert_eq!(
+            text_of(&shell, clock_txt_after).as_deref(),
+            Some("12:30:00")
+        );
         assert!(
             shell
                 .desktop_dom
@@ -2652,7 +2655,10 @@ mod statusbar_clock_paint_only_tests {
         );
 
         // Visible text unaffected by the marker.
-        assert_eq!(text_of(&shell, clock_text_node(&shell)).as_deref(), Some("09:00"));
+        assert_eq!(
+            text_of(&shell, clock_text_node(&shell)).as_deref(),
+            Some("09:00")
+        );
     }
 }
 

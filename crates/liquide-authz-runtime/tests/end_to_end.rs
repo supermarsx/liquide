@@ -34,7 +34,10 @@ fn temp_audit_path(tag: &str) -> std::path::PathBuf {
 #[test]
 fn enforce_grant_and_deny_audits_in_memory_and_to_file_then_read_back() {
     let path = temp_audit_path("grant-deny");
-    assert!(!path.exists(), "audit file must not exist before any decision");
+    assert!(
+        !path.exists(),
+        "audit file must not exist before any decision"
+    );
 
     // Production constructor: real append-only file sink + Checkpoint A catalog.
     let config = AuditSinkConfig::with_path(path.clone());
@@ -71,7 +74,11 @@ fn enforce_grant_and_deny_audits_in_memory_and_to_file_then_read_back() {
 
     // Every audit event is an Authorization-category record; the catalog key
     // flows through as the event id.
-    assert!(events.iter().all(|e| e.category == EventCategory::Authorization));
+    assert!(
+        events
+            .iter()
+            .all(|e| e.category == EventCategory::Authorization)
+    );
 
     let grant_event = &events[0];
     assert_eq!(grant_event.event_id, "power.suspend");

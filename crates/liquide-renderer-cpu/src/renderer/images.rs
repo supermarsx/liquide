@@ -3,8 +3,8 @@
 use liquide_compositor::framebuffer::FrameBuffer;
 use liquide_compositor::geometry::Rect;
 use liquide_compositor::pixel::{BlendMode, Color, PixelFormat};
-use std::sync::{Arc, Weak};
 use liquide_compositor::scene::{BackgroundRepeat, FlatNode, SceneNodeKind};
+use std::sync::{Arc, Weak};
 
 use crate::rasterizer;
 
@@ -16,7 +16,10 @@ type PixelWindow = (u32, u32, u32, u32);
 
 /// Partition the part of `requested` not already sampled into at most four
 /// disjoint pixel rectangles; an empty rectangle is a no-op.
-fn missing_wallpaper_samples(requested: PixelWindow, cached: Option<PixelWindow>) -> [PixelWindow; 4] {
+fn missing_wallpaper_samples(
+    requested: PixelWindow,
+    cached: Option<PixelWindow>,
+) -> [PixelWindow; 4] {
     let empty = (0, 0, 0, 0);
     let Some((l, t, r, b)) = cached else {
         return [requested, empty, empty, empty];
@@ -284,7 +287,14 @@ impl SoftwareRenderer {
                             let src = Rect::new(0.0, 0.0, tw, th);
                             match background.repeat {
                                 BackgroundRepeat::NoRepeat => {
-                                    self.draw_large_image(fb, texture_key, &texture, src, img_rect, opacity);
+                                    self.draw_large_image(
+                                        fb,
+                                        texture_key,
+                                        &texture,
+                                        src,
+                                        img_rect,
+                                        opacity,
+                                    );
                                 }
                                 BackgroundRepeat::Repeat
                                 | BackgroundRepeat::Space
@@ -1005,9 +1015,7 @@ impl SoftwareRenderer {
             BorderImageRepeat::Stretch => {
                 self.draw_scaled_texture(fb, texture, src, dst, opacity);
             }
-            BorderImageRepeat::Repeat
-            | BorderImageRepeat::Round
-            | BorderImageRepeat::Space => {
+            BorderImageRepeat::Repeat | BorderImageRepeat::Round | BorderImageRepeat::Space => {
                 // Natural tile size in destination space: the source slice keeps
                 // its aspect along the tiling axis, the cross axis fills the edge.
                 if horizontal {
@@ -1096,12 +1104,9 @@ impl SoftwareRenderer {
             return;
         }
 
-        let matching = self
-            .wallpaper_samples
-            .as_ref()
-            .is_some_and(|cached| {
-                cached.texture_key == texture_key && cached.matches(texture, src, dst, fb)
-            });
+        let matching = self.wallpaper_samples.as_ref().is_some_and(|cached| {
+            cached.texture_key == texture_key && cached.matches(texture, src, dst, fb)
+        });
         if !matching {
             // Animated/replaced/resize-changing images take the ordinary path
             // until the very same source and geometry have been rendered again.
@@ -1124,9 +1129,10 @@ impl SoftwareRenderer {
             .samples
             .get_or_insert_with(|| FrameBuffer::new(fb.width, fb.height, fb.format));
         let x = x0 as usize * 4..x1 as usize * 4;
-        if !cached.coverage.is_some_and(|(l, t, r, b)| {
-            x0 >= l && y0 >= t && x1 <= r && y1 <= b
-        }) {
+        if !cached
+            .coverage
+            .is_some_and(|(l, t, r, b)| x0 >= l && y0 >= t && x1 <= r && y1 <= b)
+        {
             // Sample only newly exposed strips on scissor motion. Clearing
             // them to transparent black makes SrcOver yield the exact
             // premultiplied source, including images with translucent pixels.
@@ -1418,7 +1424,10 @@ mod tests {
                 let entry = renderer.wallpaper_samples.as_ref().unwrap();
                 assert!(entry.matches(texture, src, dst, &cached));
                 if index == 0 || index == 4 {
-                    assert!(entry.samples.is_none(), "a new source must not allocate a sample");
+                    assert!(
+                        entry.samples.is_none(),
+                        "a new source must not allocate a sample"
+                    );
                     first_ptr = None;
                 } else {
                     let ptr = entry.samples.as_ref().unwrap().pixels().as_ptr();
@@ -1456,14 +1465,28 @@ mod tests {
         // be reused. The first draw on the new geometry makes no allocation.
         renderer.draw_large_image(&mut fb, 42, &texture, src, dst, 1.0);
         renderer.draw_large_image(&mut fb, 42, &texture, src, dst, 1.0);
-        assert!(renderer.wallpaper_samples.as_ref().unwrap().samples.is_some());
+        assert!(
+            renderer
+                .wallpaper_samples
+                .as_ref()
+                .unwrap()
+                .samples
+                .is_some()
+        );
         let mut fb = FrameBuffer::new(1288, 728, PixelFormat::Bgra8);
         let mut legacy = FrameBuffer::new(1288, 728, PixelFormat::Bgra8);
         let dst = Rect::new(0.0, 0.0, 1288.0, 728.0);
         renderer.draw_large_image(&mut fb, 42, &texture, src, dst, 1.0);
         renderer.draw_scaled_texture(&mut legacy, &texture, src, dst, 1.0);
         rasterizer::set_write_scissor(old_scissor);
-        assert!(renderer.wallpaper_samples.as_ref().unwrap().samples.is_none());
+        assert!(
+            renderer
+                .wallpaper_samples
+                .as_ref()
+                .unwrap()
+                .samples
+                .is_none()
+        );
         assert_eq!(fb.pixels(), legacy.pixels());
     }
 
@@ -1920,7 +1943,11 @@ mod tests {
             .unwrap();
 
         // Center is painted (opaque white texel).
-        assert_eq!(fb.get_pixel(20, 10).a, 255, "contain fills the centered area");
+        assert_eq!(
+            fb.get_pixel(20, 10).a,
+            255,
+            "contain fills the centered area"
+        );
         // The left/right letterbox bands are uncovered (transparent) — contain
         // never stretches to fill the wide box.
         assert_eq!(
@@ -2256,7 +2283,10 @@ mod tests {
         let node = background_node(
             401,
             BackgroundRepeat::Space,
-            BackgroundSize::Explicit { width: 4.0, height: 4.0 },
+            BackgroundSize::Explicit {
+                width: 4.0,
+                height: 4.0,
+            },
             Rect::new(0.0, 0.0, 15.0, 4.0),
         );
         let mut fb = FrameBuffer::new(15, 4, PixelFormat::Bgra8);
@@ -2266,7 +2296,9 @@ mod tests {
         // First tile flush at x=0 painted.
         assert_eq!(fb.get_pixel(0, 1).a, 255, "space: first tile flush-left");
         // There must be at least one fully-unpainted (gap) column between tiles.
-        let gap_cols = (0..15).filter(|&x| (0..4).all(|y| fb.get_pixel(x, y).a == 0)).count();
+        let gap_cols = (0..15)
+            .filter(|&x| (0..4).all(|y| fb.get_pixel(x, y).a == 0))
+            .count();
         assert!(
             gap_cols > 0,
             "background-repeat: space must leave gap columns between tiles (found {gap_cols})"
@@ -2282,22 +2314,35 @@ mod tests {
             background_node(
                 402,
                 rep,
-                BackgroundSize::Explicit { width: 4.0, height: 4.0 },
+                BackgroundSize::Explicit {
+                    width: 4.0,
+                    height: 4.0,
+                },
                 Rect::new(0.0, 0.0, 15.0, 4.0),
             )
         };
         let mut rep_fb = FrameBuffer::new(15, 4, PixelFormat::Bgra8);
-        r.render(std::slice::from_ref(&mk(BackgroundRepeat::Repeat)), &mut rep_fb, &full_damage())
-            .unwrap();
+        r.render(
+            std::slice::from_ref(&mk(BackgroundRepeat::Repeat)),
+            &mut rep_fb,
+            &full_damage(),
+        )
+        .unwrap();
         let mut space_fb = FrameBuffer::new(15, 4, PixelFormat::Bgra8);
-        r.render(std::slice::from_ref(&mk(BackgroundRepeat::Space)), &mut space_fb, &full_damage())
-            .unwrap();
+        r.render(
+            std::slice::from_ref(&mk(BackgroundRepeat::Space)),
+            &mut space_fb,
+            &full_damage(),
+        )
+        .unwrap();
         assert_ne!(
             rep_fb.pixels(),
             space_fb.pixels(),
             "space must differ from plain repeat (gaps)"
         );
-        let rep_gaps = (0..15).filter(|&x| (0..4).all(|y| rep_fb.get_pixel(x, y).a == 0)).count();
+        let rep_gaps = (0..15)
+            .filter(|&x| (0..4).all(|y| rep_fb.get_pixel(x, y).a == 0))
+            .count();
         assert_eq!(rep_gaps, 0, "plain repeat must leave no gaps");
     }
 
@@ -2313,7 +2358,10 @@ mod tests {
         let node = background_node(
             403,
             BackgroundRepeat::Round,
-            BackgroundSize::Explicit { width: 4.0, height: 4.0 },
+            BackgroundSize::Explicit {
+                width: 4.0,
+                height: 4.0,
+            },
             Rect::new(0.0, 0.0, 18.0, 4.0),
         );
         let mut fb = FrameBuffer::new(18, 4, PixelFormat::Bgra8);
@@ -2323,7 +2371,9 @@ mod tests {
         for x in [0u32, 8, 17] {
             assert_eq!(fb.get_pixel(x, 1).a, 255, "round must fully cover x={x}");
         }
-        let gap_cols = (0..18).filter(|&x| (0..4).all(|y| fb.get_pixel(x, y).a == 0)).count();
+        let gap_cols = (0..18)
+            .filter(|&x| (0..4).all(|y| fb.get_pixel(x, y).a == 0))
+            .count();
         assert_eq!(gap_cols, 0, "round leaves no gaps (whole-tile fit)");
     }
 
@@ -2332,7 +2382,10 @@ mod tests {
         // 20 / 6 = 3.33 → nearest whole count is 3, each tile resized to ~6.67px.
         let (size, count) = SoftwareRenderer::round_axis(20.0, 6.0);
         assert_eq!(count, 3);
-        assert!((size * count as f32 - 20.0).abs() < 1e-3, "tiles fill exactly: {size}");
+        assert!(
+            (size * count as f32 - 20.0).abs() < 1e-3,
+            "tiles fill exactly: {size}"
+        );
         // 22 / 4 = 5.5 → rounds up to 6 (round-half-away-from-zero), exact fit.
         let (size6, count6) = SoftwareRenderer::round_axis(22.0, 4.0);
         assert_eq!(count6, 6);
@@ -2420,15 +2473,30 @@ mod tests {
         // Corners carry their distinct source texel colours (corners are NOT
         // stretched away — they occupy the 6px corner boxes).
         let tl = fb.get_pixel(1, 1);
-        assert_eq!((tl.r, tl.g, tl.b), (255, 0, 0), "TL corner = red, got {tl:?}");
+        assert_eq!(
+            (tl.r, tl.g, tl.b),
+            (255, 0, 0),
+            "TL corner = red, got {tl:?}"
+        );
         let tr = fb.get_pixel(28, 1);
-        assert_eq!((tr.r, tr.g, tr.b), (0, 255, 0), "TR corner = green, got {tr:?}");
+        assert_eq!(
+            (tr.r, tr.g, tr.b),
+            (0, 255, 0),
+            "TR corner = green, got {tr:?}"
+        );
         let bl = fb.get_pixel(1, 28);
-        assert_eq!((bl.r, bl.g, bl.b), (0, 0, 255), "BL corner = blue, got {bl:?}");
+        assert_eq!(
+            (bl.r, bl.g, bl.b),
+            (0, 0, 255),
+            "BL corner = blue, got {bl:?}"
+        );
 
         // The CENTER is NOT filled (no fill keyword) → transparent.
         let center = fb.get_pixel(15, 15);
-        assert_eq!(center.a, 0, "border-image center must stay unfilled, got {center:?}");
+        assert_eq!(
+            center.a, 0,
+            "border-image center must stay unfilled, got {center:?}"
+        );
     }
 
     #[test]
@@ -2463,6 +2531,9 @@ mod tests {
         // Stretch puts white (center texel, bilinearly mixed) in the middle;
         // 9-slice leaves the middle transparent.
         assert_eq!(sliced.get_pixel(15, 15).a, 0);
-        assert!(stretched.get_pixel(15, 15).a > 0, "stretch fills the middle");
+        assert!(
+            stretched.get_pixel(15, 15).a > 0,
+            "stretch fills the middle"
+        );
     }
 }

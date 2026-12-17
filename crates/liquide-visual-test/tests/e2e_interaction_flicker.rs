@@ -59,9 +59,7 @@
 use liquide_input::keyboard::{KeyCode, Modifiers};
 use liquide_input::mouse::MouseButton;
 use liquide_visual_test::diff::{DiffOptions, diff_frames};
-use liquide_visual_test::scenarios::{
-    ScriptedScenario, scenario_options, themed_desktop_capture,
-};
+use liquide_visual_test::scenarios::{ScriptedScenario, scenario_options, themed_desktop_capture};
 use liquide_visual_test::{
     Frame, capture_desktop_scripted_readback, capture_desktop_scripted_sync,
 };
@@ -73,8 +71,7 @@ const MENU_ITEM_HEIGHT: f32 = 28.0;
 const MENU_PADDING: f32 = 4.0;
 const CONTEXT_MENU_WIDTH: f32 = 200.0;
 const CONTEXT_MENU_ITEMS: usize = 5;
-const CONTEXT_MENU_HEIGHT: f32 =
-    MENU_PADDING * 2.0 + CONTEXT_MENU_ITEMS as f32 * MENU_ITEM_HEIGHT; // 148
+const CONTEXT_MENU_HEIGHT: f32 = MENU_PADDING * 2.0 + CONTEXT_MENU_ITEMS as f32 * MENU_ITEM_HEIGHT; // 148
 
 /// The five desktop context-menu labels (mirrors `ContextMenuItem::defaults()`).
 const EXPECTED_LABELS: [&str; CONTEXT_MENU_ITEMS] = [
@@ -125,7 +122,9 @@ fn base_desktop() -> Frame {
 /// synchronous path (menu visible in the read-back frame).
 fn capture_right_click(rx: f32, ry: f32) -> Frame {
     capture_desktop_scripted_sync(&scenario_options(THEME), |handle| {
-        ScriptedScenario::new(handle).right_click(rx, ry).into_events()
+        ScriptedScenario::new(handle)
+            .right_click(rx, ry)
+            .into_events()
     })
     .expect("right-click capture")
 }
@@ -150,7 +149,9 @@ fn capture_right_click(rx: f32, ry: f32) -> Frame {
 /// the test keeps full teeth: real residue away from the cursor still shows.
 fn cursor_neutral_baseline(fx: f32, fy: f32) -> Frame {
     capture_desktop_scripted_sync(&scenario_options(THEME), move |handle| {
-        ScriptedScenario::new(handle).pointer_move(fx, fy).into_events()
+        ScriptedScenario::new(handle)
+            .pointer_move(fx, fy)
+            .into_events()
     })
     .expect("cursor-neutral baseline capture")
 }
@@ -176,15 +177,17 @@ fn column_ink_profile(frame: &Frame, x: u32, y: u32, w: u32, h: u32) -> Vec<usiz
             count += 1;
         }
     }
-    let (mr, mg, mb) = ((sr / count) as i32, (sg / count) as i32, (sb / count) as i32);
+    let (mr, mg, mb) = (
+        (sr / count) as i32,
+        (sg / count) as i32,
+        (sb / count) as i32,
+    );
     let mut profile = vec![0usize; (x1 - x) as usize];
     for px in x..x1 {
         let mut ink = 0usize;
         for py in y..y1 {
             let p = frame.pixel(px, py).unwrap();
-            let d = (p[0] as i32 - mr).abs()
-                + (p[1] as i32 - mg).abs()
-                + (p[2] as i32 - mb).abs();
+            let d = (p[0] as i32 - mr).abs() + (p[1] as i32 - mg).abs() + (p[2] as i32 - mb).abs();
             if d > 90 {
                 ink += 1;
             }
@@ -628,7 +631,9 @@ fn rebuild_click_on_empty_desktop_is_noop() {
     // so only genuine click residue (not the moved cursor) can fail this.
     let base = cursor_neutral_baseline(cx, cy);
     let clicked = capture_desktop_scripted_sync(&opts, |handle| {
-        ScriptedScenario::new(handle).left_click(cx, cy).into_events()
+        ScriptedScenario::new(handle)
+            .left_click(cx, cy)
+            .into_events()
     })
     .expect("empty-click capture");
 
@@ -687,13 +692,21 @@ fn menu_open_steady_state_is_complete_and_stable() {
 
     let (a, ()) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).right_click(rx, ry).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .right_click(rx, ry)
+                .into_events()
+        },
         |_shell| (),
     )
     .expect("menu open A");
     let (b, ()) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).right_click(rx, ry).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .right_click(rx, ry)
+                .into_events()
+        },
         |_shell| (),
     )
     .expect("menu open B");

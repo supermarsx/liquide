@@ -166,8 +166,10 @@ fn opacity_layer_dimming_matches_group_not_per_child() {
     let white_children: Vec<FlatNode> = scene
         .flatten()
         .into_iter()
-        .filter(|n| matches!(n.kind_ref(), SceneNodeKind::Background { color }
-            if color.r == 255 && color.g == 255 && color.b == 255))
+        .filter(|n| {
+            matches!(n.kind_ref(), SceneNodeKind::Background { color }
+            if color.r == 255 && color.g == 255 && color.b == 255)
+        })
         .collect();
     assert!(
         white_children.len() >= 2,

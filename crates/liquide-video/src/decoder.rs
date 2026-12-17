@@ -26,9 +26,9 @@
 //! pointer escapes the wrapper.
 
 use std::ptr::NonNull;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -42,7 +42,7 @@ use rav1d::src::lib::{
 
 use crate::clock::{FrameScheduler, MediaClock};
 use crate::ivf::IvfDemuxer;
-use crate::yuv::{yuv_to_rgba, PixelLayout, YuvPlanes};
+use crate::yuv::{PixelLayout, YuvPlanes, yuv_to_rgba};
 use crate::{PlaybackState, RgbaFrame, VideoControl, VideoError, VideoSourceApi};
 
 /// `EAGAIN` errno — `dav1d_get_picture` returns `-EAGAIN` when it needs more
@@ -140,7 +140,10 @@ impl Av1Decoder {
                 self.drain_into(ctx, pts, &mut out)?;
                 continue;
             }
-            return Err(VideoError::Decode(format!("dav1d_send_data failed ({})", res.0)));
+            return Err(VideoError::Decode(format!(
+                "dav1d_send_data failed ({})",
+                res.0
+            )));
         }
         // Drain whatever pictures are now available.
         self.drain_into(ctx, pts, &mut out)?;

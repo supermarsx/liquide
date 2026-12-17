@@ -3,7 +3,7 @@
 
 use crate::behavior::{KeyInput, WidgetBehavior};
 use crate::gallery::Gallery;
-use crate::hotkey_input::{Chord, HotkeyInput, CHANGED_ACTION};
+use crate::hotkey_input::{CHANGED_ACTION, Chord, HotkeyInput};
 use crate::keys;
 use crate::layout_query::LayoutQuery;
 
@@ -46,12 +46,18 @@ fn capture_records_chord() {
         'k' as u32,
         keys::modifiers::CTRL | keys::modifiers::SHIFT,
     ));
-    let c = a.iter().find(|a| a.name == CHANGED_ACTION).expect("changed");
+    let c = a
+        .iter()
+        .find(|a| a.name == CHANGED_ACTION)
+        .expect("changed");
     assert_eq!(c.payload.as_deref(), Some("Ctrl+Shift+K"));
     let chord = as_hk(&g, "hk").chord();
     assert!(chord.is_complete());
     assert_eq!(chord.key, Some('k' as u32));
-    assert_eq!(chord.modifiers, keys::modifiers::CTRL | keys::modifiers::SHIFT);
+    assert_eq!(
+        chord.modifiers,
+        keys::modifiers::CTRL | keys::modifiers::SHIFT
+    );
 }
 
 /// Backspace/Delete clears the captured chord (emits Changed("")).
@@ -67,7 +73,10 @@ fn backspace_clears_chord() {
     assert!(as_hk(&g, "hk").chord().is_complete());
 
     let a = g.key(KeyInput::new(keys::BACKSPACE, 0));
-    let c = a.iter().find(|a| a.name == CHANGED_ACTION).expect("changed");
+    let c = a
+        .iter()
+        .find(|a| a.name == CHANGED_ACTION)
+        .expect("changed");
     assert_eq!(c.payload.as_deref(), Some(""));
     assert!(!as_hk(&g, "hk").chord().is_complete(), "chord cleared");
 }
@@ -95,7 +104,11 @@ fn escape_cancels_capture() {
     let before = as_hk(&g, "hk").chord();
     g.key(KeyInput::new(keys::ESCAPE, 0));
     assert!(!as_hk(&g, "hk").is_focused(), "Escape drops capture focus");
-    assert_eq!(as_hk(&g, "hk").chord(), before, "the stored chord is unchanged");
+    assert_eq!(
+        as_hk(&g, "hk").chord(),
+        before,
+        "the stored chord is unchanged"
+    );
 }
 
 /// Clicking the field's LAID-OUT box begins capture (focuses it). Anti-constant:
@@ -110,7 +123,11 @@ fn click_field_begins_capture() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "field").expect("field box")
     };
-    assert!(field.width >= 200.0, "precondition: wide field from CSS (got {})", field.width);
+    assert!(
+        field.width >= 200.0,
+        "precondition: wide field from CSS (got {})",
+        field.width
+    );
     // Click near the right edge — inside the laid-out box but outside a default
     // narrow-field guess.
     g.left_click(field.x + field.width - 12.0, field.y + field.height / 2.0);
@@ -144,7 +161,10 @@ fn capture_restyles_pixels() {
     g.key(KeyInput::new('m' as u32, keys::modifiers::CTRL));
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(before != after, "capturing must restyle the field border pixels");
+    assert!(
+        before != after,
+        "capturing must restyle the field border pixels"
+    );
 }
 
 /// PIXELS :focus moves — beginning capture lights the field border glow; pressing
@@ -176,7 +196,10 @@ fn capture_glow_clears_on_escape() {
     assert!(!as_hk(&g, "hk").is_focused(), "Escape drops capture");
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert_eq!(after, resting, "the glow must clear when capture is cancelled");
+    assert_eq!(
+        after, resting,
+        "the glow must clear when capture is cancelled"
+    );
 }
 
 /// DISABLED: a disabled hotkey input swallows a field click (no capture) AND a
@@ -197,7 +220,10 @@ fn disabled_hotkey_swallows_interaction() {
     g.left_click(field.x + field.width / 2.0, field.y + field.height / 2.0);
     let acts = g.process();
     assert!(acts.is_empty(), "disabled field click emits nothing");
-    assert!(!as_hk(&g, "hk").is_focused(), "disabled field does not begin capture");
+    assert!(
+        !as_hk(&g, "hk").is_focused(),
+        "disabled field does not begin capture"
+    );
 
     // A key press is swallowed: the stored chord is unchanged.
     let before = as_hk(&g, "hk").chord();
@@ -205,5 +231,8 @@ fn disabled_hotkey_swallows_interaction() {
     let a = g.key(KeyInput::new('x' as u32, keys::modifiers::ALT));
     assert!(a.is_empty(), "disabled hotkey ignores keys");
     assert_eq!(as_hk(&g, "hk").chord(), before, "the chord is unchanged");
-    assert!(!as_hk(&g, "hk").focusable(), "disabled hotkey is not focusable");
+    assert!(
+        !as_hk(&g, "hk").focusable(),
+        "disabled hotkey is not focusable"
+    );
 }

@@ -2,7 +2,7 @@
 #![cfg(test)]
 
 use crate::behavior::{KeyInput, WidgetBehavior};
-use crate::dropdown::{Dropdown, CHANGED_ACTION};
+use crate::dropdown::{CHANGED_ACTION, Dropdown};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
@@ -52,12 +52,18 @@ fn click_button_opens_popup() {
     let root = g.host.root_of("dd").unwrap();
     {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        assert!(q.box_of_part(root, "option-0").is_none(), "closed: no options");
+        assert!(
+            q.box_of_part(root, "option-0").is_none(),
+            "closed: no options"
+        );
     }
     open_via_button(&mut g, "dd");
     assert!(as_dd(&g, "dd").is_open());
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    assert!(q.box_of_part(root, "option-0").is_some(), "open: options exist");
+    assert!(
+        q.box_of_part(root, "option-0").is_some(),
+        "open: options exist"
+    );
 }
 
 /// Open via the button, then select an option by clicking its LAID-OUT box;
@@ -73,7 +79,8 @@ fn open_then_select_option() {
     let root = g.host.root_of("dd").unwrap();
     let opt1 = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(root, "option-1").expect("option-1 box exists once open")
+        q.box_of_part(root, "option-1")
+            .expect("option-1 box exists once open")
     };
     g.left_click(opt1.x + 5.0, opt1.y + opt1.height / 2.0);
     let a = g.process();
@@ -113,12 +120,20 @@ fn option_hit_comes_from_layout_not_constant() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "option-1").expect("option-1 box")
     };
-    assert!(opt1.height >= 40.0, "precondition: tall option (got {})", opt1.height);
+    assert!(
+        opt1.height >= 40.0,
+        "precondition: tall option (got {})",
+        opt1.height
+    );
     // Clicking option-1's REAL centre selects 1. A 24px-pitch constant from the
     // first option's top would compute row (44+22)/24 ≈ 2 -> the WRONG option.
     g.left_click(opt1.x + 5.0, opt1.y + opt1.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("b"), "click in option-1's REAL box selects 1");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("b"),
+        "click in option-1's REAL box selects 1"
+    );
 }
 
 /// Esc dismisses an open dropdown WITHOUT changing an existing selection.
@@ -139,7 +154,11 @@ fn escape_preserves_selection() {
     let a = g.key(KeyInput::new(keys::ESCAPE, 0));
     assert!(a.is_empty(), "Esc emits no Changed");
     assert!(!as_dd(&g, "dd").is_open(), "Esc closed the popup");
-    assert_eq!(as_dd(&g, "dd").selected_index(), Some(0), "selection unchanged");
+    assert_eq!(
+        as_dd(&g, "dd").selected_index(),
+        Some(0),
+        "selection unchanged"
+    );
 }
 
 /// Keyboard: Down opens + highlights, Down moves, Enter selects.
@@ -196,9 +215,18 @@ fn combobox_filters_options() {
     assert_eq!(as_dd(&g, "cb").filter_text(), "ch");
     {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        assert!(q.box_of_part(root, "option-0").is_none(), "Apple filtered out");
-        assert!(q.box_of_part(root, "option-1").is_none(), "Banana filtered out");
-        assert!(q.box_of_part(root, "option-2").is_some(), "Cherry still visible");
+        assert!(
+            q.box_of_part(root, "option-0").is_none(),
+            "Apple filtered out"
+        );
+        assert!(
+            q.box_of_part(root, "option-1").is_none(),
+            "Banana filtered out"
+        );
+        assert!(
+            q.box_of_part(root, "option-2").is_some(),
+            "Cherry still visible"
+        );
     }
     let opt2 = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
@@ -225,7 +253,10 @@ fn open_changes_pixels() {
 
     open_via_button(&mut g, "dd");
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(before != after, "the popup must restyle pixels below the button");
+    assert!(
+        before != after,
+        "the popup must restyle pixels below the button"
+    );
 }
 
 // ── added: per-state styling proofs (no-fake-green pixel deltas) ───────────
@@ -247,7 +278,10 @@ fn option_hover_restyles_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "option-1").expect("option-1 box")
     };
-    let (cx, cy) = ((opt1.x + opt1.width / 2.0) as u32, (opt1.y + opt1.height / 2.0) as u32);
+    let (cx, cy) = (
+        (opt1.x + opt1.width / 2.0) as u32,
+        (opt1.y + opt1.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     g.pointer_move(opt1.x + opt1.width / 2.0, opt1.y + opt1.height / 2.0);
@@ -255,7 +289,10 @@ fn option_hover_restyles_pixels() {
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
     assert_eq!(as_dd(&g, "dd").is_open(), true, "still open while hovering");
-    assert!(before != after, "hovering an option must restyle it (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "hovering an option must restyle it (before {before:?} after {after:?})"
+    );
 }
 
 /// The :checked/selected option paints the accent fill, and that fill MOVES with
@@ -278,13 +315,24 @@ fn selected_option_paints_accent_and_moves() {
         )
     };
     let afb = a.rasterize();
-    let a0px = Gallery::pixel(&afb, (a0.x + a0.width / 2.0) as u32, (a0.y + a0.height / 2.0) as u32);
-    let a2px = Gallery::pixel(&afb, (a2.x + a2.width / 2.0) as u32, (a2.y + a2.height / 2.0) as u32);
+    let a0px = Gallery::pixel(
+        &afb,
+        (a0.x + a0.width / 2.0) as u32,
+        (a0.y + a0.height / 2.0) as u32,
+    );
+    let a2px = Gallery::pixel(
+        &afb,
+        (a2.x + a2.width / 2.0) as u32,
+        (a2.y + a2.height / 2.0) as u32,
+    );
     assert!(
         Gallery::is_graphite_accent(a0px),
         "selected option-0 must paint the graphite accent (got {a0px:?})"
     );
-    assert!(a0px != a2px, "the unselected option-2 must differ from selected option-0");
+    assert!(
+        a0px != a2px,
+        "the unselected option-2 must differ from selected option-0"
+    );
 
     // Dropdown B: option-2 selected — the accent fill moves to option-2.
     let mut b = Gallery::new(W, 420, "lq-gallery { padding: 16px; }");
@@ -296,8 +344,15 @@ fn selected_option_paints_accent_and_moves() {
         let q = LayoutQuery::new(b.hit_test_engine(), b.doc());
         q.box_of_part(broot, "option-2").expect("b option-2")
     };
-    let b2px = Gallery::pixel(&b.rasterize(), (b2.x + b2.width / 2.0) as u32, (b2.y + b2.height / 2.0) as u32);
-    assert!(Gallery::is_graphite_accent(b2px), "selection moved: option-2 now the graphite accent (got {b2px:?})");
+    let b2px = Gallery::pixel(
+        &b.rasterize(),
+        (b2.x + b2.width / 2.0) as u32,
+        (b2.y + b2.height / 2.0) as u32,
+    );
+    assert!(
+        Gallery::is_graphite_accent(b2px),
+        "selection moved: option-2 now the graphite accent (got {b2px:?})"
+    );
     assert!(
         b2px != a2px,
         "option-2's fill differs once it is the selected one (resting {a2px:?} selected {b2px:?})"
@@ -320,14 +375,20 @@ fn highlighted_option_restyles_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "option-1").expect("option-1 box")
     };
-    let (cx, cy) = ((opt1.x + opt1.width / 2.0) as u32, (opt1.y + opt1.height / 2.0) as u32);
+    let (cx, cy) = (
+        (opt1.x + opt1.width / 2.0) as u32,
+        (opt1.y + opt1.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy); // option-1 resting
 
     g.key(KeyInput::new(keys::ARROW_DOWN, 0)); // highlight -> option-1
     assert_eq!(as_dd(&g, "dd").highlighted(), Some(1));
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert!(before != after, "highlighting option-1 must restyle it (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "highlighting option-1 must restyle it (before {before:?} after {after:?})"
+    );
 }
 
 /// Opening restyles the TRIGGER border to the accent — `lq-dropdown.open >
@@ -350,7 +411,10 @@ fn open_restyles_trigger_border() {
     open_via_button(&mut g, "dd");
     let after = Gallery::pixel(&g.rasterize(), bx, by);
     assert!(as_dd(&g, "dd").is_open());
-    assert!(before != after, "opening must recolour the trigger border (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "opening must recolour the trigger border (before {before:?} after {after:?})"
+    );
 }
 
 /// A disabled dropdown swallows the trigger click — it never opens and emits
@@ -367,8 +431,14 @@ fn disabled_dropdown_swallows_click() {
     };
     g.left_click(btn.x + 5.0, btn.y + btn.height / 2.0);
     assert!(g.process().is_empty(), "disabled trigger emits nothing");
-    assert!(!as_dd(&g, "dd").is_open(), "disabled dropdown must not open");
-    assert!(!as_dd(&g, "dd").focusable(), "disabled dropdown is not focusable");
+    assert!(
+        !as_dd(&g, "dd").is_open(),
+        "disabled dropdown must not open"
+    );
+    assert!(
+        !as_dd(&g, "dd").focusable(),
+        "disabled dropdown is not focusable"
+    );
 }
 
 /// The caret affordance (`data-part="arrow"`, a CSS `::before` ▼) reserves a real
@@ -385,5 +455,8 @@ fn caret_arrow_has_a_layout_box() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "arrow").expect("arrow box")
     };
-    assert!(arrow.width > 0.0 && arrow.height > 0.0, "caret reserves a box (got {arrow:?})");
+    assert!(
+        arrow.width > 0.0 && arrow.height > 0.0,
+        "caret reserves a box (got {arrow:?})"
+    );
 }

@@ -267,10 +267,7 @@ pub enum AppWidget {
     /// A keyed, read-only label whose text follows the current app model.
     LiveLabel { key: String, text: String },
     /// A hyperlink.
-    Link {
-        text: String,
-        href: String,
-    },
+    Link { text: String, href: String },
     /// A small status / tag pill.
     Chip { label: String },
     /// A breadcrumb trail (root → … → current).
@@ -632,10 +629,7 @@ mod tests {
                         },
                         AppWidget::Dropdown {
                             key: "theme".into(),
-                            options: vec![
-                                WidgetOption::new("Light"),
-                                WidgetOption::new("Dark"),
-                            ],
+                            options: vec![WidgetOption::new("Light"), WidgetOption::new("Dark")],
                             selected: Some("Dark".into()),
                         },
                         AppWidget::Slider {
@@ -741,7 +735,10 @@ mod tests {
             icons: vec![Some("folder-home".into()), None, Some("user-trash".into())],
         };
         let json = serde_json::to_string(&node).expect("serialize");
-        assert!(json.contains("\"folder-home\""), "icon name serialized: {json}");
+        assert!(
+            json.contains("\"folder-home\""),
+            "icon name serialized: {json}"
+        );
         let back: AppWidget = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(node, back);
         assert!(matches!(
@@ -759,7 +756,10 @@ mod tests {
         let back: AppWidget = serde_json::from_str(json).expect("deserialize legacy list");
         match back {
             AppWidget::List { icons, items, .. } => {
-                assert!(icons.is_empty(), "absent icons default to empty (icon-less)");
+                assert!(
+                    icons.is_empty(),
+                    "absent icons default to empty (icon-less)"
+                );
                 assert_eq!(items.len(), 2);
             }
             other => panic!("expected List, got {other:?}"),
@@ -777,7 +777,10 @@ mod tests {
             icon: Some("go-previous".into()),
         };
         let json = serde_json::to_string(&node).expect("serialize");
-        assert!(json.contains("\"icon\":\"go-previous\""), "icon serialized: {json}");
+        assert!(
+            json.contains("\"icon\":\"go-previous\""),
+            "icon serialized: {json}"
+        );
         let back: AppWidget = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(node, back);
         assert!(matches!(
@@ -913,7 +916,10 @@ mod tests {
             serde_json::from_str(r#"{"type":"script_app","source":"x"}"#).expect("deserialize");
         assert!(matches!(
             back,
-            AppWidget::ScriptApp { lang: ScriptLang::TypeScript, .. }
+            AppWidget::ScriptApp {
+                lang: ScriptLang::TypeScript,
+                ..
+            }
         ));
     }
 
@@ -1060,11 +1066,7 @@ mod tests {
         ));
 
         // TextArea change carrying a multi-line payload (must preserve the newline).
-        assert!(app.apply_action(&AppWidgetAction::new(
-            "bio",
-            "change",
-            "alpha\nbeta\ngamma"
-        )));
+        assert!(app.apply_action(&AppWidgetAction::new("bio", "change", "alpha\nbeta\ngamma")));
         assert!(matches!(
             app.model.find_mut("bio"),
             Some(AppWidget::TextArea { value, .. }) if value == "alpha\nbeta\ngamma"

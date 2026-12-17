@@ -78,11 +78,7 @@ pub fn score(query: &str, haystack: &str) -> Option<i32> {
         }
     }
 
-    if qi == q.len() {
-        Some(total)
-    } else {
-        None
-    }
+    if qi == q.len() { Some(total) } else { None }
 }
 
 /// Whether the haystack character at `i` starts a "word" for scoring purposes:

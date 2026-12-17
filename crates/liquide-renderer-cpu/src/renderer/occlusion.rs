@@ -72,8 +72,7 @@ fn opaque_occluder_rect(node: &FlatNode, blend: BlendMode) -> Option<Rect> {
         // solid color with NO image layer (an image may be transparent or not
         // tile-cover the whole box).
         SceneNodeKind::BackgroundFill { background } => {
-            background.image.is_none()
-                && matches!(background.color, Some(Color { a: 255, .. }))
+            background.image.is_none() && matches!(background.color, Some(Color { a: 255, .. }))
         }
         _ => false,
     };

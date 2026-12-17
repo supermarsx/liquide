@@ -364,7 +364,10 @@ impl TaskManagerRuntime {
         // Garbage-collect stale CPU tracker entries
         let live_pids: HashSet<u32> = procs.iter().map(|p| p.pid).collect();
         self.cpu_tracker.gc(&live_pids);
-        if self.selected_pid.is_some_and(|pid| !live_pids.contains(&pid)) {
+        if self
+            .selected_pid
+            .is_some_and(|pid| !live_pids.contains(&pid))
+        {
             self.selected_pid = None;
         }
 
@@ -581,8 +584,10 @@ pub struct RuntimeStatus {
     pub subscriber_count: usize,
 }
 
-
-#[cfg(all(test, any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+#[cfg(all(
+    test,
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
+))]
 mod live_sampling_tests {
     use super::*;
     use liquide_interop::AppView;
@@ -590,7 +595,10 @@ mod live_sampling_tests {
     #[test]
     fn system_cpu_reports_the_interval_not_the_since_boot_average() {
         let mut runtime = TaskManagerRuntime::new(TaskManagerConfig::default());
-        let sample = |cpu_ticks| SystemMetrics { cpu_ticks, ..SystemMetrics::default() };
+        let sample = |cpu_ticks| SystemMetrics {
+            cpu_ticks,
+            ..SystemMetrics::default()
+        };
         runtime.apply_collection(Vec::new(), sample(Some((2000, 10000))), 1000);
         assert_eq!(runtime.live_cpu_percent(), None);
         runtime.apply_collection(Vec::new(), sample(Some((2100, 10100))), 2000);
@@ -607,15 +615,30 @@ mod live_sampling_tests {
         let this_pid = std::process::id();
         let until = Instant::now() + Duration::from_secs(8);
         while Instant::now() < until {
-            if runtime.tick() && runtime.processes.iter().any(|process| process.pid == this_pid) {
+            if runtime.tick()
+                && runtime
+                    .processes
+                    .iter()
+                    .any(|process| process.pid == this_pid)
+            {
                 break;
             }
             thread::sleep(Duration::from_millis(10));
         }
-        assert!(runtime.processes.iter().any(|process| process.pid == this_pid));
+        assert!(
+            runtime
+                .processes
+                .iter()
+                .any(|process| process.pid == this_pid)
+        );
         assert!(runtime.system_metrics.process_count > 0);
         assert!(runtime.select_pid(this_pid));
         assert!(!runtime.end_selected_task());
-        assert!(runtime.processes.iter().any(|process| process.pid == this_pid));
+        assert!(
+            runtime
+                .processes
+                .iter()
+                .any(|process| process.pid == this_pid)
+        );
     }
 }

@@ -337,8 +337,8 @@ impl Shell {
     }
 
     pub(crate) fn session_menu_bounds(&self) -> Rect {
-        let menu_h =
-            self.menu_padding() * 2.0 + self.session_menu_items.len() as f32 * self.menu_item_height();
+        let menu_h = self.menu_padding() * 2.0
+            + self.session_menu_items.len() as f32 * self.menu_item_height();
         let anchor = self.status_bar_item_bounds("session").unwrap_or_else(|| {
             let bar_bounds = self.status_bar.compute_bounds(self.screen_rect);
             Rect::new(
@@ -413,7 +413,9 @@ impl Shell {
     /// that every row has the same height and that there are no CSS gaps.
     /// The stable model index survives hidden/reordered rows.
     fn menu_row_at(&self, menu_id: &str, point: Point) -> Option<usize> {
-        use liquide_style_engine::computed::{ContentVisibility, Display, PointerEvents, Visibility};
+        use liquide_style_engine::computed::{
+            ContentVisibility, Display, PointerEvents, Visibility,
+        };
 
         let doc = &self.desktop_dom.doc;
         let menu = doc.get_element_by_id(menu_id)?;
@@ -437,7 +439,9 @@ impl Shell {
                 || doc.get_attribute(row, "disabled").is_some()
                 || doc.get_attribute(row, "aria-disabled").as_deref() == Some("true")
                 || doc.get_attribute(row, "class").is_some_and(|classes| {
-                    classes.split_ascii_whitespace().any(|name| name == "disabled")
+                    classes
+                        .split_ascii_whitespace()
+                        .any(|name| name == "disabled")
                 })
             {
                 return None;
@@ -447,9 +451,11 @@ impl Shell {
     }
 
     fn menu_damage_bounds(&self, menu_id: &str, estimate: Rect) -> Rect {
-        let painted = self.desktop_dom.doc.get_element_by_id(menu_id).and_then(|menu| {
-            self.hit_test_engine.as_ref()?.bounds_for_node(menu)
-        });
+        let painted = self
+            .desktop_dom
+            .doc
+            .get_element_by_id(menu_id)
+            .and_then(|menu| self.hit_test_engine.as_ref()?.bounds_for_node(menu));
         painted.map_or(estimate, |bounds| {
             // Damage still covers the initial estimate if a menu moved but
             // the next scene has not been built yet.
@@ -968,7 +974,10 @@ impl Shell {
                             .or_else(|| Self::keycode_to_app_key(ke.key))
                     };
                     if let (Some(wid), Some(key)) = (self.focus.focused(), shortcut)
-                        && self.app_views.get(&wid).is_some_and(|view| view.reserves_widget_key(&key))
+                        && self
+                            .app_views
+                            .get(&wid)
+                            .is_some_and(|view| view.reserves_widget_key(&key))
                     {
                         self.route_key_to_focused_app(wid, &key);
                         return Some(ShellAction::Redraw);
@@ -987,9 +996,7 @@ impl Shell {
                         .get(&wid)
                         .map_or(false, |h| h.focused().is_some());
                     if widget_focused {
-                        if let Some(key) =
-                            Self::keycode_to_widget_key(ke.key, ke.modifiers)
-                        {
+                        if let Some(key) = Self::keycode_to_widget_key(ke.key, ke.modifiers) {
                             self.pending_widget_keys.push(key);
                             return Some(ShellAction::Redraw);
                         }
@@ -1705,7 +1712,9 @@ impl Shell {
         // a rendered row activates an action. Never guess a row before layout.
         if self.context_menu_visible {
             let action = self.menu_row_at("context-menu", pt).and_then(|index| {
-                ContextMenuItem::defaults().get(index).map(|item| item.action.clone())
+                ContextMenuItem::defaults()
+                    .get(index)
+                    .map(|item| item.action.clone())
             });
             self.context_menu_visible = false;
             self.context_menu_hover_index = None;
@@ -2174,10 +2183,16 @@ mod resize_drag_damage_tests {
 
         let grab = Point::new(old_bounds.x + 10.0, old_bounds.y + 5.0);
         assert!(shell.begin_move_drag(wid, grab));
-        assert!(!shell.drag_damage(old_bounds).is_empty(), "move → non-empty");
+        assert!(
+            !shell.drag_damage(old_bounds).is_empty(),
+            "move → non-empty"
+        );
 
         assert!(shell.begin_resize_drag(wid, HitZone::ResizeRight, grab));
-        assert!(!shell.drag_damage(old_bounds).is_empty(), "resize → non-empty");
+        assert!(
+            !shell.drag_damage(old_bounds).is_empty(),
+            "resize → non-empty"
+        );
     }
 
     #[test]
@@ -2186,9 +2201,17 @@ mod resize_drag_damage_tests {
         let (mut shell, wid) = shell_with_window(bounds);
         let grab = Point::new(bounds.x + 10.0, bounds.y + 5.0);
         assert!(shell.begin_move_drag(wid, grab));
-        assert!(shell.handle_mouse_button(MouseButton::Right, ButtonState::Released, grab.x, grab.y).is_none());
+        assert!(
+            shell
+                .handle_mouse_button(MouseButton::Right, ButtonState::Released, grab.x, grab.y)
+                .is_none()
+        );
         assert!(shell.is_dragging());
-        assert!(shell.handle_mouse_button(MouseButton::Left, ButtonState::Released, grab.x, grab.y).is_some());
+        assert!(
+            shell
+                .handle_mouse_button(MouseButton::Left, ButtonState::Released, grab.x, grab.y)
+                .is_some()
+        );
         assert!(!shell.is_dragging());
     }
 
@@ -2223,13 +2246,14 @@ mod resize_drag_damage_tests {
     }
 }
 
-
 #[cfg(test)]
 mod native_focused_text_tests {
     use std::sync::{Arc, Mutex};
 
     use liquide_input::keyboard::{KeyCode, KeyEvent, KeyState, Modifiers};
-    use liquide_interop::{AppContentProvider, AppContentView, AppKey, AppTextInput, AppView, ContentKind};
+    use liquide_interop::{
+        AppContentProvider, AppContentView, AppKey, AppTextInput, AppView, ContentKind,
+    };
     use liquide_platform::window_host::NativeWindowHandle;
 
     use super::*;
@@ -2270,7 +2294,13 @@ mod native_focused_text_tests {
         for bits in [Modifiers::SHIFT, 0, Modifiers::CTRL | Modifiers::SHIFT] {
             shell.handle_platform_event(&PlatformEvent::KeyInput {
                 handle: NativeWindowHandle(1),
-                event: KeyEvent::new(KeyCode::A, KeyState::Pressed, Modifiers::from_bits(bits), 30, 0),
+                event: KeyEvent::new(
+                    KeyCode::A,
+                    KeyState::Pressed,
+                    Modifiers::from_bits(bits),
+                    30,
+                    0,
+                ),
             });
         }
         assert_eq!(captured.lock().unwrap().as_str(), "Aa");

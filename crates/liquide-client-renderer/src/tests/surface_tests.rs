@@ -115,7 +115,11 @@ fn test_display() {
 #[test]
 fn new_surface_rejects_overflowing_width() {
     let s = RenderSurface::new(u32::MAX, 4, PixelFormat::Bgra8);
-    assert_eq!(s.width(), 0, "implausible width must be rejected, not wrapped");
+    assert_eq!(
+        s.width(),
+        0,
+        "implausible width must be rejected, not wrapped"
+    );
     assert_eq!(s.height(), 0);
     assert_eq!(s.byte_size(), 0);
     assert_eq!(s.pixels().len(), s.byte_size());
@@ -161,7 +165,11 @@ fn resize_rejects_overflowing_dimensions() {
 fn read_tile_overflowing_tile_size_does_not_wrap() {
     let s = RenderSurface::new(64, 64, PixelFormat::Bgra8);
     let buf = s.read_tile(0, 0, u32::MAX);
-    assert_eq!(buf.len(), 0, "implausible tile_size must collapse, not wrap");
+    assert_eq!(
+        buf.len(),
+        0,
+        "implausible tile_size must collapse, not wrap"
+    );
 }
 
 #[test]

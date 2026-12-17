@@ -1607,10 +1607,7 @@ mod tests {
         ctx.set("groups", TemplateValue::List(vec![g1, g2]));
 
         let result = reg.render("test", &ctx).unwrap();
-        assert_eq!(
-            result,
-            "<g>G1<m>m-a</m><m>m-b</m></g><g>G2<m>m-c</m></g>"
-        );
+        assert_eq!(result, "<g>G1<m>m-a</m><m>m-b</m></g><g>G2<m>m-c</m></g>");
     }
 
     #[test]

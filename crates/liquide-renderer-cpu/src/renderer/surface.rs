@@ -41,12 +41,12 @@
 //! `blit_*_stride_clipped` helpers, which clamp to the Tier-1 write-scissor
 //! (`scissor_clamp_window`) — so no surface write can escape `damage ∩ footprint`.
 
-use liquide_compositor::damage::{crc32c, DamageSet};
+use liquide_compositor::RenderMode;
+use liquide_compositor::damage::{DamageSet, crc32c};
 use liquide_compositor::framebuffer::{FrameBuffer, FrameMemoryPool};
 use liquide_compositor::geometry::Rect;
 use liquide_compositor::pixel::PixelFormat;
 use liquide_compositor::scene::{FlatNode, SceneNodeKind, SurfaceBuffer};
-use liquide_compositor::RenderMode;
 use std::sync::Arc;
 
 use super::SoftwareRenderer;
@@ -340,13 +340,8 @@ mod tests {
 
         // OFFSCREEN: raster to a surface, then blit it back over a fresh clone.
         let mut pool = FrameMemoryPool::new();
-        let surf = r.render_subtree_to_surface(
-            &subtree,
-            footprint,
-            &base,
-            &mut pool,
-            RenderMode::Capture,
-        );
+        let surf =
+            r.render_subtree_to_surface(&subtree, footprint, &base, &mut pool, RenderMode::Capture);
         let (ox, oy, fw, fh) = footprint_window(footprint, w, h);
         let mut fb_surface = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         seed_from_backdrop(&mut fb_surface, &base, 0, 0, w, h);
@@ -383,14 +378,20 @@ mod tests {
         // A change INSIDE footprint.expand(radius) must flip the CRC.
         fb.set_pixel(85, 85, Color::new(0, 0, 0, 255));
         let sig_inside = SoftwareRenderer::glass_backdrop_sig(&fb, footprint, radius);
-        assert_ne!(sig0, sig_inside, "a backdrop change inside the footprint must flip the CRC");
+        assert_ne!(
+            sig0, sig_inside,
+            "a backdrop change inside the footprint must flip the CRC"
+        );
 
         // Restore, then change a pixel FAR outside the expanded footprint: the
         // CRC must be unchanged (else glass would needlessly re-blur — the
         // footprint expansion would be wrong).
         paint_backdrop(&mut fb);
         let sig_restored = SoftwareRenderer::glass_backdrop_sig(&fb, footprint, radius);
-        assert_eq!(sig0, sig_restored, "restoring the backdrop must restore the CRC");
+        assert_eq!(
+            sig0, sig_restored,
+            "restoring the backdrop must restore the CRC"
+        );
         fb.set_pixel(5, 5, Color::new(0, 0, 0, 255)); // far outside [68,132)^2
         let sig_outside = SoftwareRenderer::glass_backdrop_sig(&fb, footprint, radius);
         assert_eq!(
@@ -434,22 +435,35 @@ mod tests {
         let mut fb_make = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         seed_from_backdrop(&mut fb_make, &base, 0, 0, w, h);
         let sig_make = SoftwareRenderer::glass_backdrop_sig(&fb_make, footprint, radius);
-        let cached =
-            r.render_glass_in_place_and_capture(&glass, &mut fb_make, footprint, &empty, RenderMode::Capture);
+        let cached = r.render_glass_in_place_and_capture(
+            &glass,
+            &mut fb_make,
+            footprint,
+            &empty,
+            RenderMode::Capture,
+        );
 
         // HIT path: backdrop is the SAME -> sig matches -> blit the cached surface.
         let mut fb_reuse = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         seed_from_backdrop(&mut fb_reuse, &base, 0, 0, w, h);
         let sig_reuse = SoftwareRenderer::glass_backdrop_sig(&fb_reuse, footprint, radius);
-        assert_eq!(sig_make, sig_reuse, "identical backdrop must yield identical CRC");
+        assert_eq!(
+            sig_make, sig_reuse,
+            "identical backdrop must yield identical CRC"
+        );
         let (ox, oy, fw, fh) = footprint_window(footprint, w, h);
         blit_surface_opaque(&mut fb_reuse, &cached, ox, oy);
 
         // FRESH re-blur over the same backdrop, for comparison.
         let mut fb_fresh = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         seed_from_backdrop(&mut fb_fresh, &base, 0, 0, w, h);
-        let _ =
-            r.render_glass_in_place_and_capture(&glass, &mut fb_fresh, footprint, &empty, RenderMode::Capture);
+        let _ = r.render_glass_in_place_and_capture(
+            &glass,
+            &mut fb_fresh,
+            footprint,
+            &empty,
+            RenderMode::Capture,
+        );
 
         let via_cache = region_bytes(&fb_reuse, ox, oy, fw, fh);
         let via_reblur = region_bytes(&fb_fresh, ox, oy, fw, fh);
@@ -459,7 +473,10 @@ mod tests {
         );
         // Non-vacuous: glass actually altered the backdrop.
         let backdrop = region_bytes(&base, ox, oy, fw, fh);
-        assert_ne!(via_reblur, backdrop, "glass must have changed the backdrop pixels");
+        assert_ne!(
+            via_reblur, backdrop,
+            "glass must have changed the backdrop pixels"
+        );
     }
 
     // ── 4. A backdrop change flips the CRC AND a stale cached blit is wrong. ──
@@ -483,8 +500,13 @@ mod tests {
         let sig0 = SoftwareRenderer::glass_backdrop_sig(&base0, footprint, radius);
         let mut fb_make = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         seed_from_backdrop(&mut fb_make, &base0, 0, 0, w, h);
-        let cached =
-            r.render_glass_in_place_and_capture(&glass, &mut fb_make, footprint, &empty, RenderMode::Capture);
+        let cached = r.render_glass_in_place_and_capture(
+            &glass,
+            &mut fb_make,
+            footprint,
+            &empty,
+            RenderMode::Capture,
+        );
 
         // Now CHANGE the backdrop under the glass (a window below repainted).
         let mut base1 = FrameBuffer::new(w, h, PixelFormat::Bgra8);

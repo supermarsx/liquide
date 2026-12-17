@@ -539,9 +539,16 @@ fn live_left_press_matches_tree_router_not_flat_z_scan() {
         // Paint order: topmost by z_order first.
         let mut v: Vec<_> = shell.visible_windows();
         v.sort_by_key(|w| w.z_order);
-        v.into_iter().rev().find(|w| w.bounds.contains(pt)).map(|w| w.id)
+        v.into_iter()
+            .rev()
+            .find(|w| w.bounds.contains(pt))
+            .map(|w| w.id)
     };
-    assert_eq!(tree_pick, Some(a), "canonical tree router picks freshly-focused A");
+    assert_eq!(
+        tree_pick,
+        Some(a),
+        "canonical tree router picks freshly-focused A"
+    );
     assert_eq!(
         flat_pick,
         Some(a),
@@ -655,7 +662,10 @@ fn unified_picker_agrees_with_flat_scan_for_non_overlapping_windows() {
             .visible_windows()
             .into_iter()
             .rev()
-            .find(|w| w.bounds.contains(liquide_compositor::geometry::Point::new(x, y)))
+            .find(|w| {
+                w.bounds
+                    .contains(liquide_compositor::geometry::Point::new(x, y))
+            })
             .map(|w| w.id);
         assert_eq!(unified, flat, "unified vs flat disagree at ({x},{y})");
         assert_eq!(unified, expect, "wrong window at ({x},{y})");
@@ -673,7 +683,13 @@ fn hover_button_highlight_uses_tree_router_not_occluded_window() {
     let a = shell.open_window("A", Rect::new(300.0, 300.0, 400.0, 100.0));
     // B: topmost, covers A's right-side title-bar button region with its body.
     let b = shell.open_window("B", Rect::new(620.0, 300.0, 300.0, 200.0));
-    assert!(shell.window(a).unwrap().flags.contains(WindowFlags::DECORATED));
+    assert!(
+        shell
+            .window(a)
+            .unwrap()
+            .flags
+            .contains(WindowFlags::DECORATED)
+    );
 
     // A point over A's title-bar button strip that B now covers (B is topmost).
     let (hx, hy) = (690.0_f32, 316.0_f32);

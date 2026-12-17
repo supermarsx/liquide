@@ -256,7 +256,11 @@ mod tests {
         let mut rt = editor_with_doc();
         assert!(rt.handle_text("ab\ncd"));
         let content = rt.content_view(80, 24);
-        assert!(content.rows.len() >= 2, "expected 2 lines, got {}", content.rows.len());
+        assert!(
+            content.rows.len() >= 2,
+            "expected 2 lines, got {}",
+            content.rows.len()
+        );
         assert_eq!(content.rows[0].text, "ab");
         assert_eq!(content.rows[1].text, "cd");
     }
@@ -407,8 +411,11 @@ mod tests {
     #[test]
     fn apply_action_change_handles_multiline_payload() {
         let mut rt = editor_with_doc();
-        let changed =
-            rt.apply_action(&AppWidgetAction::new(DOCUMENT_KEY, "change", "line1\nline2\nline3"));
+        let changed = rt.apply_action(&AppWidgetAction::new(
+            DOCUMENT_KEY,
+            "change",
+            "line1\nline2\nline3",
+        ));
         assert!(changed);
         let doc = rt.active_document().unwrap();
         assert_eq!(doc.buffer.line_count(), 3);

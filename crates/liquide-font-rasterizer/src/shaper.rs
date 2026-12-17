@@ -335,8 +335,7 @@ impl CachedFace {
         // heap buffer (Arc, never mutated → never moved/reallocated), which
         // outlives `face` (dropped after it). `data` is moved into the returned
         // struct on success, keeping the buffer alive for the borrow's lifetime.
-        let slice: &'static [u8] =
-            unsafe { std::slice::from_raw_parts(data.as_ptr(), data.len()) };
+        let slice: &'static [u8] = unsafe { std::slice::from_raw_parts(data.as_ptr(), data.len()) };
         let face = rustybuzz::Face::from_slice(slice, 0)?;
         Some(Self { face, data })
     }
@@ -529,7 +528,13 @@ impl<'a> TextShaper<'a> {
         if !variations.is_empty() {
             if let Some(mut rb_face) = rustybuzz::Face::from_slice(&face.raw_data, 0) {
                 rb_face.set_variations(variations);
-                return self.shape_with_rustybuzz(&rb_face, text, size_px, letter_spacing, features);
+                return self.shape_with_rustybuzz(
+                    &rb_face,
+                    text,
+                    size_px,
+                    letter_spacing,
+                    features,
+                );
             }
             return self.shape_with_ab_glyph(face, text, size_px, letter_spacing);
         }
@@ -553,8 +558,16 @@ impl<'a> TextShaper<'a> {
         }
 
         // 2. Miss: shape via the parse-once face cache, then memoize the run.
-        let result =
-            self.shape_via_cached_face(face_id, face, ptr, len, text, size_px, letter_spacing, features);
+        let result = self.shape_via_cached_face(
+            face_id,
+            face,
+            ptr,
+            len,
+            text,
+            size_px,
+            letter_spacing,
+            features,
+        );
         RUN_CACHE.with(|c| c.borrow_mut().put(key, &result));
         result
     }
@@ -589,7 +602,14 @@ impl<'a> TextShaper<'a> {
                 if parsed.is_some() {
                     FACE_PARSE_COUNT.with(|n| n.set(n.get() + 1));
                 }
-                cache.insert(face_id, CachedFaceSlot { ptr, len, face: parsed });
+                cache.insert(
+                    face_id,
+                    CachedFaceSlot {
+                        ptr,
+                        len,
+                        face: parsed,
+                    },
+                );
             }
             // Just inserted or validated above.
             let slot = cache.get(&face_id).expect("face slot present");
@@ -989,9 +1009,15 @@ mod tests {
             2,
             "a different size must reshape, not hit the 14px entry"
         );
-        assert!(w28 > w14 * 1.5, "28px must be ~2x the 14px width ({w14} → {w28})");
+        assert!(
+            w28 > w14 * 1.5,
+            "28px must be ~2x the 14px width ({w14} → {w28})"
+        );
         let fresh28 = shaper.shape_full_uncached(fid, "Settings", 28.0, 0.0, &feats, &[]);
-        assert!((w28 - fresh28.1).abs() <= 0.001, "28px width equals a fresh shape");
+        assert!(
+            (w28 - fresh28.1).abs() <= 0.001,
+            "28px width equals a fresh shape"
+        );
     }
 
     /// STALE-CACHE (font reload): when a face's bytes are replaced under the SAME
@@ -1029,13 +1055,8 @@ mod tests {
         let fid = db.load_file(&path, "Reloadable", 400, false).unwrap();
 
         let ptr_before = db.get(fid).unwrap().raw_data.as_ptr() as usize;
-        let _ = TextShaper::new(&db).shape_with_features(
-            fid,
-            "Confirm",
-            16.0,
-            0.0,
-            &live_features(),
-        );
+        let _ =
+            TextShaper::new(&db).shape_with_features(fid, "Confirm", 16.0, 0.0, &live_features());
         assert_eq!(face_parse_count(), 1);
 
         // Rewrite the source (append bytes) and reload under the SAME id → fresh
@@ -1052,13 +1073,8 @@ mod tests {
 
         // Re-shape the SAME run: must re-parse (new bytes) and reshape, not serve
         // the stale cached run.
-        let _ = TextShaper::new(&db).shape_with_features(
-            fid,
-            "Confirm",
-            16.0,
-            0.0,
-            &live_features(),
-        );
+        let _ =
+            TextShaper::new(&db).shape_with_features(fid, "Confirm", 16.0, 0.0, &live_features());
         assert_eq!(
             face_parse_count(),
             2,
@@ -1082,7 +1098,10 @@ mod tests {
             let _ = shaper.shape_with_features(fid, &s, 13.0, 0.0, &feats);
         }
         let len = RUN_CACHE.with(|c| c.borrow().map.len());
-        assert!(len <= RUN_CACHE_CAP, "run cache must stay within its cap (got {len})");
+        assert!(
+            len <= RUN_CACHE_CAP,
+            "run cache must stay within its cap (got {len})"
+        );
         // A freshly-shaped run still equals a fresh uncached shape.
         let cached = shaper.shape_with_features(fid, "final check", 13.0, 0.0, &feats);
         let fresh = shaper.shape_full_uncached(fid, "final check", 13.0, 0.0, &feats, &[]);

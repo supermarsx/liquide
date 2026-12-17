@@ -753,23 +753,26 @@ impl Dock {
         };
 
         // Determine per-item step along the main axis and the starting offset.
-        let (step, start) = if matches!(self.config.alignment, DockAlignment::Justified)
-            && count > 0
-        {
-            // Spread items across the available content length (bounds minus
-            // end padding on both sides), distributing leftover space evenly.
-            let main_extent = if vertical { bounds.height } else { bounds.width };
-            let content = (main_extent - pad * 2.0).max(icon * count as f32);
-            let step = if count > 1 {
-                (content - icon) / (count as f32 - 1.0)
+        let (step, start) =
+            if matches!(self.config.alignment, DockAlignment::Justified) && count > 0 {
+                // Spread items across the available content length (bounds minus
+                // end padding on both sides), distributing leftover space evenly.
+                let main_extent = if vertical {
+                    bounds.height
+                } else {
+                    bounds.width
+                };
+                let content = (main_extent - pad * 2.0).max(icon * count as f32);
+                let step = if count > 1 {
+                    (content - icon) / (count as f32 - 1.0)
+                } else {
+                    0.0
+                };
+                (step, pad)
             } else {
-                0.0
+                // Packed at the start with fixed spacing.
+                (icon + spacing, pad)
             };
-            (step, pad)
-        } else {
-            // Packed at the start with fixed spacing.
-            (icon + spacing, pad)
-        };
 
         let mut rects = Vec::with_capacity(count);
         for i in 0..count {

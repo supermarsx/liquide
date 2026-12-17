@@ -510,7 +510,12 @@ mod tests {
         let mut rt = FilesRuntime::new(FilesConfig::default());
         let entries = vec![
             FileEntry::directory("src".to_string(), "/proj/src".to_string(), 0),
-            FileEntry::file("readme.md".to_string(), "/proj/readme.md".to_string(), 42, 0),
+            FileEntry::file(
+                "readme.md".to_string(),
+                "/proj/readme.md".to_string(),
+                42,
+                0,
+            ),
         ];
         rt.navigate("/proj".to_string(), entries);
         rt
@@ -617,7 +622,10 @@ mod tests {
     fn default_widget_model_is_some_not_the_trait_default_none() {
         // Guards against regressing back to the AppView default (None).
         let rt = FilesRuntime::new(FilesConfig::default());
-        assert!(rt.widget_model().is_some(), "files must opt into the widget seam");
+        assert!(
+            rt.widget_model().is_some(),
+            "files must opt into the widget seam"
+        );
     }
 
     #[test]
@@ -647,7 +655,12 @@ mod tests {
         // The listing table shows one row per entry, with the dir name suffixed.
         let table = find(&model, LISTING_KEY).expect("listing table present");
         match table {
-            AppWidget::Table { rows, selection_mode, columns, .. } => {
+            AppWidget::Table {
+                rows,
+                selection_mode,
+                columns,
+                ..
+            } => {
                 assert_eq!(*selection_mode, SelectionMode::Multiple);
                 assert_eq!(columns.len(), 3);
                 assert_eq!(rows.len(), 3);
@@ -684,7 +697,10 @@ mod tests {
             AppWidget::Table { rows, sort, .. } => {
                 assert_eq!(
                     sort,
-                    &Some(TableSort { column: 0, direction: SortDirection::Ascending }),
+                    &Some(TableSort {
+                        column: 0,
+                        direction: SortDirection::Ascending
+                    }),
                     "default model sort must reflect name-ascending"
                 );
                 rows.iter().map(|r| r[0].clone()).collect()
@@ -702,7 +718,10 @@ mod tests {
             AppWidget::Table { rows, sort, .. } => {
                 assert_eq!(
                     sort,
-                    &Some(TableSort { column: 1, direction: SortDirection::Ascending }),
+                    &Some(TableSort {
+                        column: 1,
+                        direction: SortDirection::Ascending
+                    }),
                     "the model must reflect the new sort column/direction"
                 );
                 // Dirs first (size 0), then files by ascending size: a.txt(10) < b.txt(20).
@@ -744,14 +763,18 @@ mod tests {
     #[test]
     fn widget_model_marks_active_place_selected() {
         let mut rt = FilesRuntime::new(FilesConfig::default());
-        rt.sidebar_mut()
-            .add_bookmark("Proj".into(), "/proj".into());
+        rt.sidebar_mut().add_bookmark("Proj".into(), "/proj".into());
         // Navigate to the bookmark's path so it becomes the active place.
         rt.navigate("/proj".into(), Vec::new());
         let model = rt.widget_model().expect("model");
         match find(&model, PLACES_KEY).unwrap() {
-            AppWidget::List { items, selected, .. } => {
-                let idx = items.iter().position(|n| n == "Proj").expect("bookmark listed");
+            AppWidget::List {
+                items, selected, ..
+            } => {
+                let idx = items
+                    .iter()
+                    .position(|n| n == "Proj")
+                    .expect("bookmark listed");
                 assert_eq!(selected, &vec![idx as u32], "active place selected");
             }
             other => panic!("expected List, got {other:?}"),
@@ -795,8 +818,7 @@ mod tests {
     #[test]
     fn apply_action_places_navigate_changes_dir() {
         let mut rt = runtime_in_home();
-        rt.sidebar_mut()
-            .add_bookmark("Proj".into(), "/proj".into());
+        rt.sidebar_mut().add_bookmark("Proj".into(), "/proj".into());
         let idx = rt
             .sidebar()
             .bookmarks()
@@ -920,8 +942,11 @@ mod tests {
             .iter()
             .position(|e| e.is_dir())
             .expect("a directory entry exists");
-        let changed =
-            rt.apply_action(&AppWidgetAction::new(LISTING_KEY, "activate", docs_idx.to_string()));
+        let changed = rt.apply_action(&AppWidgetAction::new(
+            LISTING_KEY,
+            "activate",
+            docs_idx.to_string(),
+        ));
         assert!(changed, "activating a directory must navigate");
         assert_eq!(rt.current_listing().path, "/home/user/docs");
     }

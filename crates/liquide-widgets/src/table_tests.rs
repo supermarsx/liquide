@@ -11,13 +11,18 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::table::{SortDir, Table, CHANGED_ACTION, SORTED_ACTION};
+use crate::table::{CHANGED_ACTION, SORTED_ACTION, SortDir, Table};
 
 const W: u32 = 460;
 const H: u32 = 320;
 
 fn as_table<'a>(g: &'a Gallery, id: &str) -> &'a Table {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<Table>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<Table>()
+        .unwrap()
 }
 
 /// A 3-column, 4-row table; the first column is numeric so the sort is observable.
@@ -85,7 +90,10 @@ fn row_hit_comes_from_layout_not_constant() {
     let r0 = row_box(&g, "t", 0);
     let r2 = row_box(&g, "t", 2);
     assert!(r2.height > 36.0, "rows tall (got {})", r2.height);
-    assert!(r2.y > r0.y + 2.0 * 36.0, "row 2 below a constant-height guess");
+    assert!(
+        r2.y > r0.y + 2.0 * 36.0,
+        "row 2 below a constant-height guess"
+    );
 
     g.left_click(r2.x + r2.width / 2.0, r2.y + r2.height / 2.0);
     let _ = g.process();
@@ -105,7 +113,10 @@ fn selected_row_restyles_pixels() {
     let _ = g.process();
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert!(before != after, "selected row restyles (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "selected row restyles (before {before:?} after {after:?})"
+    );
 }
 
 /// Clicking a sortable header reorders the rows (ascending by the numeric column),
@@ -228,7 +239,11 @@ fn normal_render_paints_header_and_rows() {
     g.relayout();
     let fb = g.rasterize();
     let h0 = head_box(&g, "t", 0);
-    let hpx = Gallery::pixel(&fb, (h0.x + h0.width / 2.0) as u32, (h0.y + h0.height / 2.0) as u32);
+    let hpx = Gallery::pixel(
+        &fb,
+        (h0.x + h0.width / 2.0) as u32,
+        (h0.y + h0.height / 2.0) as u32,
+    );
     assert!(hpx.a > 0, "header must paint (alpha {})", hpx.a);
     for pos in 0..4 {
         let r = row_box(&g, "t", pos);
@@ -307,7 +322,11 @@ fn zebra_stripes_even_rows() {
     // row background, not glyph ink.
     let sample_px = |pos: usize| -> liquide_compositor::pixel::Color {
         let r = row_box(&g, "t", pos);
-        Gallery::pixel(&fb, (r.x + r.width - 4.0) as u32, (r.y + r.height / 2.0) as u32)
+        Gallery::pixel(
+            &fb,
+            (r.x + r.width - 4.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        )
     };
     // Row 1 is :nth-child(even) (1-based 2nd) → tinted; row 0 is transparent.
     assert!(

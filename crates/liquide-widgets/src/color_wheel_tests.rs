@@ -2,7 +2,7 @@
 #![cfg(test)]
 
 use crate::behavior::KeyInput;
-use crate::color_wheel::{ColorWheel, CHANGED_ACTION};
+use crate::color_wheel::{CHANGED_ACTION, ColorWheel};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
@@ -29,7 +29,8 @@ fn as_wheel(g: &Gallery) -> &ColorWheel {
 fn part(g: &Gallery, name: &str) -> liquide_layout::geometry::Rect {
     let root = g.host.root_of("cw").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    q.box_of_part(root, name).unwrap_or_else(|| panic!("{name} box"))
+    q.box_of_part(root, name)
+        .unwrap_or_else(|| panic!("{name} box"))
 }
 
 /// HSV->RGB conversion is correct for the primaries.
@@ -73,7 +74,10 @@ fn sv_cursor_box_sits_at_value_fraction() {
     let g2 = gallery_with(ColorWheel::new(120.0, 0.9, 0.2));
     let (fx2, fy2) = cursor_frac(&g2);
     assert!((fx2 - 0.9).abs() < 0.1, "cursor x ~= sat 0.9 (got {fx2})");
-    assert!((fy2 - 0.8).abs() < 0.1, "cursor y ~= (1-val)=0.8 (got {fy2})");
+    assert!(
+        (fy2 - 0.8).abs() < 0.1,
+        "cursor y ~= (1-val)=0.8 (got {fy2})"
+    );
     assert!(
         (fx2 - fx) > 0.55 && (fy2 - fy) > 0.55,
         "the cursor moves with sat/val (dx {} dy {}); a constant gives ~0",
@@ -88,10 +92,22 @@ fn wheel_renders_ring_and_area() {
     let mut g = gallery_with(ColorWheel::new(0.0, 1.0, 1.0));
     let ring = part(&g, "ring");
     let area = part(&g, "area");
-    assert!(ring.width > 150.0, "ring sized from CSS (got {})", ring.width);
-    assert!(area.width > 50.0, "area sized from CSS (got {})", area.width);
+    assert!(
+        ring.width > 150.0,
+        "ring sized from CSS (got {})",
+        ring.width
+    );
+    assert!(
+        area.width > 50.0,
+        "area sized from CSS (got {})",
+        area.width
+    );
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (area.x + area.width / 2.0) as u32, (area.y + area.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (area.x + area.width / 2.0) as u32,
+        (area.y + area.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "area must paint");
 }
 
@@ -168,7 +184,11 @@ fn area_mapping_comes_from_layout_not_constant() {
     g.mount("cw", Box::new(ColorWheel::new(0.0, 0.0, 0.0)));
     g.relayout();
     let area = part(&g, "area");
-    assert!((area.width - 200.0).abs() < 3.0, "precondition 200px area (got {})", area.width);
+    assert!(
+        (area.width - 200.0).abs() < 3.0,
+        "precondition 200px area (got {})",
+        area.width
+    );
     g.mouse_down(area.x + 100.0, area.y + 100.0);
     let _ = g.process();
     let s = as_wheel(&g).saturation();
@@ -217,7 +237,10 @@ fn colour_change_restyles_preview_pixels() {
     g.relayout();
     let after = g.rasterize();
     let p1 = Gallery::pixel(&after, bx, by);
-    assert!(p0 != p1, "preview fill must change with the colour (before={p0:?}, after={p1:?})");
+    assert!(
+        p0 != p1,
+        "preview fill must change with the colour (before={p0:?}, after={p1:?})"
+    );
 }
 
 /// The sat/val AREA base tint is the pure hue (inline `background-color`), so two
@@ -323,5 +346,8 @@ fn disabled_wheel_ignores_input() {
     let cy = ring.y + ring.height / 2.0;
     g.mouse_down(ring.x + 2.0, cy);
     let _ = g.process();
-    assert!((as_wheel(&g).hue() - 10.0).abs() < 1e-3, "disabled holds hue");
+    assert!(
+        (as_wheel(&g).hue() - 10.0).abs() < 1e-3,
+        "disabled holds hue"
+    );
 }

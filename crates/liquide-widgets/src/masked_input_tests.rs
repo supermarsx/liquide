@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::masked_input::{MaskedInput, CHANGED_ACTION};
+use crate::masked_input::{CHANGED_ACTION, MaskedInput};
 
 const W: u32 = 320;
 const H: u32 = 120;
@@ -108,12 +108,20 @@ fn literal_slots_lay_out_at_mask_positions() {
     // Mask: slot-0 (#), slot-1 (#), slot-2 (/), slot-3 (#), slot-4 (#).
     let s0 = q.box_of_part(root, "slot-0").expect("slot-0");
     let s1 = q.box_of_part(root, "slot-1").expect("slot-1");
-    let s2 = q.box_of_part(root, "slot-2").expect("slot-2 (the / literal)");
+    let s2 = q
+        .box_of_part(root, "slot-2")
+        .expect("slot-2 (the / literal)");
     let s3 = q.box_of_part(root, "slot-3").expect("slot-3");
     // Strictly left-to-right ordering proves the literal sits at its mask index.
     assert!(s0.x < s1.x, "slot-0 left of slot-1");
-    assert!(s1.x < s2.x, "the / literal sits AFTER the first two digit cells");
-    assert!(s2.x < s3.x, "the / literal sits BEFORE the last two digit cells");
+    assert!(
+        s1.x < s2.x,
+        "the / literal sits AFTER the first two digit cells"
+    );
+    assert!(
+        s2.x < s3.x,
+        "the / literal sits BEFORE the last two digit cells"
+    );
     // And the literal cell really carries the separator text (it's the `/`).
     let lit_node = q.find_part(root, "slot-2").unwrap();
     assert_eq!(
@@ -142,7 +150,9 @@ fn caret_skips_literal_slots() {
     g.relayout();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let caret = q.box_of_part(root, "caret").expect("caret box");
-    let s1 = q.box_of_part(root, "slot-1").expect("slot-1 (last filled digit)");
+    let s1 = q
+        .box_of_part(root, "slot-1")
+        .expect("slot-1 (last filled digit)");
     let lit = q.box_of_part(root, "slot-2").expect("/ literal box");
     // The caret skipped the filled editable slots AND the literal: it sits past
     // the last filled digit (slot-1) and at/after the / literal's start — i.e. at
@@ -180,7 +190,8 @@ fn part_sum(g: &mut Gallery, id: &str, part: &str) -> u64 {
     let root = g.host.root_of(id).unwrap();
     let r = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(root, part).unwrap_or_else(|| panic!("part {part}"))
+        q.box_of_part(root, part)
+            .unwrap_or_else(|| panic!("part {part}"))
     };
     let fb = g.rasterize();
     let mut acc = 0u64;
@@ -205,7 +216,10 @@ fn focus_paints_caret() {
     let root = g.host.root_of("mk").unwrap();
     {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        assert!(q.box_of_part(root, "caret").is_none(), "unfocused: no caret");
+        assert!(
+            q.box_of_part(root, "caret").is_none(),
+            "unfocused: no caret"
+        );
     }
     // Click to set the behavior's focused flag (renders the caret), then set the
     // :focus pseudo so the caret's focus bg rule applies.
@@ -219,8 +233,16 @@ fn focus_paints_caret() {
         q.box_of_part(root, "caret").expect("focused: caret box")
     };
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (caret.x + caret.width / 2.0) as u32, (caret.y + caret.height / 2.0) as u32);
-    assert!(px.a > 0, "the focused caret must paint a visible bar (alpha {})", px.a);
+    let px = Gallery::pixel(
+        &fb,
+        (caret.x + caret.width / 2.0) as u32,
+        (caret.y + caret.height / 2.0) as u32,
+    );
+    assert!(
+        px.a > 0,
+        "the focused caret must paint a visible bar (alpha {})",
+        px.a
+    );
 }
 
 /// :focus paints the focus-ring border (CSS `lq-masked-input:focus` border-color).

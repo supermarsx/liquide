@@ -28,7 +28,12 @@ impl DrmResources {
         let encoders = enumerate_encoders(device)?;
         let crtcs = enumerate_crtcs(device)?;
         let planes = enumerate_planes(device)?;
-        Ok(Self { connectors, encoders, crtcs, planes })
+        Ok(Self {
+            connectors,
+            encoders,
+            crtcs,
+            planes,
+        })
     }
 
     /// Convenience: find a connector by id.

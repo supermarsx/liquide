@@ -57,7 +57,10 @@ impl Rect {
 
     /// Center point.
     pub fn center(&self) -> (i32, i32) {
-        (self.x + self.width as i32 / 2, self.y + self.height as i32 / 2)
+        (
+            self.x + self.width as i32 / 2,
+            self.y + self.height as i32 / 2,
+        )
     }
 
     /// Whether the point `(px, py)` lies inside this rectangle (half-open: the
@@ -195,7 +198,11 @@ impl DesktopLayout {
 
     /// Number of enabled outputs.
     pub fn output_count(&self) -> usize {
-        self.arrangement.displays.iter().filter(|d| d.enabled).count()
+        self.arrangement
+            .displays
+            .iter()
+            .filter(|d| d.enabled)
+            .count()
     }
 
     /// Look up an output by id.
@@ -257,7 +264,9 @@ impl DesktopLayout {
 
     /// The full (chrome-inclusive) bounds of a monitor.
     pub fn monitor_bounds(&self, id: DisplayId) -> Option<Rect> {
-        self.arrangement.get(id).map(|d| Rect::from_tuple(d.bounds()))
+        self.arrangement
+            .get(id)
+            .map(|d| Rect::from_tuple(d.bounds()))
     }
 
     /// The usable work area of a monitor (full bounds minus reserved chrome).
@@ -344,8 +353,12 @@ impl DesktopLayout {
     }
 
     fn ordered_monitor_step(&self, from: DisplayId, step: i32) -> Option<DisplayId> {
-        let mut ordered: Vec<&DisplayInfo> =
-            self.arrangement.displays.iter().filter(|d| d.enabled).collect();
+        let mut ordered: Vec<&DisplayInfo> = self
+            .arrangement
+            .displays
+            .iter()
+            .filter(|d| d.enabled)
+            .collect();
         if ordered.len() < 2 {
             return None;
         }
@@ -450,7 +463,12 @@ mod tests {
         let moved = layout
             .move_rect_to_monitor(Rect::new(10, 10, 400, 300), 1)
             .unwrap();
-        assert!(Rect::new(0, 0, 1920, 1080).clamp_into(Rect::new(0, 0, 1920, 1080)).contains(moved.x, moved.y) || moved.x >= 0);
+        assert!(
+            Rect::new(0, 0, 1920, 1080)
+                .clamp_into(Rect::new(0, 0, 1920, 1080))
+                .contains(moved.x, moved.y)
+                || moved.x >= 0
+        );
         // No "next" monitor exists.
         assert_eq!(layout.next_monitor(1), None);
     }
@@ -477,15 +495,9 @@ mod tests {
     #[test]
     fn work_area_reflects_insets() {
         let mut layout = dual();
-        assert_eq!(
-            layout.work_area_of(1),
-            Some(Rect::new(0, 0, 1920, 1080))
-        );
+        assert_eq!(layout.work_area_of(1), Some(Rect::new(0, 0, 1920, 1080)));
         assert!(layout.set_insets(1, WorkAreaInsets::top_panel(40)));
-        assert_eq!(
-            layout.work_area_of(1),
-            Some(Rect::new(0, 40, 1920, 1040))
-        );
+        assert_eq!(layout.work_area_of(1), Some(Rect::new(0, 40, 1920, 1040)));
         // Monitor 2 untouched.
         assert_eq!(layout.work_area_of(2), Some(Rect::new(1920, 0, 1920, 1080)));
         // Unknown monitor.
@@ -535,7 +547,11 @@ mod tests {
     #[test]
     fn move_rect_to_unknown_monitor_is_none() {
         let layout = dual();
-        assert!(layout.move_rect_to_monitor(Rect::new(0, 0, 100, 100), 99).is_none());
+        assert!(
+            layout
+                .move_rect_to_monitor(Rect::new(0, 0, 100, 100), 99)
+                .is_none()
+        );
     }
 
     #[test]

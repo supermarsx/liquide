@@ -245,7 +245,11 @@ impl ListBox {
             return WidgetOutcome::Ignored;
         }
         let anchor = self.anchor.unwrap_or(idx);
-        let (lo, hi) = if anchor <= idx { (anchor, idx) } else { (idx, anchor) };
+        let (lo, hi) = if anchor <= idx {
+            (anchor, idx)
+        } else {
+            (idx, anchor)
+        };
         self.selected.clear();
         for i in lo..=hi {
             if self.enabled(i) {
@@ -368,9 +372,7 @@ impl WidgetBehavior for ListBox {
 
         // Movement keys → next ENABLED cursor item.
         let next = match key.key {
-            keys::ARROW_DOWN => self
-                .next_enabled(cur + 1, 1)
-                .or(Some(cur)),
+            keys::ARROW_DOWN => self.next_enabled(cur + 1, 1).or(Some(cur)),
             keys::ARROW_UP => {
                 if cur == 0 {
                     Some(cur)

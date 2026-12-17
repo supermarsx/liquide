@@ -1373,9 +1373,10 @@ unsafe fn blend_scanline_overlay_avx2(dst: &mut [u8], src: &[u8]) {
         let result = _mm256_packus_epi16(out_lo, out_hi);
 
         // Preserve alpha as max(d, s)
-        let alpha_mask =
-            _mm256_set_epi8(-1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0,
-                0, 0, -1, 0, 0, 0, -1, 0, 0, 0);
+        let alpha_mask = _mm256_set_epi8(
+            -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0,
+            0, -1, 0, 0, 0,
+        );
         let max_alpha = _mm256_max_epu8(d, s);
         let result = _mm256_or_si256(
             _mm256_andnot_si256(alpha_mask, result),
@@ -2368,8 +2369,7 @@ mod tests {
     // Counts exercise every tail: not multiples of 4/8/16, exact boundaries,
     // plus large buffers.
     #[cfg(target_arch = "x86_64")]
-    const BLEND_COUNTS: [usize; 16] =
-        [0, 1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 33, 64, 137, 1000];
+    const BLEND_COUNTS: [usize; 16] = [0, 1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 33, 64, 137, 1000];
 
     macro_rules! wide_eq_test {
         ($name:ident, $narrow:ident, $wide:ident, $gate:expr, $label:literal) => {

@@ -285,7 +285,10 @@ mod tests {
             Some(SpringLoadAction::OpenFolder(path.to_string())),
             "spring-load did not fire OpenFolder at the 350ms threshold"
         );
-        assert!(!state.is_pending(), "state should have fired and cleared pending");
+        assert!(
+            !state.is_pending(),
+            "state should have fired and cleared pending"
+        );
     }
 
     #[test]

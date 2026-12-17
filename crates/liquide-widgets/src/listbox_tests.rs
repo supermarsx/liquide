@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::listbox::{ListBox, ListItem, CHANGED_ACTION};
+use crate::listbox::{CHANGED_ACTION, ListBox, ListItem};
 
 const W: u32 = 320;
 const H: u32 = 360;
@@ -43,7 +43,10 @@ fn click_selects_item() {
     let it = item_box(&g, root, 2);
     g.left_click(it.x + it.width / 2.0, it.y + it.height / 2.0);
     let a = g.process();
-    let c = a.iter().find(|a| a.name == CHANGED_ACTION).expect("changed");
+    let c = a
+        .iter()
+        .find(|a| a.name == CHANGED_ACTION)
+        .expect("changed");
     assert_eq!(c.payload.as_deref(), Some("cherry"));
     assert_eq!(as_lb(&g, "lb").selected_indices(), vec![2]);
 }
@@ -63,11 +66,18 @@ fn item_hit_comes_from_layout_not_constant() {
     let root = g.host.root_of("lb").unwrap();
     let it0 = item_box(&g, root, 0);
     let it1 = item_box(&g, root, 1);
-    assert!(it0.height > it1.height + 20.0, "precondition: item-0 is much taller");
+    assert!(
+        it0.height > it1.height + 20.0,
+        "precondition: item-0 is much taller"
+    );
     g.left_click(it1.x + it1.width / 2.0, it1.y + it1.height / 2.0);
     let a = g.process();
     assert_eq!(
-        a.iter().find(|a| a.name == CHANGED_ACTION).unwrap().payload.as_deref(),
+        a.iter()
+            .find(|a| a.name == CHANGED_ACTION)
+            .unwrap()
+            .payload
+            .as_deref(),
         Some("banana"),
         "click in item-1's REAL (post-tall-item-0) box selects item 1"
     );
@@ -107,7 +117,11 @@ fn disabled_items_are_skipped() {
 
     // Cursor starts on item 0; Down skips the disabled item 1 to land on 2.
     g.key(KeyInput::new(keys::ARROW_DOWN, 0));
-    assert_eq!(as_lb(&g, "lb").cursor(), Some(2), "Down skips the disabled middle item");
+    assert_eq!(
+        as_lb(&g, "lb").cursor(),
+        Some(2),
+        "Down skips the disabled middle item"
+    );
 
     // A click on the disabled item does not select it.
     let root = g.host.root_of("lb").unwrap();
@@ -131,10 +145,18 @@ fn type_ahead_jumps_to_matching_item() {
 
     // Press 'c' -> Cherry (index 2).
     g.key(KeyInput::new('c' as u32, 0));
-    assert_eq!(as_lb(&g, "lb").selected_indices(), vec![2], "type-ahead 'c' -> Cherry");
+    assert_eq!(
+        as_lb(&g, "lb").selected_indices(),
+        vec![2],
+        "type-ahead 'c' -> Cherry"
+    );
     // Press 'd' -> Date (index 3).
     g.key(KeyInput::new('d' as u32, 0));
-    assert_eq!(as_lb(&g, "lb").selected_indices(), vec![3], "type-ahead 'd' -> Date");
+    assert_eq!(
+        as_lb(&g, "lb").selected_indices(),
+        vec![3],
+        "type-ahead 'd' -> Date"
+    );
 }
 
 /// Multi-select: Ctrl+Space toggles the cursor item without clearing others;
@@ -167,7 +189,10 @@ fn selection_restyles_pixels() {
     g.relayout();
     let root = g.host.root_of("lb").unwrap();
     let it = item_box(&g, root, 1);
-    let (sx, sy) = ((it.x + it.width / 2.0) as u32, (it.y + it.height / 2.0) as u32);
+    let (sx, sy) = (
+        (it.x + it.width / 2.0) as u32,
+        (it.y + it.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
     g.left_click(it.x + it.width / 2.0, it.y + it.height / 2.0);
     let _ = g.process();
@@ -197,7 +222,10 @@ fn hovered_item_restyles_pixels() {
     g.relayout();
     let after_h = Gallery::pixel(&g.rasterize(), hx, hy);
     let after_n = Gallery::pixel(&g.rasterize(), nx, ny);
-    assert!(before_h != after_h, "the hovered item must restyle (before {before_h:?} after {after_h:?})");
+    assert!(
+        before_h != after_h,
+        "the hovered item must restyle (before {before_h:?} after {after_h:?})"
+    );
     assert_eq!(before_n, after_n, "a non-hovered item must not change");
 }
 
@@ -219,7 +247,10 @@ fn focus_ring_moves_with_cursor() {
     let baseline = Gallery::pixel(&g.rasterize(), sx, sy);
     g.key(KeyInput::new(keys::ARROW_DOWN, keys::modifiers::CTRL));
     assert_eq!(as_lb(&g, "lb").cursor(), Some(1), "cursor moved to item 1");
-    assert!(as_lb(&g, "lb").selected_indices().is_empty(), "Ctrl+Down did not select");
+    assert!(
+        as_lb(&g, "lb").selected_indices().is_empty(),
+        "Ctrl+Down did not select"
+    );
     g.relayout();
     let focused = Gallery::pixel(&g.rasterize(), sx, sy);
     assert!(
@@ -232,7 +263,10 @@ fn focus_ring_moves_with_cursor() {
     assert_eq!(as_lb(&g, "lb").cursor(), Some(2));
     g.relayout();
     let after_move = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert_eq!(after_move, baseline, "the ring must leave item 1 when the cursor moves on");
+    assert_eq!(
+        after_move, baseline,
+        "the ring must leave item 1 when the cursor moves on"
+    );
 }
 
 /// PIXELS :checked — selecting a SECOND item (multi-select) restyles its pixels
@@ -244,7 +278,10 @@ fn multi_select_both_items_restyle_pixels() {
     g.relayout();
     let root = g.host.root_of("lb").unwrap();
     let (it0, it2) = (item_box(&g, root, 0), item_box(&g, root, 2));
-    let (x0, y0) = ((it0.x + it0.width / 2.0) as u32, (it0.y + it0.height / 2.0) as u32);
+    let (x0, y0) = (
+        (it0.x + it0.width / 2.0) as u32,
+        (it0.y + it0.height / 2.0) as u32,
+    );
     let (x2, y2) = ((it2.x + 4.0) as u32, (it2.y + it2.height / 2.0) as u32);
     let base0 = Gallery::pixel(&g.rasterize(), x0, y0);
     let base2 = Gallery::pixel(&g.rasterize(), x2, y2);
@@ -255,7 +292,11 @@ fn multi_select_both_items_restyle_pixels() {
     g.key(KeyInput::new(keys::ARROW_DOWN, keys::modifiers::CTRL)); // cursor -> 1
     g.key(KeyInput::new(keys::ARROW_DOWN, keys::modifiers::CTRL)); // cursor -> 2
     g.key(KeyInput::new(keys::SPACE, keys::modifiers::CTRL)); // toggle item 2
-    assert_eq!(as_lb(&g, "lb").selected_indices(), vec![0, 2], "both selected");
+    assert_eq!(
+        as_lb(&g, "lb").selected_indices(),
+        vec![0, 2],
+        "both selected"
+    );
     g.relayout();
     let sel0 = Gallery::pixel(&g.rasterize(), x0, y0);
     let sel2 = Gallery::pixel(&g.rasterize(), x2, y2);
@@ -286,10 +327,12 @@ fn disabled_item_restyles_pixels() {
         let y = (r.y + r.height / 2.0) as u32;
         let x0 = (r.x + 6.0) as u32;
         let x1 = (r.x + r.width - 6.0) as u32;
-        (x0..x1).map(|x| {
-            let p = Gallery::pixel(&fb, x, y);
-            p.r as u32 + p.g as u32 + p.b as u32 + p.a as u32
-        }).sum()
+        (x0..x1)
+            .map(|x| {
+                let p = Gallery::pixel(&fb, x, y);
+                p.r as u32 + p.g as u32 + p.b as u32 + p.a as u32
+            })
+            .sum()
     };
     let enabled_ink = ink(&mut g, it0);
     let disabled_ink = ink(&mut g, it1);

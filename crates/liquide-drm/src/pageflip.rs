@@ -74,7 +74,12 @@ impl PresentRequest {
         flags: PageFlipFlags,
         user_data: u64,
     ) -> Self {
-        Self { crtc, fb, flags, user_data }
+        Self {
+            crtc,
+            fb,
+            flags,
+            user_data,
+        }
     }
 
     /// Returns a `PresentRequest` with `flags` replaced.
@@ -347,7 +352,13 @@ impl VblankRequest {
         user_data: u64,
         flags: VblankFlags,
     ) -> Self {
-        Self { crtc, mode, sequence, user_data, flags }
+        Self {
+            crtc,
+            mode,
+            sequence,
+            user_data,
+            flags,
+        }
     }
 }
 
@@ -502,7 +513,11 @@ fn parse_drm_record(record_type: u32, record: &[u8], offset: usize) -> Result<Dr
 fn parse_page_flip_record(record: &[u8], offset: usize) -> Result<PageFlipEvent> {
     let (sequence, timestamp_ns, crtc_id) = parse_sequence_record(record, offset)?;
     Ok(PageFlipEvent {
-        user_data: u64::from_ne_bytes(record[8..16].try_into().expect("checked flip record length")),
+        user_data: u64::from_ne_bytes(
+            record[8..16]
+                .try_into()
+                .expect("checked flip record length"),
+        ),
         sequence,
         timestamp_ns,
         crtc_id,

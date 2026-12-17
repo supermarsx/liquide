@@ -20,8 +20,8 @@
 #![cfg(target_os = "windows")]
 
 use liquide_platform::win32::present_verify::{
-    evaluate_partial_present, live, make_frame_with_cursor, make_test_pattern, PixelRect,
-    PresentPath, PresentVerifyMetrics,
+    PixelRect, PresentPath, PresentVerifyMetrics, evaluate_partial_present, live,
+    make_frame_with_cursor, make_test_pattern,
 };
 
 /// Read-back assertion (t64-rdp facility #1): present a known frame through the
@@ -107,9 +107,24 @@ fn live_gdi_partial_damage_cursor_move_no_smear() {
     let (w, h) = (96u32, 72u32);
     let bg = [10u8, 20, 30, 0xFF];
     let cursor = [200u8, 210, 220, 0xFF];
-    let none = PixelRect { x: 0, y: 0, w: 0, h: 0 };
-    let p1 = PixelRect { x: 8, y: 8, w: 10, h: 10 };
-    let p2 = PixelRect { x: 60, y: 50, w: 10, h: 10 };
+    let none = PixelRect {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+    };
+    let p1 = PixelRect {
+        x: 8,
+        y: 8,
+        w: 10,
+        h: 10,
+    };
+    let p2 = PixelRect {
+        x: 60,
+        y: 50,
+        w: 10,
+        h: 10,
+    };
 
     let frame_a = make_frame_with_cursor(w, h, bg, p1, cursor);
     let frame_b = make_frame_with_cursor(w, h, bg, p2, cursor);
@@ -135,7 +150,10 @@ fn live_gdi_partial_damage_cursor_move_no_smear() {
     );
     assert!(check.is_clean(), "partial-damage present must be clean");
     // Byte-exact: the visible surface IS frame B.
-    assert_eq!(rt.readback, frame_b, "read-back != expected cursor-moved frame");
+    assert_eq!(
+        rt.readback, frame_b,
+        "read-back != expected cursor-moved frame"
+    );
 }
 
 /// Multi-step cursor path (P1 -> P2 -> P3) through the reused back-buffer: after
@@ -146,10 +164,30 @@ fn live_gdi_partial_damage_multi_step_no_trail() {
     let (w, h) = (96u32, 72u32);
     let bg = [5u8, 5, 5, 0xFF];
     let cursor = [240u8, 240, 240, 0xFF];
-    let none = PixelRect { x: 0, y: 0, w: 0, h: 0 };
-    let p1 = PixelRect { x: 6, y: 6, w: 8, h: 8 };
-    let p2 = PixelRect { x: 40, y: 30, w: 8, h: 8 };
-    let p3 = PixelRect { x: 80, y: 60, w: 8, h: 8 };
+    let none = PixelRect {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+    };
+    let p1 = PixelRect {
+        x: 6,
+        y: 6,
+        w: 8,
+        h: 8,
+    };
+    let p2 = PixelRect {
+        x: 40,
+        y: 30,
+        w: 8,
+        h: 8,
+    };
+    let p3 = PixelRect {
+        x: 80,
+        y: 60,
+        w: 8,
+        h: 8,
+    };
 
     let fa = make_frame_with_cursor(w, h, bg, p1, cursor);
     let fb = make_frame_with_cursor(w, h, bg, p2, cursor);
@@ -184,7 +222,10 @@ fn live_gdi_partial_damage_multi_step_no_trail() {
     assert_eq!(r1, 0, "P1 must be clean after cursor moved away");
     assert_eq!(r2, 0, "P2 must be clean after cursor moved away");
     assert!(occ3 > 0, "cursor must be present at final position P3");
-    assert_eq!(rt.readback, fc, "final visible surface must equal last frame");
+    assert_eq!(
+        rt.readback, fc,
+        "final visible surface must equal last frame"
+    );
 }
 
 /// `is_remote_session()` must not panic; it simply reports whether this process

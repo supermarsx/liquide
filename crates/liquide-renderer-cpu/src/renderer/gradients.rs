@@ -249,8 +249,12 @@ impl SoftwareRenderer {
                         }
                         let srgb = linear.map(srgb_byte_value);
                         for (phase, row) in rows.iter_mut().enumerate() {
-                            row[i * 4..i * 4 + 4]
-                                .copy_from_slice(&dithered_native(srgb, a, x, y0 + phase as u32));
+                            row[i * 4..i * 4 + 4].copy_from_slice(&dithered_native(
+                                srgb,
+                                a,
+                                x,
+                                y0 + phase as u32,
+                            ));
                         }
                     }
                     if !rows.is_empty() {
@@ -463,9 +467,8 @@ fn sample_gradient_linear(stops: &[(f32, Color)], t: f32, opacity: f32) -> ([f32
             a
         }
     };
-    let lin = |c: Color| -> [f32; 3] {
-        [lut.linearize(c.r), lut.linearize(c.g), lut.linearize(c.b)]
-    };
+    let lin =
+        |c: Color| -> [f32; 3] { [lut.linearize(c.r), lut.linearize(c.g), lut.linearize(c.b)] };
 
     if stops.is_empty() {
         return ([0.0; 3], 0);
@@ -654,8 +657,7 @@ mod tests {
                 let color = sample_gradient_stops_dithered(stops, t_mapped, opacity, x, y);
                 if color.a > 0 {
                     let dst = fb.get_pixel(x, y);
-                    let blended =
-                        crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
+                    let blended = crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
                     fb.set_pixel(x, y, blended);
                 }
             }
@@ -708,7 +710,10 @@ mod tests {
     #[test]
     fn vertical_fast_path_byte_identical() {
         // 180deg-style: dx == 0.
-        let stops = vec![(0.0, Color::new(255, 0, 0, 255)), (1.0, Color::new(0, 0, 255, 200))];
+        let stops = vec![
+            (0.0, Color::new(255, 0, 0, 255)),
+            (1.0, Color::new(0, 0, 255, 200)),
+        ];
         assert_gradient_identical(96, 48, &lin(0.0, 0.0, 0.0, 1.0, stops.clone()), 1.0);
         // Reversed direction + partial opacity + 3 stops.
         let stops3 = vec![
@@ -722,7 +727,10 @@ mod tests {
     #[test]
     fn horizontal_fast_path_byte_identical() {
         // 90deg-style: dy == 0.
-        let stops = vec![(0.0, Color::new(255, 255, 0, 255)), (1.0, Color::new(0, 128, 255, 160))];
+        let stops = vec![
+            (0.0, Color::new(255, 255, 0, 255)),
+            (1.0, Color::new(0, 128, 255, 160)),
+        ];
         assert_gradient_identical(120, 40, &lin(0.0, 0.0, 1.0, 0.0, stops.clone()), 1.0);
         // Multi-stop horizontal at partial opacity.
         let stops4 = vec![
@@ -737,7 +745,10 @@ mod tests {
     #[test]
     fn diagonal_falls_back_and_matches() {
         // dx != 0 AND dy != 0 → must take the scalar fallback, still identical.
-        let stops = vec![(0.0, Color::new(255, 0, 0, 255)), (1.0, Color::new(0, 0, 255, 200))];
+        let stops = vec![
+            (0.0, Color::new(255, 0, 0, 255)),
+            (1.0, Color::new(0, 0, 255, 200)),
+        ];
         assert_gradient_identical(80, 60, &lin(0.0, 0.0, 1.0, 1.0, stops), 1.0);
     }
 
@@ -809,7 +820,10 @@ mod tests {
                                 }
                             }
                             let mut actual = FrameBuffer::with_stride(w, h, stride, format);
-                            actual.pixels_mut().unwrap().copy_from_slice(expected.pixels());
+                            actual
+                                .pixels_mut()
+                                .unwrap()
+                                .copy_from_slice(expected.pixels());
                             let old = rasterizer::set_write_scissor(clip);
                             // The scalar reference iterates the original bounds
                             // and lets set_pixel enforce the scissor.
@@ -875,7 +889,10 @@ mod tests {
         let w = 32u32;
         let h = 24u32;
         let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
-        let stops = vec![(0.0, Color::new(255, 0, 0, 255)), (1.0, Color::new(0, 0, 255, 255))];
+        let stops = vec![
+            (0.0, Color::new(255, 0, 0, 255)),
+            (1.0, Color::new(0, 0, 255, 255)),
+        ];
         let spec = lin(0.0, 0.0, 0.0, 1.0, stops);
 
         let mut good = gradient_dst(w, h);
@@ -884,7 +901,9 @@ mod tests {
         // Mis-hoisted: use row y+1's color for row y.
         let mut bad = gradient_dst(w, h);
         {
-            let GradientSpec::Linear { stops, .. } = &spec else { unreachable!() };
+            let GradientSpec::Linear { stops, .. } = &spec else {
+                unreachable!()
+            };
             let sy = 0.0;
             let dy = h as f32; // end_y(1.0)*height - start_y(0.0)*height
             let inv_len2 = 1.0 / (dy * dy);
@@ -962,11 +981,7 @@ mod tests {
             "\nGRADIENT vertical {w}x{h}: scalar(old)={:.3}ms fast(new)={:.3}ms baseline={:.3}ms",
             slow, fast, base
         );
-        eprintln!(
-            "  grad-only: old~{:.3} new~{:.3}",
-            slow - base,
-            fast - base
-        );
+        eprintln!("  grad-only: old~{:.3} new~{:.3}", slow - base, fast - base);
     }
 
     #[test]
@@ -1009,7 +1024,10 @@ mod tests {
                 *run = start.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
             }
             runs.sort_by(f64::total_cmp);
-            eprintln!("{case} {w}x{h}: median {:.3}ms/frame, range {:.3}–{:.3}ms", runs[3], runs[0], runs[6]);
+            eprintln!(
+                "{case} {w}x{h}: median {:.3}ms/frame, range {:.3}–{:.3}ms",
+                runs[3], runs[0], runs[6]
+            );
         }
     }
 
@@ -1077,8 +1095,7 @@ mod tests {
 
         // Spatial dither: within the FIRST 8px (where the true value barely moves)
         // not every pixel is identical — the Bayer pattern alternates.
-        let first8: std::collections::BTreeSet<u8> =
-            (0..8).map(|x| fb.get_pixel(x, 0).r).collect();
+        let first8: std::collections::BTreeSet<u8> = (0..8).map(|x| fb.get_pixel(x, 0).r).collect();
         assert!(
             first8.len() >= 2,
             "ordered dither must alternate values within a near-flat 8px band \
@@ -1088,7 +1105,10 @@ mod tests {
 
         // And the pattern varies by ROW too (2D Bayer): some x differs row 0 vs 1.
         let row_varies = (0..256).any(|x| fb.get_pixel(x, 0).r != fb.get_pixel(x, 1).r);
-        assert!(row_varies, "dither must vary between adjacent rows (2D Bayer)");
+        assert!(
+            row_varies,
+            "dither must vary between adjacent rows (2D Bayer)"
+        );
     }
 
     #[test]

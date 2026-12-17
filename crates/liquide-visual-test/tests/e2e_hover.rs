@@ -81,10 +81,10 @@ use liquide_input::keyboard::{KeyCode, KeyEvent, KeyState, Modifiers};
 use liquide_input::mouse::{ButtonState, MouseButton, MouseEvent};
 use liquide_platform::{NativeWindowHandle, PlatformEvent};
 use liquide_visual_test::diff::{DiffOptions, diff_frames};
-use liquide_visual_test::scenarios::{
-    ScriptedScenario, scenario_options, themed_desktop_capture,
+use liquide_visual_test::scenarios::{ScriptedScenario, scenario_options, themed_desktop_capture};
+use liquide_visual_test::{
+    Frame, capture_desktop_scripted_readback, capture_desktop_scripted_with,
 };
-use liquide_visual_test::{Frame, capture_desktop_scripted_readback, capture_desktop_scripted_with};
 
 const THEME: &str = "liquid-glass";
 
@@ -152,7 +152,11 @@ fn dock_hover_frame(delta_ms: f32) -> Frame {
     let (cx, cy) = first_dock_item_centre();
     capture_desktop_scripted_with(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).pointer_move(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .pointer_move(cx, cy)
+                .into_events()
+        },
         move |shell| shell.set_frame_delta_ms(delta_ms),
     )
     .expect("dock-hover capture")
@@ -592,7 +596,9 @@ fn diag_hover_paint_sweep() {
     let dock_rect = (item.0, item.1, item.2, item.3);
     let base = base_desktop();
     eprintln!("item rect = {item:?}, tip region = {tip:?}");
-    for d in [50.0, 200.0, 510.0, 600.0, 660.0, 800.0, 1200.0, 5000.0, 6000.0] {
+    for d in [
+        50.0, 200.0, 510.0, 600.0, 660.0, 800.0, 1200.0, 5000.0, 6000.0,
+    ] {
         let f = dock_hover_frame(d);
         let tip_px = changed_vs(&f, &base, tip, 8);
         let dock_px = changed_vs(&f, &base, dock_rect, 8);

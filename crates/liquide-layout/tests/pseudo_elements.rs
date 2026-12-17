@@ -51,7 +51,8 @@ fn pseudo_children(
 
 #[test]
 fn before_with_string_content_generates_box() {
-    let (_doc, tree, host) = layout_host(r#"host { display: block; } host::before { content: "x"; }"#);
+    let (_doc, tree, host) =
+        layout_host(r#"host { display: block; } host::before { content: "x"; }"#);
     let pe = pseudo_children(&tree, host);
     assert_eq!(pe.len(), 1, "::before with content must generate one box");
     assert_eq!(pe[0].0, PseudoElementKind::Before);
@@ -62,7 +63,8 @@ fn before_with_string_content_generates_box() {
 #[test]
 fn content_none_generates_no_box() {
     // Teeth: an explicit `content: none` must NOT generate a pseudo box.
-    let (_doc, tree, host) = layout_host(r#"host { display: block; } host::before { content: none; }"#);
+    let (_doc, tree, host) =
+        layout_host(r#"host { display: block; } host::before { content: none; }"#);
     let pe = pseudo_children(&tree, host);
     assert!(pe.is_empty(), "content:none must NOT generate a pseudo box");
 }
@@ -70,9 +72,13 @@ fn content_none_generates_no_box() {
 #[test]
 fn no_content_declaration_generates_no_box() {
     // A pseudo rule with no `content` at all generates nothing.
-    let (_doc, tree, host) = layout_host(r#"host { display: block; } host::before { color: red; }"#);
+    let (_doc, tree, host) =
+        layout_host(r#"host { display: block; } host::before { color: red; }"#);
     let pe = pseudo_children(&tree, host);
-    assert!(pe.is_empty(), "missing content must NOT generate a pseudo box");
+    assert!(
+        pe.is_empty(),
+        "missing content must NOT generate a pseudo box"
+    );
 }
 
 #[test]
@@ -136,8 +142,14 @@ fn before_and_after_order_around_children() {
         .collect();
 
     // First child is ::before, last is ::after, the kid block is in between.
-    assert_eq!(kinds.first().copied().flatten(), Some(PseudoElementKind::Before));
-    assert_eq!(kinds.last().copied().flatten(), Some(PseudoElementKind::After));
+    assert_eq!(
+        kinds.first().copied().flatten(),
+        Some(PseudoElementKind::Before)
+    );
+    assert_eq!(
+        kinds.last().copied().flatten(),
+        Some(PseudoElementKind::After)
+    );
     assert!(
         kinds.iter().any(|k| k.is_none()),
         "the real child box must sit between the pseudo boxes"

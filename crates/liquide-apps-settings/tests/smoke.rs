@@ -27,10 +27,7 @@ fn root_model_has_default_categories_and_entries() {
     // The active category should yield renderable display rows.
     assert!(
         !rt.active_category_settings().is_empty()
-            || rt
-                .category_infos()
-                .iter()
-                .any(|c| c.entry_count > 0),
+            || rt.category_infos().iter().any(|c| c.entry_count > 0),
         "active category (or some category) must produce display rows"
     );
 }

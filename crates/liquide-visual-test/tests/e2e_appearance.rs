@@ -23,8 +23,8 @@ use liquide_visual_test::capture::Frame;
 use liquide_visual_test::diff::{DiffOptions, diff_frames};
 use liquide_visual_test::scenarios::{
     STATUS_BAR_HEIGHT, ScriptedScenario, context_menu_capture, crop_region, launcher_open,
-    region_dock_band, region_status_bar_center, region_status_bar_right,
-    scenario_options, themed_desktop_capture, window_decorations,
+    region_dock_band, region_status_bar_center, region_status_bar_right, scenario_options,
+    themed_desktop_capture, window_decorations,
 };
 use liquide_visual_test::{capture_desktop_scripted_readback, capture_desktop_scripted_with};
 
@@ -49,11 +49,7 @@ fn column_has_content(frame: &Frame, bg: [u8; 4], tol: u8) -> Vec<bool> {
     for x in 0..frame.width {
         for y in 0..frame.height {
             let p = frame.pixel(x, y).unwrap();
-            if p
-                .iter()
-                .zip(bg.iter())
-                .any(|(&a, &b)| a.abs_diff(b) > tol)
-            {
+            if p.iter().zip(bg.iter()).any(|(&a, &b)| a.abs_diff(b) > tol) {
                 mask[x as usize] = true;
                 break;
             }
@@ -623,7 +619,10 @@ fn lockscreen_locks_state_and_paints_surface() {
     );
 
     // PIXEL tooth: a full-screen lock surface obscures most of the desktop.
-    assert_eq!((base.width, base.height), (locked_frame.width, locked_frame.height));
+    assert_eq!(
+        (base.width, base.height),
+        (locked_frame.width, locked_frame.height)
+    );
     let delta = diff_frames(&base, &locked_frame, DiffOptions::default());
     assert!(
         !delta.matched && delta.differing_pixels > 100_000,

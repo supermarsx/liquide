@@ -411,9 +411,8 @@ fn transform_translate_percent_lands_size_relative() {
         .style("transform", "translate(100%, 100%)");
     let frame = render_fragment(200, 200, "#000000", tx);
 
-    let (cx, cy) = green_centroid(&frame).expect(
-        "the green box must paint — if it is missing the element failed to render",
-    );
+    let (cx, cy) = green_centroid(&frame)
+        .expect("the green box must paint — if it is missing the element failed to render");
 
     // TOOTH: the box centre must be near (95, 95) (size-relative translate), not
     // (45, 45) (percent dropped). Tolerate AA / rounding within a few px.

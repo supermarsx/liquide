@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::spinbox::{Spinbox, CHANGED_ACTION};
+use crate::spinbox::{CHANGED_ACTION, Spinbox};
 
 const W: u32 = 240;
 const H: u32 = 120;
@@ -184,7 +184,8 @@ fn part_sum(g: &mut Gallery, id: &str, part: &str) -> u64 {
     let root = g.host.root_of(id).unwrap();
     let r = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(root, part).unwrap_or_else(|| panic!("part {part}"))
+        q.box_of_part(root, part)
+            .unwrap_or_else(|| panic!("part {part}"))
     };
     let fb = g.rasterize();
     let mut acc = 0u64;

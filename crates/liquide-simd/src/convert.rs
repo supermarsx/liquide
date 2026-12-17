@@ -617,12 +617,10 @@ unsafe fn upsample_2x_bilinear_avx2(
 
             let lo = _mm256_castsi256_si128(int);
             let hi = _mm256_extracti128_si256::<1>(int);
-            let b0 =
-                (_mm_cvtsi128_si32(_mm_packus_epi16(_mm_packs_epi32(lo, lo), zero)) as u32)
-                    .to_le_bytes();
-            let b1 =
-                (_mm_cvtsi128_si32(_mm_packus_epi16(_mm_packs_epi32(hi, hi), zero)) as u32)
-                    .to_le_bytes();
+            let b0 = (_mm_cvtsi128_si32(_mm_packus_epi16(_mm_packs_epi32(lo, lo), zero)) as u32)
+                .to_le_bytes();
+            let b1 = (_mm_cvtsi128_si32(_mm_packus_epi16(_mm_packs_epi32(hi, hi), zero)) as u32)
+                .to_le_bytes();
 
             let o0 = (dy * dw + dx) * 4;
             dst[o0..o0 + 4].copy_from_slice(&b0);
@@ -1117,7 +1115,15 @@ mod tests {
         }
         // Sizes chosen so dst widths are both even and odd to exercise the
         // 2-pixel main loop and the single-pixel tail column.
-        let sizes = [(1u32, 1u32), (2, 2), (3, 1), (1, 3), (4, 3), (5, 7), (17, 9)];
+        let sizes = [
+            (1u32, 1u32),
+            (2, 2),
+            (3, 1),
+            (1, 3),
+            (4, 3),
+            (5, 7),
+            (17, 9),
+        ];
         for &(width, height) in &sizes {
             let len = (width * height * 4) as usize;
             let src: Vec<u8> = (0..len).map(|i| ((i * 17 + 31) % 256) as u8).collect();

@@ -2,7 +2,7 @@
 #![cfg(test)]
 
 use crate::behavior::{KeyInput, WidgetBehavior};
-use crate::chip::{Chip, CHANGED_ACTION, REMOVE_ACTION};
+use crate::chip::{CHANGED_ACTION, Chip, REMOVE_ACTION};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
@@ -121,7 +121,10 @@ fn plain_chip_is_inert() {
     let root = g.host.root_of("ch").unwrap();
     let r = g.box_of(root).unwrap();
     g.left_click(r.x + r.width / 2.0, r.y + r.height / 2.0);
-    assert!(g.process().is_empty(), "a plain chip emits nothing on click");
+    assert!(
+        g.process().is_empty(),
+        "a plain chip emits nothing on click"
+    );
 }
 
 // ── added: per-state styling proofs ───────────────────────────────────────
@@ -157,8 +160,16 @@ fn remove_box_paints_distinct_from_body() {
         )
     };
     let fb = g.rasterize();
-    let body_px = Gallery::pixel(&fb, (label.x + 2.0) as u32, (label.y + label.height / 2.0) as u32);
-    let x_px = Gallery::pixel(&fb, (rem.x + rem.width / 2.0) as u32, (rem.y + rem.height / 2.0) as u32);
+    let body_px = Gallery::pixel(
+        &fb,
+        (label.x + 2.0) as u32,
+        (label.y + label.height / 2.0) as u32,
+    );
+    let x_px = Gallery::pixel(
+        &fb,
+        (rem.x + rem.width / 2.0) as u32,
+        (rem.y + rem.height / 2.0) as u32,
+    );
     assert!(rem.width > 0.0 && rem.height > 0.0, "× reserves a real box");
     assert!(
         body_px != x_px,
@@ -181,7 +192,10 @@ fn remove_box_hover_restyles() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "remove").expect("remove box")
     };
-    let (cx, cy) = ((rem.x + rem.width / 2.0) as u32, (rem.y + rem.height / 2.0) as u32);
+    let (cx, cy) = (
+        (rem.x + rem.width / 2.0) as u32,
+        (rem.y + rem.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     // Move the pointer onto the × — the dispatcher sets HOVER on the × node.
@@ -190,7 +204,10 @@ fn remove_box_hover_restyles() {
     g.pointer_move(rem.x + rem.width / 2.0, rem.y + rem.height / 2.0);
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert!(before != after, "hovering the × must restyle it (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "hovering the × must restyle it (before {before:?} after {after:?})"
+    );
 }
 
 /// A selected chip paints the graphite accent fill (`lq-chip:checked { background:
@@ -203,7 +220,11 @@ fn selected_chip_paints_accent() {
     g.relayout();
     let root = g.host.root_of("ch").unwrap();
     let r = g.box_of(root).unwrap();
-    let px = Gallery::pixel(&g.rasterize(), (r.x + 3.0) as u32, (r.y + r.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &g.rasterize(),
+        (r.x + 3.0) as u32,
+        (r.y + r.height / 2.0) as u32,
+    );
     assert!(as_chip(&g, "ch").is_selected());
     // The selected fill is the macOS-dark graphite accent (~#8e8e93): bright +
     // near-neutral, distinct from the chip's darker unselected surface.
@@ -219,14 +240,23 @@ fn selected_chip_paints_accent() {
 fn disabled_chip_swallows_and_dims() {
     // Swallow: a disabled selectable chip ignores a body click.
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
-    g.mount("ch", Box::new(Chip::new("No").selectable(true).disabled(true)));
+    g.mount(
+        "ch",
+        Box::new(Chip::new("No").selectable(true).disabled(true)),
+    );
     g.relayout();
     let root = g.host.root_of("ch").unwrap();
     let r = g.box_of(root).unwrap();
     g.left_click(r.x + r.width / 2.0, r.y + r.height / 2.0);
     assert!(g.process().is_empty(), "disabled chip emits nothing");
-    assert!(!as_chip(&g, "ch").is_selected(), "disabled chip does not toggle");
-    assert!(!as_chip(&g, "ch").focusable(), "disabled chip is not focusable");
+    assert!(
+        !as_chip(&g, "ch").is_selected(),
+        "disabled chip does not toggle"
+    );
+    assert!(
+        !as_chip(&g, "ch").focusable(),
+        "disabled chip is not focusable"
+    );
 
     // Dim: compare an enabled vs disabled chip centre.
     let mut on = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
@@ -236,5 +266,8 @@ fn disabled_chip_swallows_and_dims() {
     let (sx, sy) = ((onr.x + 3.0) as u32, (onr.y + onr.height / 2.0) as u32);
     let on_px = Gallery::pixel(&on.rasterize(), sx, sy);
     let off_px = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(on_px != off_px, ":disabled must dim the chip (enabled {on_px:?} disabled {off_px:?})");
+    assert!(
+        on_px != off_px,
+        ":disabled must dim the chip (enabled {on_px:?} disabled {off_px:?})"
+    );
 }

@@ -54,7 +54,10 @@ fn header_click_toggles_section() {
     assert!(as_acc(&g, "ac").is_expanded(0));
     g.relayout();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    assert!(q.box_of_part(root, "body").is_some(), "expanded: body appears");
+    assert!(
+        q.box_of_part(root, "body").is_some(),
+        "expanded: body appears"
+    );
 }
 
 /// NO-FAKE-GREEN tooth: header hit reads each header's REAL laid-out box. Once
@@ -63,7 +66,11 @@ fn header_click_toggles_section() {
 /// land in the wrong section after the panel grows.
 #[test]
 fn header_hit_tracks_layout_after_expansion() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-section-body { padding: 40px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-section-body { padding: 40px; }",
+    );
     g.mount("ac", Box::new(Accordion::new(sections())));
     g.relayout();
     let root = g.host.root_of("ac").unwrap();
@@ -84,7 +91,11 @@ fn header_hit_tracks_layout_after_expansion() {
     };
     g.left_click(h1.x + 8.0, h1.y + h1.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("1"), "click in shifted header-1 toggles section 1");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("1"),
+        "click in shifted header-1 toggles section 1"
+    );
     assert!(as_acc(&g, "ac").is_expanded(1));
 }
 
@@ -106,7 +117,10 @@ fn single_open_closes_others() {
     g.left_click(h1.x + 8.0, h1.y + h1.height / 2.0);
     let _ = g.process();
     assert!(as_acc(&g, "ac").is_expanded(1));
-    assert!(!as_acc(&g, "ac").is_expanded(0), "single-open closed section 0");
+    assert!(
+        !as_acc(&g, "ac").is_expanded(0),
+        "single-open closed section 0"
+    );
 }
 
 /// Multi-open mode: both can be open at once.
@@ -151,7 +165,10 @@ fn expansion_restyles_header_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "header-0").unwrap()
     };
-    let (cx, cy) = ((h0.x + h0.width - 20.0) as u32, (h0.y + h0.height / 2.0) as u32);
+    let (cx, cy) = (
+        (h0.x + h0.width - 20.0) as u32,
+        (h0.y + h0.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     g.left_click(h0.x + 8.0, h0.y + h0.height / 2.0);
@@ -176,15 +193,25 @@ fn header_hover_restyles_pixels() {
         q.box_of_part(root, "header-0").unwrap()
     };
     // Sample the right side of the header (clear of the twisty glyph + title ink).
-    let (cx, cy) = ((h0.x + h0.width - 16.0) as u32, (h0.y + h0.height / 2.0) as u32);
+    let (cx, cy) = (
+        (h0.x + h0.width - 16.0) as u32,
+        (h0.y + h0.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     g.pointer_move(h0.x + h0.width - 16.0, h0.y + h0.height / 2.0);
     let _ = g.process();
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert_eq!(as_acc(&g, "ac").is_expanded(0), false, "hover does not expand");
-    assert!(before != after, "hovering a header must restyle it (before {before:?} after {after:?})");
+    assert_eq!(
+        as_acc(&g, "ac").is_expanded(0),
+        false,
+        "hover does not expand"
+    );
+    assert!(
+        before != after,
+        "hovering a header must restyle it (before {before:?} after {after:?})"
+    );
 }
 
 /// Expanding reveals a body panel that occupies real laid-out space and PAINTS
@@ -206,7 +233,10 @@ fn expanding_reveals_painted_body() {
     // Collapsed: no body box.
     {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        assert!(q.box_of_part(root, "body").is_none(), "collapsed: no body box");
+        assert!(
+            q.box_of_part(root, "body").is_none(),
+            "collapsed: no body box"
+        );
     }
     let h0 = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
@@ -220,10 +250,19 @@ fn expanding_reveals_painted_body() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "body").expect("body box once expanded")
     };
-    assert!(body.width > 0.0 && body.height > 0.0, "revealed body has a real box (got {body:?})");
-    let (sx, sy) = ((body.x + body.width / 2.0) as u32, (body.y + body.height / 2.0) as u32);
+    assert!(
+        body.width > 0.0 && body.height > 0.0,
+        "revealed body has a real box (got {body:?})"
+    );
+    let (sx, sy) = (
+        (body.x + body.width / 2.0) as u32,
+        (body.y + body.height / 2.0) as u32,
+    );
     let px = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(px.a > 0, "the revealed body must paint an opaque fill (got {px:?})");
+    assert!(
+        px.a > 0,
+        "the revealed body must paint an opaque fill (got {px:?})"
+    );
 }
 
 /// The chevron affordance (`data-part="twisty"`, a CSS `::before` ▶/▼ that flips
@@ -241,5 +280,8 @@ fn twisty_chevron_has_layout_box() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "twisty").expect("twisty box")
     };
-    assert!(twisty.width > 0.0 && twisty.height > 0.0, "chevron reserves a box (got {twisty:?})");
+    assert!(
+        twisty.width > 0.0 && twisty.height > 0.0,
+        "chevron reserves a box (got {twisty:?})"
+    );
 }

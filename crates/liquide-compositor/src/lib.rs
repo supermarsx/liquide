@@ -35,9 +35,9 @@ pub use pixel::{BlendMode, Color, PixelFormat};
 pub use renderer::{
     FallbackReason, FallbackRenderer, FallbackState, FrameMemoryKind, RenderError, RenderMode,
     RenderQuality, RenderResult, Renderer, RendererBackendInfo, RendererBackendKind,
-    RendererCapabilities,
-    RendererDecision, RendererNegotiation, RendererNegotiationError, RendererRejectReason,
-    RendererSelectionAttempt, RendererSelectionError, RendererSelectionResult, RendererSelector,
+    RendererCapabilities, RendererDecision, RendererNegotiation, RendererNegotiationError,
+    RendererRejectReason, RendererSelectionAttempt, RendererSelectionError,
+    RendererSelectionResult, RendererSelector,
 };
 pub use scene::{
     BackdropFilterSpec, BackgroundImage, BackgroundRepeat, BackgroundSize, BackgroundSpec,
@@ -51,8 +51,8 @@ pub use scissor::{
     scissor_allows, scissor_clamp_window, set_write_scissor, write_scissor, write_scissor_window,
 };
 pub use surface_cache::{
-    CachedSurface, SurfaceCache, SurfaceCacheStats, SurfaceKey, SurfaceOwner,
-    DEFAULT_SURFACE_CACHE_BUDGET_MB, SURFACE_CACHE_BUDGET_ENV,
+    CachedSurface, DEFAULT_SURFACE_CACHE_BUDGET_MB, SURFACE_CACHE_BUDGET_ENV, SurfaceCache,
+    SurfaceCacheStats, SurfaceKey, SurfaceOwner,
 };
 
 use thiserror::Error;

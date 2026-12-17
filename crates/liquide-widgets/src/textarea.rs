@@ -333,8 +333,8 @@ impl TextArea {
 
     /// Move the caret by `delta` lines (PageUp/PageDown), clamping the column.
     fn move_page(&mut self, delta: isize) -> WidgetOutcome {
-        let target = (self.caret_line as isize + delta).clamp(0, self.lines.len() as isize - 1)
-            as usize;
+        let target =
+            (self.caret_line as isize + delta).clamp(0, self.lines.len() as isize - 1) as usize;
         if target == self.caret_line {
             // Clamp to the line ends instead of a no-op so the caret still moves.
             return if delta < 0 { self.home() } else { self.end() };
@@ -406,7 +406,13 @@ impl TextArea {
     /// would mis-resolve when CSS changes the row height / padding / gutter); the
     /// column is the char boundary nearest where `x` falls along that row's
     /// laid-out content box.
-    fn caret_from_point(&self, root: NodeId, x: f32, y: f32, layout: &LayoutQuery) -> Option<(usize, usize)> {
+    fn caret_from_point(
+        &self,
+        root: NodeId,
+        x: f32,
+        y: f32,
+        layout: &LayoutQuery,
+    ) -> Option<(usize, usize)> {
         // Find the row whose laid-out box vertically contains the click. Each row
         // carries data-part="row-<i>" so it is addressed by identity, not stride.
         let mut hit_line = None;
@@ -566,12 +572,7 @@ impl WidgetBehavior for TextArea {
         }
     }
 
-    fn on_keyboard(
-        &mut self,
-        root: NodeId,
-        key: KeyInput,
-        layout: &LayoutQuery,
-    ) -> WidgetOutcome {
+    fn on_keyboard(&mut self, root: NodeId, key: KeyInput, layout: &LayoutQuery) -> WidgetOutcome {
         if self.disabled {
             return WidgetOutcome::Ignored;
         }
@@ -603,7 +604,10 @@ impl WidgetBehavior for TextArea {
             keys::PAGE_UP => self.move_page(-page),
             keys::PAGE_DOWN => self.move_page(page),
             other => {
-                if key.modifiers & (keys::modifiers::CTRL | keys::modifiers::ALT | keys::modifiers::SUPER) != 0 {
+                if key.modifiers
+                    & (keys::modifiers::CTRL | keys::modifiers::ALT | keys::modifiers::SUPER)
+                    != 0
+                {
                     return WidgetOutcome::Ignored;
                 }
                 match keys::printable_char(other) {

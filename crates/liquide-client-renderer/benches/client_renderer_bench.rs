@@ -156,22 +156,28 @@ fn bench_decode_reuse_paths(c: &mut Criterion) {
         .collect();
 
     let mut group = c.benchmark_group("decode_reuse_paths");
-    group.bench_function(BenchmarkId::new("skip_arc_reuse", skip_updates.len()), |b| {
-        b.iter(|| {
-            for update in &skip_updates {
-                let decoded = decoder.decode_tile(black_box(update)).unwrap();
-                black_box(Arc::as_ptr(&decoded));
-            }
-        });
-    });
-    group.bench_function(BenchmarkId::new("copy_arc_reuse", copy_updates.len()), |b| {
-        b.iter(|| {
-            for update in &copy_updates {
-                let decoded = decoder.decode_tile(black_box(update)).unwrap();
-                black_box(Arc::as_ptr(&decoded));
-            }
-        });
-    });
+    group.bench_function(
+        BenchmarkId::new("skip_arc_reuse", skip_updates.len()),
+        |b| {
+            b.iter(|| {
+                for update in &skip_updates {
+                    let decoded = decoder.decode_tile(black_box(update)).unwrap();
+                    black_box(Arc::as_ptr(&decoded));
+                }
+            });
+        },
+    );
+    group.bench_function(
+        BenchmarkId::new("copy_arc_reuse", copy_updates.len()),
+        |b| {
+            b.iter(|| {
+                for update in &copy_updates {
+                    let decoded = decoder.decode_tile(black_box(update)).unwrap();
+                    black_box(Arc::as_ptr(&decoded));
+                }
+            });
+        },
+    );
     group.finish();
 }
 

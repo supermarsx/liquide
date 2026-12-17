@@ -17,8 +17,8 @@ mod tests {
     };
     use crate::error::DrmError;
     use crate::mode::{
-        DrmMode, ModeFlags, RawDrmModeInfo, closest_refresh_mode, current_mode,
-        from_raw_mode_info, highest_resolution_mode, launchable_mode, match_mode_by_dimensions,
+        DrmMode, ModeFlags, RawDrmModeInfo, closest_refresh_mode, current_mode, from_raw_mode_info,
+        highest_resolution_mode, launchable_mode, match_mode_by_dimensions,
     };
     use crate::pageflip::{
         DrmEvent, PageFlipEvent, PageFlipFlags, PresentRequest, UnknownDrmEvent, VblankEvent,
@@ -125,7 +125,10 @@ mod tests {
             name: "preferred".to_string(),
         };
 
-        assert_eq!(launchable_mode(&[current.clone(), preferred.clone()]), Some(&current));
+        assert_eq!(
+            launchable_mode(&[current.clone(), preferred.clone()]),
+            Some(&current)
+        );
         assert_eq!(launchable_mode(&[preferred.clone()]), Some(&preferred));
 
         let fallback = DrmMode {
@@ -425,12 +428,7 @@ mod tests {
 
     #[test]
     fn page_flip_request_args_zero_flags_when_unset() {
-        let args = page_flip_request_args(
-            CrtcId(0),
-            FramebufferId(0),
-            PageFlipFlags::empty(),
-            0,
-        );
+        let args = page_flip_request_args(CrtcId(0), FramebufferId(0), PageFlipFlags::empty(), 0);
         assert_eq!(args.flags, 0);
         assert_eq!(args.crtc_id, 0);
         assert_eq!(args.fb_id, 0);
@@ -456,12 +454,8 @@ mod tests {
 
     #[test]
     fn present_request_with_flags_replaces_only_flags() {
-        let original = PresentRequest::new(
-            CrtcId(3),
-            FramebufferId(11),
-            PageFlipFlags::EVENT,
-            0xAA,
-        );
+        let original =
+            PresentRequest::new(CrtcId(3), FramebufferId(11), PageFlipFlags::EVENT, 0xAA);
         let updated = original.with_flags(PageFlipFlags::EVENT | PageFlipFlags::ASYNC);
         assert_eq!(updated.flags, PageFlipFlags::EVENT | PageFlipFlags::ASYNC);
         assert_eq!(updated.crtc, original.crtc);
@@ -471,12 +465,8 @@ mod tests {
 
     #[test]
     fn present_request_with_user_data_replaces_only_user_data() {
-        let original = PresentRequest::new(
-            CrtcId(3),
-            FramebufferId(11),
-            PageFlipFlags::EVENT,
-            0xAA,
-        );
+        let original =
+            PresentRequest::new(CrtcId(3), FramebufferId(11), PageFlipFlags::EVENT, 0xAA);
         let updated = original.with_user_data(0xCAFE_F00D);
         assert_eq!(updated.user_data, 0xCAFE_F00D);
         assert_eq!(updated.crtc, original.crtc);
@@ -630,7 +620,10 @@ mod tests {
 
         assert!(connector.is_connected());
         assert_eq!(connector.stable_name(), "DP-1");
-        assert_eq!(connector.launchable_mode().map(|mode| mode.name.as_str()), Some("current"));
+        assert_eq!(
+            connector.launchable_mode().map(|mode| mode.name.as_str()),
+            Some("current")
+        );
     }
 
     #[test]
@@ -641,19 +634,46 @@ mod tests {
 
     #[test]
     fn encoder_type_translation_round_trips_known_kinds() {
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_NONE), EncoderType::None);
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_DAC), EncoderType::DAC);
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_TMDS), EncoderType::TMDS);
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_LVDS), EncoderType::LVDS);
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_TVDAC), EncoderType::TVDAC);
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_NONE),
+            EncoderType::None
+        );
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_DAC),
+            EncoderType::DAC
+        );
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_TMDS),
+            EncoderType::TMDS
+        );
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_LVDS),
+            EncoderType::LVDS
+        );
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_TVDAC),
+            EncoderType::TVDAC
+        );
         assert_eq!(
             encoder_type_from_raw(DRM_MODE_ENCODER_VIRTUAL),
             EncoderType::Virtual
         );
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_DSI), EncoderType::DSI);
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_DPMST), EncoderType::DPMST);
-        assert_eq!(encoder_type_from_raw(DRM_MODE_ENCODER_DPI), EncoderType::DPI);
-        assert_eq!(encoder_type_from_raw(0xDEAD_BEEF), EncoderType::Unknown(0xDEAD_BEEF));
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_DSI),
+            EncoderType::DSI
+        );
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_DPMST),
+            EncoderType::DPMST
+        );
+        assert_eq!(
+            encoder_type_from_raw(DRM_MODE_ENCODER_DPI),
+            EncoderType::DPI
+        );
+        assert_eq!(
+            encoder_type_from_raw(0xDEAD_BEEF),
+            EncoderType::Unknown(0xDEAD_BEEF)
+        );
     }
 
     #[test]
@@ -675,11 +695,7 @@ mod tests {
                 possible_clones: 0,
             },
         ];
-        let crtcs = vec![
-            crtc_with_id(10),
-            crtc_with_id(20),
-            crtc_with_id(30),
-        ];
+        let crtcs = vec![crtc_with_id(10), crtc_with_id(20), crtc_with_id(30)];
 
         assert_eq!(
             select_crtc_for_connector(&connector, &encoders, &crtcs),
@@ -699,11 +715,7 @@ mod tests {
             possible_crtcs: 0b101,
             possible_clones: 0,
         }];
-        let crtcs = vec![
-            crtc_with_id(10),
-            crtc_with_id(20),
-            crtc_with_id(30),
-        ];
+        let crtcs = vec![crtc_with_id(10), crtc_with_id(20), crtc_with_id(30)];
 
         // Lowest set bit (index 0) wins → crtc id 10.
         assert_eq!(
@@ -734,7 +746,10 @@ mod tests {
         }];
         let crtcs = vec![crtc_with_id(10), crtc_with_id(20)];
 
-        assert_eq!(select_crtc_for_connector(&connector, &encoders, &crtcs), None);
+        assert_eq!(
+            select_crtc_for_connector(&connector, &encoders, &crtcs),
+            None
+        );
 
         // Empty crtc list also yields None even when an encoder declares possibilities.
         let plenty = vec![EncoderInfo {
@@ -778,7 +793,10 @@ mod tests {
             connector_id: None,
         };
 
-        let mode = crtc.mode.as_ref().expect("translated mode should be present");
+        let mode = crtc
+            .mode
+            .as_ref()
+            .expect("translated mode should be present");
         assert_eq!(mode.width, 1920);
         assert_eq!(mode.height, 1080);
         assert_eq!(mode.refresh_hz, 60);
@@ -999,10 +1017,22 @@ mod tests {
 
     #[test]
     fn fourcc_named_constants_match_le_bytes() {
-        assert_eq!(Fourcc::XRGB8888, Fourcc::from_bytes([b'X', b'R', b'2', b'4']));
-        assert_eq!(Fourcc::ARGB8888, Fourcc::from_bytes([b'A', b'R', b'2', b'4']));
-        assert_eq!(Fourcc::XBGR8888, Fourcc::from_bytes([b'X', b'B', b'2', b'4']));
-        assert_eq!(Fourcc::ABGR8888, Fourcc::from_bytes([b'A', b'B', b'2', b'4']));
+        assert_eq!(
+            Fourcc::XRGB8888,
+            Fourcc::from_bytes([b'X', b'R', b'2', b'4'])
+        );
+        assert_eq!(
+            Fourcc::ARGB8888,
+            Fourcc::from_bytes([b'A', b'R', b'2', b'4'])
+        );
+        assert_eq!(
+            Fourcc::XBGR8888,
+            Fourcc::from_bytes([b'X', b'B', b'2', b'4'])
+        );
+        assert_eq!(
+            Fourcc::ABGR8888,
+            Fourcc::from_bytes([b'A', b'B', b'2', b'4'])
+        );
     }
 
     #[test]
@@ -1085,7 +1115,10 @@ mod tests {
         {
             // On non-Linux, `DrmDevice::open` returns NoDevice — which is the
             // outer invariant guarding the trivial Ok(Vec::new()) stub.
-            assert!(matches!(DrmDevice::open("/dev/null"), Err(DrmError::NoDevice)));
+            assert!(matches!(
+                DrmDevice::open("/dev/null"),
+                Err(DrmError::NoDevice)
+            ));
         }
         #[cfg(target_os = "linux")]
         {
@@ -1154,8 +1187,14 @@ mod tests {
     #[test]
     fn drm_resources_lookup_connector_by_id() {
         let r = synthetic_resources();
-        assert_eq!(r.connector(ConnectorId(11)).map(|c| c.id), Some(ConnectorId(11)));
-        assert_eq!(r.connector(ConnectorId(22)).map(|c| c.id), Some(ConnectorId(22)));
+        assert_eq!(
+            r.connector(ConnectorId(11)).map(|c| c.id),
+            Some(ConnectorId(11))
+        );
+        assert_eq!(
+            r.connector(ConnectorId(22)).map(|c| c.id),
+            Some(ConnectorId(22))
+        );
         assert!(r.connector(ConnectorId(999)).is_none());
     }
 
@@ -1269,15 +1308,21 @@ mod tests {
             Arc::new(Mutex::new(None));
         let captured_clone = Arc::clone(&captured);
         let _guard = mock::install_scoped(move |call| {
-            *captured_clone.lock().unwrap() =
-                Some((call.fd, call.request, call.name.clone()));
+            *captured_clone.lock().unwrap() = Some((call.fd, call.request, call.name.clone()));
             Ok(())
         });
 
         let mut arg = DummyArg { magic: 0 };
         let result = drm_ioctl(7, 0xABCD_u64 as core::ffi::c_ulong, "TEST_REQ", &mut arg);
-        assert!(result.is_ok(), "expected handler to return Ok, got {result:?}");
-        let captured = captured.lock().unwrap().clone().expect("handler should run");
+        assert!(
+            result.is_ok(),
+            "expected handler to return Ok, got {result:?}"
+        );
+        let captured = captured
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("handler should run");
         assert_eq!(captured.0, 7);
         assert_eq!(captured.1, 0xABCD_u64 as core::ffi::c_ulong);
         assert_eq!(captured.2, "TEST_REQ");
@@ -1389,7 +1434,10 @@ mod tests {
         let captured = Arc::new(Mutex::new(Vec::new()));
         let captured_clone = Arc::clone(&captured);
         let _guard = mock::install_scoped(move |call| {
-            captured_clone.lock().unwrap().push((call.fd, call.request, call.name.clone()));
+            captured_clone
+                .lock()
+                .unwrap()
+                .push((call.fd, call.request, call.name.clone()));
             Ok(())
         });
 
@@ -1397,11 +1445,25 @@ mod tests {
         drop(buf);
 
         let captured = captured.lock().unwrap();
-        assert_eq!(captured.first(), Some(&(42, expected_create_dumb_request(), "MODE_CREATE_DUMB".into())));
+        assert_eq!(
+            captured.first(),
+            Some(&(
+                42,
+                expected_create_dumb_request(),
+                "MODE_CREATE_DUMB".into()
+            ))
+        );
         #[cfg(target_os = "linux")]
         {
             assert_eq!(captured.len(), 2);
-            assert_eq!(captured[1], (42, expected_destroy_dumb_request(), "MODE_DESTROY_DUMB".into()));
+            assert_eq!(
+                captured[1],
+                (
+                    42,
+                    expected_destroy_dumb_request(),
+                    "MODE_DESTROY_DUMB".into()
+                )
+            );
         }
         #[cfg(not(target_os = "linux"))]
         assert_eq!(captured.len(), 1);
@@ -1434,8 +1496,7 @@ mod tests {
             Ok(())
         });
 
-        let buf =
-            allocate_dumb_buffer_via_fd(42, 1920, 1080, 32).expect("mock ok");
+        let buf = allocate_dumb_buffer_via_fd(42, 1920, 1080, 32).expect("mock ok");
         assert_eq!(buf.handle, 7);
         assert_eq!(buf.pitch, 8192);
         assert_eq!(buf.size, 8192u64 * 1080);
@@ -1495,8 +1556,8 @@ mod tests {
             })
         });
 
-        let err = allocate_dumb_buffer_via_fd(42, 1920, 1080, 32)
-            .expect_err("must surface kernel error");
+        let err =
+            allocate_dumb_buffer_via_fd(42, 1920, 1080, 32).expect_err("must surface kernel error");
         match err {
             DrmError::Ioctl { name, reason } => {
                 assert_eq!(name, "MODE_CREATE_DUMB");
@@ -1541,8 +1602,7 @@ mod tests {
         });
 
         {
-            let _buf = allocate_dumb_buffer_via_fd(99, 1024, 768, 32)
-                .expect("create mock ok");
+            let _buf = allocate_dumb_buffer_via_fd(99, 1024, 768, 32).expect("create mock ok");
             // Drop here triggers DESTROY_DUMB via DumbBuffer::drop on Linux.
         }
 
@@ -1669,9 +1729,7 @@ mod tests {
 
     #[test]
     fn framebuffer_create_succeeds_full_lifecycle_under_mock() {
-        use crate::framebuffer::{
-            DrmModeCreateDumb, DrmModeFbCmd2, create_via_fd,
-        };
+        use crate::framebuffer::{DrmModeCreateDumb, DrmModeFbCmd2, create_via_fd};
         use crate::ioctl::mock;
 
         let _guard = mock::install_scoped(|call| {
@@ -1739,8 +1797,7 @@ mod tests {
             Arc::new(Mutex::new(None));
         let captured_clone = Arc::clone(&captured);
         let _guard = mock::install_scoped(move |call| {
-            *captured_clone.lock().unwrap() =
-                Some((call.fd, call.request, call.name.clone()));
+            *captured_clone.lock().unwrap() = Some((call.fd, call.request, call.name.clone()));
             Ok(())
         });
 
@@ -1872,10 +1929,7 @@ mod tests {
     /// in `atomic.rs`. Recomputed here so a regression in either the
     /// encoding helper or the literal `0xBC` is caught.
     fn expected_atomic_request() -> core::ffi::c_ulong {
-        crate::ioctl::drm_iowr(
-            0xBC,
-            std::mem::size_of::<crate::atomic::DrmModeAtomic>(),
-        )
+        crate::ioctl::drm_iowr(0xBC, std::mem::size_of::<crate::atomic::DrmModeAtomic>())
     }
 
     fn sample_atomic_encoded() -> EncodedAtomicRequest {
@@ -1920,8 +1974,7 @@ mod tests {
             Arc::new(Mutex::new(None));
         let captured_clone = Arc::clone(&captured);
         let _guard = mock::install_scoped(move |call| {
-            *captured_clone.lock().unwrap() =
-                Some((call.fd, call.request, call.name.clone()));
+            *captured_clone.lock().unwrap() = Some((call.fd, call.request, call.name.clone()));
             Ok(())
         });
 
@@ -1967,11 +2020,8 @@ mod tests {
                 *p
             };
             let objs = unsafe {
-                core::slice::from_raw_parts(
-                    args.objs_ptr as *const u32,
-                    args.count_objs as usize,
-                )
-                .to_vec()
+                core::slice::from_raw_parts(args.objs_ptr as *const u32, args.count_objs as usize)
+                    .to_vec()
             };
             let count_props = unsafe {
                 core::slice::from_raw_parts(
@@ -1982,11 +2032,8 @@ mod tests {
             };
             let total_props: u32 = count_props.iter().sum();
             let props = unsafe {
-                core::slice::from_raw_parts(
-                    args.props_ptr as *const u32,
-                    total_props as usize,
-                )
-                .to_vec()
+                core::slice::from_raw_parts(args.props_ptr as *const u32, total_props as usize)
+                    .to_vec()
             };
             let prop_values = unsafe {
                 core::slice::from_raw_parts(
@@ -2005,8 +2052,7 @@ mod tests {
         });
 
         let encoded = sample_atomic_encoded();
-        commit_atomic_via_fd(7, &encoded, AtomicFlags::empty(), 0)
-            .expect("mock returns Ok");
+        commit_atomic_via_fd(7, &encoded, AtomicFlags::empty(), 0).expect("mock returns Ok");
 
         let c = captured.lock().unwrap();
         let args = c.args.expect("handler ran");
@@ -2061,18 +2107,14 @@ mod tests {
         });
 
         let encoded = sample_atomic_encoded();
-        let flags = AtomicFlags::NONBLOCK
-            | AtomicFlags::ALLOW_MODESET
-            | AtomicFlags::PAGE_FLIP_EVENT;
-        commit_atomic_via_fd(3, &encoded, flags, 0xDEAD_BEEF_CAFE_BABE)
-            .expect("mock returns Ok");
+        let flags =
+            AtomicFlags::NONBLOCK | AtomicFlags::ALLOW_MODESET | AtomicFlags::PAGE_FLIP_EVENT;
+        commit_atomic_via_fd(3, &encoded, flags, 0xDEAD_BEEF_CAFE_BABE).expect("mock returns Ok");
 
         let args = captured.lock().unwrap().expect("handler ran");
         assert_eq!(
             args.flags,
-            (AtomicFlags::NONBLOCK
-                | AtomicFlags::ALLOW_MODESET
-                | AtomicFlags::PAGE_FLIP_EVENT)
+            (AtomicFlags::NONBLOCK | AtomicFlags::ALLOW_MODESET | AtomicFlags::PAGE_FLIP_EVENT)
                 .bits()
         );
         assert_eq!(args.user_data, 0xDEAD_BEEF_CAFE_BABE);
@@ -2089,9 +2131,7 @@ mod tests {
 
     #[test]
     fn vblank_args_encodes_relative_mode() {
-        use crate::pageflip::{
-            VblankFlags, VblankMode, VblankRequest, vblank_args_from_request,
-        };
+        use crate::pageflip::{VblankFlags, VblankMode, VblankRequest, vblank_args_from_request};
 
         let req = VblankRequest {
             crtc: CrtcId(0),
@@ -2112,9 +2152,7 @@ mod tests {
 
     #[test]
     fn vblank_args_encodes_pipe_high_crtc_bits() {
-        use crate::pageflip::{
-            VblankFlags, VblankMode, VblankRequest, vblank_args_from_request,
-        };
+        use crate::pageflip::{VblankFlags, VblankMode, VblankRequest, vblank_args_from_request};
 
         let req = VblankRequest {
             crtc: CrtcId(2),
@@ -2132,9 +2170,7 @@ mod tests {
 
     #[test]
     fn vblank_args_encodes_nextonmiss_flag() {
-        use crate::pageflip::{
-            VblankFlags, VblankMode, VblankRequest, vblank_args_from_request,
-        };
+        use crate::pageflip::{VblankFlags, VblankMode, VblankRequest, vblank_args_from_request};
 
         let req = VblankRequest {
             crtc: CrtcId(0),
@@ -2193,8 +2229,7 @@ mod tests {
             Arc::new(Mutex::new(None));
         let captured_clone = Arc::clone(&captured);
         let _guard = mock::install_scoped(move |call| {
-            *captured_clone.lock().unwrap() =
-                Some((call.fd, call.request, call.name.clone()));
+            *captured_clone.lock().unwrap() = Some((call.fd, call.request, call.name.clone()));
             Ok(())
         });
 
@@ -2292,9 +2327,7 @@ mod tests {
     #[test]
     fn wait_vblank_propagates_kernel_error() {
         use crate::ioctl::mock;
-        use crate::pageflip::{
-            VblankFlags, VblankMode, VblankRequest, wait_vblank_via_fd,
-        };
+        use crate::pageflip::{VblankFlags, VblankMode, VblankRequest, wait_vblank_via_fd};
 
         let _guard = mock::install_scoped(|_call| {
             Err(DrmError::Ioctl {

@@ -314,10 +314,7 @@ fn status_bar_full() {
 #[test]
 fn dock_renders() {
     let band = dock_capture("liquid-glass").expect("dock_capture");
-    assert!(
-        band.width > 0 && band.height > 0,
-        "dock band crop is empty"
-    );
+    assert!(band.width > 0 && band.height > 0, "dock band crop is empty");
     assert!(
         !band.is_uniform(),
         "dock band is uniform — the liquid-glass dock is not painting."

@@ -35,11 +35,9 @@
 //!     (clamping only kicks in near the screen edges — see `sync_context_menu_template`).
 
 use liquide_input::keyboard::{KeyCode, Modifiers};
-use liquide_visual_test::scenarios::{
-    ScriptedScenario, scenario_options, themed_desktop_capture,
-};
-use liquide_visual_test::{Frame, capture_desktop_scripted_readback};
 use liquide_shell::SessionRequest;
+use liquide_visual_test::scenarios::{ScriptedScenario, scenario_options, themed_desktop_capture};
+use liquide_visual_test::{Frame, capture_desktop_scripted_readback};
 
 const THEME: &str = "liquid-glass";
 
@@ -49,8 +47,7 @@ const MENU_PADDING: f32 = 4.0;
 const CONTEXT_MENU_WIDTH: f32 = 200.0;
 const CONTEXT_MENU_ITEMS: usize = 5;
 /// Total painted height of the 5-item desktop context menu (px).
-const CONTEXT_MENU_HEIGHT: f32 =
-    MENU_PADDING * 2.0 + CONTEXT_MENU_ITEMS as f32 * MENU_ITEM_HEIGHT; // 148
+const CONTEXT_MENU_HEIGHT: f32 = MENU_PADDING * 2.0 + CONTEXT_MENU_ITEMS as f32 * MENU_ITEM_HEIGHT; // 148
 
 /// Expected item labels, top to bottom (mirrors `ContextMenuItem::defaults()`).
 const EXPECTED_LABELS: [&str; CONTEXT_MENU_ITEMS] = [
@@ -132,9 +129,7 @@ fn column_ink_profile(frame: &Frame, x: u32, y: u32, w: u32, h: u32) -> Vec<usiz
         let mut ink = 0usize;
         for py in y..y1 {
             let p = frame.pixel(px, py).unwrap();
-            let d = (p[0] as i32 - mr).abs()
-                + (p[1] as i32 - mg).abs()
-                + (p[2] as i32 - mb).abs();
+            let d = (p[0] as i32 - mr).abs() + (p[1] as i32 - mg).abs() + (p[2] as i32 - mb).abs();
             if d > 90 {
                 ink += 1;
             }
@@ -154,7 +149,11 @@ fn menu_origin(rx: f32, ry: f32) -> (u32, u32) {
 fn capture_right_click(rx: f32, ry: f32) -> Frame {
     let (frame, ()) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).right_click(rx, ry).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .right_click(rx, ry)
+                .into_events()
+        },
         |_shell| (),
     )
     .expect("right-click capture");
@@ -221,8 +220,15 @@ fn context_menu_opens_at_cursor() {
     // the real menu's PANEL makes its rect change ~2.3x more than the bare scrim
     // changes the corner; a corner-anchored menu would invert that ratio. We
     // require the menu rect to change at least 1.5x the corner.
-    let corner_changed =
-        changed_vs_base(&frame, &base, 0, 40, CONTEXT_MENU_WIDTH as u32, 108, panel_tol);
+    let corner_changed = changed_vs_base(
+        &frame,
+        &base,
+        0,
+        40,
+        CONTEXT_MENU_WIDTH as u32,
+        108,
+        panel_tol,
+    );
     assert!(
         menu_changed > corner_changed * 3 / 2,
         "context menu does not appear anchored at the click point: the menu rect at ({ox},{oy}) \
@@ -331,14 +337,20 @@ fn ink_clusters(profile: &[usize], min_ink: usize, bridge: usize) -> Vec<InkClus
         } else if let Some(start) = run_start {
             gap += 1;
             if gap > bridge {
-                clusters.push(InkCluster { start, end: i - gap + 1 });
+                clusters.push(InkCluster {
+                    start,
+                    end: i - gap + 1,
+                });
                 run_start = None;
                 gap = 0;
             }
         }
     }
     if let Some(start) = run_start {
-        clusters.push(InkCluster { start, end: profile.len() - gap });
+        clusters.push(InkCluster {
+            start,
+            end: profile.len() - gap,
+        });
     }
     clusters
 }
@@ -711,7 +723,10 @@ fn session_menu_opens_and_paints() {
     .expect("session-menu open capture");
 
     // STATE: it is open.
-    assert!(visible, "session menu did not open via toggle_session_menu()");
+    assert!(
+        visible,
+        "session menu did not open via toggle_session_menu()"
+    );
 
     // PIXELS: somewhere on screen there is new menu paint vs the bare desktop.
     // The session menu anchors near the top-right (session cluster); rather than
@@ -749,8 +764,8 @@ fn session_menu_item_activation_records_request_and_dismisses() {
     // *capture* of the key events is bypassed; the key handling, key-nav, and
     // action dispatch all go through the real live handler.
     use liquide_input::keyboard::{KeyCode, KeyEvent, KeyState, Modifiers};
-    use liquide_platform::PlatformEvent;
     use liquide_platform::NativeWindowHandle;
+    use liquide_platform::PlatformEvent;
 
     fn key(code: KeyCode) -> PlatformEvent {
         PlatformEvent::KeyInput {
@@ -775,7 +790,10 @@ fn session_menu_item_activation_records_request_and_dismisses() {
             if let Some(a) = action {
                 shell.execute_action(&a);
             }
-            (shell.pending_session_request(), shell.session_menu_visible())
+            (
+                shell.pending_session_request(),
+                shell.session_menu_visible(),
+            )
         },
     )
     .expect("session-menu logout capture");
@@ -805,7 +823,12 @@ fn dump_context_menu_region() {
     let (rx, ry) = (300.0_f32, 250.0_f32);
     let frame = capture_right_click(rx, ry);
     let (ox, oy) = menu_origin(rx, ry);
-    let menu = frame.crop(ox, oy, CONTEXT_MENU_WIDTH as u32, CONTEXT_MENU_HEIGHT as u32);
+    let menu = frame.crop(
+        ox,
+        oy,
+        CONTEXT_MENU_WIDTH as u32,
+        CONTEXT_MENU_HEIGHT as u32,
+    );
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
@@ -816,8 +839,26 @@ fn dump_context_menu_region() {
     eprintln!("wrote {}", out.display());
     for i in 0..CONTEXT_MENU_ITEMS {
         let row_y = oy + (MENU_PADDING + i as f32 * MENU_ITEM_HEIGHT).round() as u32;
-        let prof = column_ink_profile(&frame, ox, row_y, CONTEXT_MENU_WIDTH as u32, MENU_ITEM_HEIGHT as u32);
-        let s: String = prof.iter().take(60).map(|&c| if c == 0 { '.' } else if c < 4 { ':' } else { '#' }).collect();
+        let prof = column_ink_profile(
+            &frame,
+            ox,
+            row_y,
+            CONTEXT_MENU_WIDTH as u32,
+            MENU_ITEM_HEIGHT as u32,
+        );
+        let s: String = prof
+            .iter()
+            .take(60)
+            .map(|&c| {
+                if c == 0 {
+                    '.'
+                } else if c < 4 {
+                    ':'
+                } else {
+                    '#'
+                }
+            })
+            .collect();
         eprintln!("row {i} cols[0..60]: {s}");
     }
 }
@@ -831,8 +872,12 @@ fn dump_context_menu_region() {
 fn teeth_overlap_cluster_logic() {
     // 1) Correct: icon at [17,32), gap [32,41), label [41,55).
     let mut good = vec![0usize; 60];
-    for c in 17..32 { good[c] = 10; }
-    for c in 41..55 { good[c] = 10; }
+    for c in 17..32 {
+        good[c] = 10;
+    }
+    for c in 41..55 {
+        good[c] = 10;
+    }
     let cg = ink_clusters(&good, 0, 2);
     assert_eq!(cg.len(), 2, "good profile -> 2 clusters");
     assert!(cg[1].start.saturating_sub(cg[0].end) > 0, "good has a gap");
@@ -842,18 +887,34 @@ fn teeth_overlap_cluster_logic() {
     //    sees only one cluster (icon) and either no label cluster (skip) — so the
     //    stronger tooth is the icon-overrun check. Make the icon spill to col 40.
     let mut spill = vec![0usize; 60];
-    for c in 17..40 { spill[c] = 10; }   // icon glyph oversized, overruns box
-    for c in 44..58 { spill[c] = 10; }
+    for c in 17..40 {
+        spill[c] = 10;
+    } // icon glyph oversized, overruns box
+    for c in 44..58 {
+        spill[c] = 10;
+    }
     let cs = ink_clusters(&spill, 0, 2);
     let icon = cs[0];
     let icon_box_right = (17 + 16) as usize; // 33
-    assert!(icon.end > icon_box_right + 4, "spill: icon overruns its box -> overlap detected (end={})", icon.end);
+    assert!(
+        icon.end > icon_box_right + 4,
+        "spill: icon overruns its box -> overlap detected (end={})",
+        icon.end
+    );
 
     // 3) Collapsed-to-border (the padding-drop regression): first ink at col 2.
     let mut collapsed = vec![0usize; 60];
-    for c in 2..18 { collapsed[c] = 10; }
-    for c in 22..36 { collapsed[c] = 10; }
+    for c in 2..18 {
+        collapsed[c] = 10;
+    }
+    for c in 22..36 {
+        collapsed[c] = 10;
+    }
     let cc = ink_clusters(&collapsed, 0, 2);
     let icon_search_left = (17u32 - 2) as usize; // 15
-    assert!(cc[0].start < icon_search_left, "collapsed: first cluster left of icon box -> overlap detected (start={})", cc[0].start);
+    assert!(
+        cc[0].start < icon_search_left,
+        "collapsed: first cluster left of icon box -> overlap detected (start={})",
+        cc[0].start
+    );
 }

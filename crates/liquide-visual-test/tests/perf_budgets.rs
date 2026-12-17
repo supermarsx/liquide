@@ -209,15 +209,17 @@ impl Worker {
         let _ = self.compositor.submit_scene(scene);
         self.compositor.prepare_frame();
         let incremental = auth.is_some() && dragged.is_none();
-        retained_flatten_into(&mut self.retained, self.compositor.flat_scene(), incremental);
+        retained_flatten_into(
+            &mut self.retained,
+            self.compositor.flat_scene(),
+            incremental,
+        );
         self.work.clear();
         self.work.extend_from_slice(&self.retained);
 
         let mut damage = match auth.as_deref() {
-            Some(rects) => {
-                precomputed_damage_to_tiles(rects, TILE, WIDTH, HEIGHT)
-                    .unwrap_or_else(|| full_damage(TILE, WIDTH, HEIGHT))
-            }
+            Some(rects) => precomputed_damage_to_tiles(rects, TILE, WIDTH, HEIGHT)
+                .unwrap_or_else(|| full_damage(TILE, WIDTH, HEIGHT)),
             None => full_damage(TILE, WIDTH, HEIGHT),
         };
         damage.dedup();
@@ -263,7 +265,11 @@ impl Worker {
         let trimmed =
             self.tracker
                 .compute_damage_for_candidates(&self.fb, &damage, DamageClass::UiPrimitive);
-        let dmg_present = if trimmed.is_empty() { damage.clone() } else { trimmed };
+        let dmg_present = if trimmed.is_empty() {
+            damage.clone()
+        } else {
+            trimmed
+        };
         // Snapshot recycle (reuse the prior Arc buffer when uniquely owned).
         let src = self.fb.pixels();
         let buf = match self
@@ -440,9 +446,7 @@ fn drag_move_within_budget_and_confined() {
         let _ = s.handle_platform_event(&mouse(200.0 + dx, 140.0));
         old
     });
-    println!(
-        "drag_move median = {med:.3} ms, {tiles}/{total_tiles} tiles (budget {BUDGET_MS} ms)"
-    );
+    println!("drag_move median = {med:.3} ms, {tiles}/{total_tiles} tiles (budget {BUDGET_MS} ms)");
     assert!(
         med < BUDGET_MS,
         "window drag-move regressed: median {med:.3} ms exceeds the {BUDGET_MS} ms budget."

@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::rating::{Rating, CHANGED_ACTION};
+use crate::rating::{CHANGED_ACTION, Rating};
 
 const W: u32 = 320;
 const H: u32 = 120;
@@ -34,7 +34,11 @@ fn click_sets_value_from_star_box() {
     let a = g.process();
     assert_eq!(a.len(), 1);
     assert_eq!(a[0].name, CHANGED_ACTION);
-    assert_eq!(a[0].payload.as_deref(), Some("4"), "star-3 (0-based) -> value 4");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("4"),
+        "star-3 (0-based) -> value 4"
+    );
     assert_eq!(as_rating(&g, "rt").value(), 4.0);
 }
 
@@ -51,7 +55,11 @@ fn hover_previews_up_to_star() {
     };
     g.pointer_move(star2.x + star2.width / 2.0, star2.y + star2.height / 2.0);
     let _ = g.process();
-    assert_eq!(as_rating(&g, "rt").hover_value(), Some(3.0), "hover over star-2 previews 3");
+    assert_eq!(
+        as_rating(&g, "rt").hover_value(),
+        Some(3.0),
+        "hover over star-2 previews 3"
+    );
     assert_eq!(as_rating(&g, "rt").value(), 0.0, "hover does not commit");
 }
 
@@ -76,7 +84,11 @@ fn star_index_from_layout_not_constant() {
     // further right than a uniform layout would predict).
     g.left_click(star1.x + 2.0, star1.y + star1.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("2"), "REAL box maps to star-1 -> value 2");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("2"),
+        "REAL box maps to star-1 -> value 2"
+    );
     assert_eq!(as_rating(&g, "rt").value(), 2.0);
 }
 
@@ -213,7 +225,11 @@ fn star_px(g: &mut Gallery, id: &str, idx: usize) -> liquide_compositor::pixel::
         q.box_of_part(root, &format!("star-{idx}")).unwrap()
     };
     let fb = g.rasterize();
-    Gallery::pixel(&fb, (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32)
+    Gallery::pixel(
+        &fb,
+        (r.x + r.width / 2.0) as u32,
+        (r.y + r.height / 2.0) as u32,
+    )
 }
 
 /// HOVER previews the fill in PIXELS: hovering star-2 paints stars 0..=2 with the
@@ -238,8 +254,14 @@ fn hover_preview_fills_star_bg_pixels() {
     assert_eq!(as_rating(&g, "rt").hover_value(), Some(3.0), "preview = 3");
     let prev0 = star_px(&mut g, "rt", 0);
     let prev2 = star_px(&mut g, "rt", 2);
-    assert!(prev0 != empty0, "hover-preview must fill star-0 bg ({empty0:?} -> {prev0:?})");
-    assert!(prev2 != empty2, "hover-preview must fill star-2 bg ({empty2:?} -> {prev2:?})");
+    assert!(
+        prev0 != empty0,
+        "hover-preview must fill star-0 bg ({empty0:?} -> {prev0:?})"
+    );
+    assert!(
+        prev2 != empty2,
+        "hover-preview must fill star-2 bg ({empty2:?} -> {prev2:?})"
+    );
     // The committed value is still 0 — preview is pixels-only, no commit.
     assert_eq!(as_rating(&g, "rt").value(), 0.0);
 }
@@ -255,7 +277,10 @@ fn filled_star_paints_accent_bg() {
     g.relayout();
     let filled = star_px(&mut g, "rt", 0); // value 2 -> stars 0,1 filled
     let empty = star_px(&mut g, "rt", 4); // star 4 empty
-    assert!(filled != empty, "filled star differs from empty ({filled:?} vs {empty:?})");
+    assert!(
+        filled != empty,
+        "filled star differs from empty ({filled:?} vs {empty:?})"
+    );
     assert!(
         Gallery::is_graphite_accent(filled),
         "filled star bg is the graphite accent (bright + neutral, got {filled:?})"
@@ -278,7 +303,10 @@ fn filled_region_moves_with_value() {
         at1 != at3,
         "star-2 bg must differ between value 1 (empty) and value 3 (filled) ({at1:?} vs {at3:?})"
     );
-    assert!(Gallery::is_graphite_accent(at3), "at value 3 star-2 is accent-filled (graphite, got {at3:?})");
+    assert!(
+        Gallery::is_graphite_accent(at3),
+        "at value 3 star-2 is accent-filled (graphite, got {at3:?})"
+    );
 }
 
 /// A HALF star paints a distinct (darker accent — accent-active #636366) bg vs a
@@ -302,8 +330,14 @@ fn half_star_paints_distinct_bg() {
     let full = star_px(&mut g, "rt", 0); // full
     let half = star_px(&mut g, "rt", 2); // the .5 -> half
     let empty = star_px(&mut g, "rt", 4);
-    assert!(half != empty, "half star differs from empty ({half:?} vs {empty:?})");
-    assert!(half != full, "half star differs from full ({half:?} vs {full:?})");
+    assert!(
+        half != empty,
+        "half star differs from empty ({half:?} vs {empty:?})"
+    );
+    assert!(
+        half != full,
+        "half star differs from full ({half:?} vs {full:?})"
+    );
 }
 
 /// :disabled dims the rating (opacity .5) — a filled star differs enabled vs

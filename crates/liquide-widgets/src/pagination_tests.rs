@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::pagination::{Pagination, CHANGED_ACTION};
+use crate::pagination::{CHANGED_ACTION, Pagination};
 
 const W: u32 = 480;
 const H: u32 = 90;
@@ -80,11 +80,20 @@ fn long_range_has_ellipses_and_real_last_button() {
     {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         // An ellipsis gap exists (page 1 and page 19 are far apart).
-        assert!(q.box_of_part(root, "ellipsis").is_some(), "long range shows an ellipsis");
+        assert!(
+            q.box_of_part(root, "ellipsis").is_some(),
+            "long range shows an ellipsis"
+        );
         // The last page button (index 19) is always present.
-        assert!(q.box_of_part(root, "page-19").is_some(), "last page button present");
+        assert!(
+            q.box_of_part(root, "page-19").is_some(),
+            "last page button present"
+        );
         // A middle page like 10 is NOT rendered while on page 0.
-        assert!(q.box_of_part(root, "page-10").is_none(), "far middle page collapsed");
+        assert!(
+            q.box_of_part(root, "page-10").is_none(),
+            "far middle page collapsed"
+        );
     }
     let last = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
@@ -119,7 +128,11 @@ fn page_hit_comes_from_layout_not_constant() {
     // edge must select 3. A uniform ~35px-stride guess would land on page-1/2.
     g.left_click(p3.x + 4.0, p3.y + p3.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("3"), "click in page-3's REAL box -> 3");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("3"),
+        "click in page-3's REAL box -> 3"
+    );
 }
 
 /// Keyboard Left/Right step pages; Home/End jump.
@@ -151,7 +164,10 @@ fn current_page_restyles_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "page-2").unwrap()
     };
-    let (cx, cy) = ((p2.x + p2.width / 2.0) as u32, (p2.y + p2.height / 2.0) as u32);
+    let (cx, cy) = (
+        (p2.x + p2.width / 2.0) as u32,
+        (p2.y + p2.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
     g.left_click(p2.x + 4.0, p2.y + p2.height / 2.0);
     let _ = g.process();
@@ -175,15 +191,25 @@ fn page_hover_restyles_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "page-2").expect("page-2 box")
     };
-    let (cx, cy) = ((p2.x + p2.width / 2.0) as u32, (p2.y + p2.height / 2.0) as u32);
+    let (cx, cy) = (
+        (p2.x + p2.width / 2.0) as u32,
+        (p2.y + p2.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     g.pointer_move(p2.x + p2.width / 2.0, p2.y + p2.height / 2.0);
     let _ = g.process();
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert_eq!(as_pg(&g, "pg").current_page(), 0, "hover does not change the page");
-    assert!(before != after, "hovering page-2 must restyle it (before {before:?} after {after:?})");
+    assert_eq!(
+        as_pg(&g, "pg").current_page(),
+        0,
+        "hover does not change the page"
+    );
+    assert!(
+        before != after,
+        "hovering page-2 must restyle it (before {before:?} after {after:?})"
+    );
 }
 
 /// The :checked current-page button paints the graphite accent, and that fill MOVES
@@ -197,13 +223,30 @@ fn current_page_paints_accent_and_moves() {
     let aroot = a.host.root_of("pg").unwrap();
     let (a0, a2) = {
         let q = LayoutQuery::new(a.hit_test_engine(), a.doc());
-        (q.box_of_part(aroot, "page-0").unwrap(), q.box_of_part(aroot, "page-2").unwrap())
+        (
+            q.box_of_part(aroot, "page-0").unwrap(),
+            q.box_of_part(aroot, "page-2").unwrap(),
+        )
     };
     let afb = a.rasterize();
-    let a0px = Gallery::pixel(&afb, (a0.x + a0.width / 2.0) as u32, (a0.y + a0.height / 2.0) as u32);
-    let a2px = Gallery::pixel(&afb, (a2.x + a2.width / 2.0) as u32, (a2.y + a2.height / 2.0) as u32);
-    assert!(Gallery::is_graphite_accent(a0px), "current page-0 is the graphite accent (got {a0px:?})");
-    assert!(a0px != a2px, "non-current page-2 differs from the current page-0");
+    let a0px = Gallery::pixel(
+        &afb,
+        (a0.x + a0.width / 2.0) as u32,
+        (a0.y + a0.height / 2.0) as u32,
+    );
+    let a2px = Gallery::pixel(
+        &afb,
+        (a2.x + a2.width / 2.0) as u32,
+        (a2.y + a2.height / 2.0) as u32,
+    );
+    assert!(
+        Gallery::is_graphite_accent(a0px),
+        "current page-0 is the graphite accent (got {a0px:?})"
+    );
+    assert!(
+        a0px != a2px,
+        "non-current page-2 differs from the current page-0"
+    );
 
     let mut b = Gallery::new(W, H, "lq-gallery { padding: 12px; }");
     b.mount("pg", Box::new(Pagination::new(5).page(2)));
@@ -213,9 +256,19 @@ fn current_page_paints_accent_and_moves() {
         let q = LayoutQuery::new(b.hit_test_engine(), b.doc());
         q.box_of_part(broot, "page-2").unwrap()
     };
-    let b2px = Gallery::pixel(&b.rasterize(), (b2.x + b2.width / 2.0) as u32, (b2.y + b2.height / 2.0) as u32);
-    assert!(Gallery::is_graphite_accent(b2px), "current moved: page-2 now the graphite accent (got {b2px:?})");
-    assert!(b2px != a2px, "page-2's fill differs once it is current (resting {a2px:?} current {b2px:?})");
+    let b2px = Gallery::pixel(
+        &b.rasterize(),
+        (b2.x + b2.width / 2.0) as u32,
+        (b2.y + b2.height / 2.0) as u32,
+    );
+    assert!(
+        Gallery::is_graphite_accent(b2px),
+        "current moved: page-2 now the graphite accent (got {b2px:?})"
+    );
+    assert!(
+        b2px != a2px,
+        "page-2's fill differs once it is current (resting {a2px:?} current {b2px:?})"
+    );
 }
 
 /// A disabled arrow (prev at the start) restyles to the :disabled style
@@ -232,7 +285,10 @@ fn disabled_prev_arrow_restyles_and_swallows() {
         let q = LayoutQuery::new(at_start.hit_test_engine(), at_start.doc());
         q.box_of_part(sr, "prev").unwrap()
     };
-    let (px, py) = ((sprev.x + sprev.width / 2.0) as u32, (sprev.y + sprev.height / 2.0) as u32);
+    let (px, py) = (
+        (sprev.x + sprev.width / 2.0) as u32,
+        (sprev.y + sprev.height / 2.0) as u32,
+    );
     let disabled_px = Gallery::pixel(&at_start.rasterize(), px, py);
 
     // Page 1: prev is enabled (the page-btn fill).
@@ -256,7 +312,10 @@ fn disabled_prev_arrow_restyles_and_swallows() {
 
     // And the disabled prev swallows the click.
     at_start.left_click(sprev.x + 4.0, sprev.y + sprev.height / 2.0);
-    assert!(at_start.process().is_empty(), "disabled prev swallows the click");
+    assert!(
+        at_start.process().is_empty(),
+        "disabled prev swallows the click"
+    );
     assert_eq!(as_pg(&at_start, "pg").current_page(), 0);
 }
 

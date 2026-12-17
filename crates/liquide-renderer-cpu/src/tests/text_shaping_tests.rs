@@ -275,7 +275,9 @@ fn missing_codepoint_falls_back_to_a_covering_face() {
 
     // Register the real system font under a fallback family so the fallback chain
     // finds it.
-    let fb_face = db.load_bytes(bytes.clone(), "Noto Sans", 400, false).unwrap();
+    let fb_face = db
+        .load_bytes(bytes.clone(), "Noto Sans", 400, false)
+        .unwrap();
 
     // Register the SAME font under "Primary" but we will request a codepoint the
     // font lacks; to force a real miss we instead pick a primary that lacks a CJK
@@ -304,7 +306,10 @@ fn missing_codepoint_falls_back_to_a_covering_face() {
     let (glyphs, _w) = shape_line(&db, &s, "Primary", 48.0, 400, false, 0.0, 0.0);
     assert_eq!(glyphs.len(), 1, "single CJK cluster");
     let g = glyphs[0];
-    assert_ne!(g.glyph_id, 0, "fallback glyph must be a real (non-.notdef) id");
+    assert_ne!(
+        g.glyph_id, 0,
+        "fallback glyph must be a real (non-.notdef) id"
+    );
     assert_eq!(
         g.face_id, fb_face,
         "the glyph must be shaped from the covering FALLBACK face, not the primary"
@@ -349,7 +354,10 @@ fn rendered_line_count(text: &str, font_size: f32, box_width: f32) -> usize {
     let mut fb = FrameBuffer::new(w, h, PixelFormat::Bgra8);
     let backdrop = FlatNode {
         id: 1,
-        kind: SceneNodeKind::Background { color: Color::new(0, 0, 0, 255) }.into(),
+        kind: SceneNodeKind::Background {
+            color: Color::new(0, 0, 0, 255),
+        }
+        .into(),
         absolute_bounds: Rect::new(0.0, 0.0, w as f32, h as f32),
         absolute_transform: Affine2D::identity(),
         clip: None,
@@ -594,7 +602,12 @@ fn shaping_visual_harness() {
         });
         let mut fb = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         // Dark backdrop so white text shows.
-        let backdrop = bg(Color::new(20, 22, 30, 255), Rect::new(0.0, 0.0, w as f32, h as f32), 1.0, 1);
+        let backdrop = bg(
+            Color::new(20, 22, 30, 255),
+            Rect::new(0.0, 0.0, w as f32, h as f32),
+            1.0,
+            1,
+        );
         let nodes = [backdrop, text_node(s, 48.0, w as f32 - 20.0)];
         // First frame requests + rasterizes glyphs into the atlas; a second frame
         // draws them (the capture drain runs BEFORE the per-node requests, so the
@@ -615,10 +628,34 @@ fn shaping_visual_harness() {
         save(&fb, name, dir);
     };
 
-    render_text("AVWAY Toy. WAV", "shaped_kerning_AVWAY.png", 520, 90, &out_dir);
-    render_text("office fi fl ffi affluent", "shaped_ligatures.png", 640, 90, &out_dir);
-    render_text("\u{05E9}\u{05DC}\u{05D5}\u{05DD} world", "shaped_rtl_hebrew.png", 520, 90, &out_dir);
-    render_text("Mix \u{4E2D}\u{6587} fallback", "shaped_mixed_fallback.png", 560, 90, &out_dir);
+    render_text(
+        "AVWAY Toy. WAV",
+        "shaped_kerning_AVWAY.png",
+        520,
+        90,
+        &out_dir,
+    );
+    render_text(
+        "office fi fl ffi affluent",
+        "shaped_ligatures.png",
+        640,
+        90,
+        &out_dir,
+    );
+    render_text(
+        "\u{05E9}\u{05DC}\u{05D5}\u{05DD} world",
+        "shaped_rtl_hebrew.png",
+        520,
+        90,
+        &out_dir,
+    );
+    render_text(
+        "Mix \u{4E2D}\u{6587} fallback",
+        "shaped_mixed_fallback.png",
+        560,
+        90,
+        &out_dir,
+    );
 
     // Group opacity over overlapping children.
     {
@@ -642,10 +679,21 @@ fn shaping_visual_harness() {
             corner_radius: (0.0, 0.0, 0.0, 0.0),
             clip_radius: (0.0, 0.0, 0.0, 0.0),
         };
-        let red = bg(Color::new(220, 30, 30, 255), Rect::new(30.0, 30.0, 100.0, 100.0), 1.0, 3);
-        let blue = bg(Color::new(30, 30, 220, 255), Rect::new(90.0, 30.0, 100.0, 100.0), 1.0, 4);
+        let red = bg(
+            Color::new(220, 30, 30, 255),
+            Rect::new(30.0, 30.0, 100.0, 100.0),
+            1.0,
+            3,
+        );
+        let blue = bg(
+            Color::new(30, 30, 220, 255),
+            Rect::new(90.0, 30.0, 100.0, 100.0),
+            1.0,
+            4,
+        );
         let damage = DamageSet::full(64, w.div_ceil(64), h.div_ceil(64), DamageClass::UiPrimitive);
-        r.render(&[backdrop, layer, red, blue], &mut fb, &damage).unwrap();
+        r.render(&[backdrop, layer, red, blue], &mut fb, &damage)
+            .unwrap();
         save(&fb, "group_opacity_overlap.png", &out_dir);
     }
 }

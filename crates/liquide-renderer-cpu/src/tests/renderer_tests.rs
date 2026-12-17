@@ -2214,7 +2214,12 @@ fn decoration_without_frame_colors_uses_node_background() {
 // ─────────────────────────────────────────────────────────────────────────
 
 /// A ClipPath FlatNode over `bounds` carrying `kind`.
-fn clip_path_node(id: u64, bounds: Rect, kind: liquide_compositor::scene::ClipPathKind, z: u32) -> FlatNode {
+fn clip_path_node(
+    id: u64,
+    bounds: Rect,
+    kind: liquide_compositor::scene::ClipPathKind,
+    z: u32,
+) -> FlatNode {
     FlatNode {
         id,
         kind: SceneNodeKind::ClipPath { clip_kind: kind }.into(),
@@ -2357,7 +2362,11 @@ fn t149_single_clip_path_element_is_byte_identical() {
             .unwrap();
         fb
     };
-    legacy_flat_polygon_mask(&mut fb_leg, &region, &[(0.5, 0.05), (0.95, 0.95), (0.05, 0.95)]);
+    legacy_flat_polygon_mask(
+        &mut fb_leg,
+        &region,
+        &[(0.5, 0.05), (0.95, 0.95), (0.05, 0.95)],
+    );
 
     assert_eq!(
         fb_new.pixels(),
@@ -2377,7 +2386,12 @@ fn legacy_flat_polygon_mask(fb: &mut FrameBuffer, bounds: &Rect, points: &[(f32,
     let by1 = (bounds.bottom().ceil() as u32).min(fb.height);
     let pts: Vec<(f32, f32)> = points
         .iter()
-        .map(|p| (bounds.x + p.0 * bounds.width, bounds.y + p.1 * bounds.height))
+        .map(|p| {
+            (
+                bounds.x + p.0 * bounds.width,
+                bounds.y + p.1 * bounds.height,
+            )
+        })
         .collect();
     for y in by0..by1 {
         let fy = y as f32 + 0.5;
@@ -2417,7 +2431,12 @@ fn legacy_flat_polygon_mask(fb: &mut FrameBuffer, bounds: &Rect, points: &[(f32,
             }
             let mut px = fb.get_pixel(x, y);
             if coverage <= 0.0 {
-                px = Color { r: 0, g: 0, b: 0, a: 0 };
+                px = Color {
+                    r: 0,
+                    g: 0,
+                    b: 0,
+                    a: 0,
+                };
             } else {
                 px.r = (px.r as f32 * coverage + 0.5) as u8;
                 px.g = (px.g as f32 * coverage + 0.5) as u8;

@@ -159,8 +159,7 @@ const SHELL_DIALOG_TEMPLATE: &str = r#"<dialog-overlay id="{{id}}">
 /// A single dialog button (partial). `is_primary` flags the default/primary
 /// action so the CSS can style it (`dialog-button.primary`). `label` is
 /// HTML-escaped on output.
-const SHELL_DIALOG_BUTTON_TEMPLATE: &str =
-    r#"<dialog-button data-index="{{index}}" {{#if is_primary}}class="primary"{{/if}}>{{label}}</dialog-button>"#;
+const SHELL_DIALOG_BUTTON_TEMPLATE: &str = r#"<dialog-button data-index="{{index}}" {{#if is_primary}}class="primary"{{/if}}>{{label}}</dialog-button>"#;
 
 /// Embedded lock-screen template (t95-p4 full-CSS migration).
 ///
@@ -442,8 +441,7 @@ pub struct Shell {
     /// Empty (the placeholder tile is used) until a capture is supplied, and
     /// cleared when the overview closes so a window that vanished cannot leak a
     /// stale thumbnail into a later overview session.
-    pub(crate) overview_thumbnails:
-        HashMap<WindowId, liquide_compositor::scene::SurfaceBuffer>,
+    pub(crate) overview_thumbnails: HashMap<WindowId, liquide_compositor::scene::SurfaceBuffer>,
     /// Whether the clipboard-history overlay is shown (Super+V). State-level
     /// toggle consumed by the scene/DOM (t65-s2 dead-arm wiring).
     pub(crate) clipboard_history_visible: bool,
@@ -594,7 +592,8 @@ pub struct Shell {
     /// `dyn AppView` trait from `liquide-interop` — app crates are linked by the
     /// HOST (session/standalone) and reach the shell solely through the factory.
     pub(crate) app_views: HashMap<WindowId, Box<dyn liquide_interop::AppView>>,
-    pub(crate) external_surface_buffers: HashMap<WindowId, liquide_compositor::scene::SurfaceBuffer>,
+    pub(crate) external_surface_buffers:
+        HashMap<WindowId, liquide_compositor::scene::SurfaceBuffer>,
     /// Host-installed factory mapping an `app_id` to a fresh `Box<dyn AppView>`.
     /// `open_app_window` consults this to construct + register a real app view.
     /// `None` (the default) keeps the legacy placeholder painting path.
@@ -1236,7 +1235,8 @@ impl Shell {
             || buffer.width == 0
             || buffer.height == 0
             || buffer.width.checked_mul(4) != Some(buffer.stride)
-            || (buffer.stride as usize).checked_mul(buffer.height as usize) != Some(buffer.pixels.len())
+            || (buffer.stride as usize).checked_mul(buffer.height as usize)
+                != Some(buffer.pixels.len())
         {
             return false;
         }
@@ -1337,9 +1337,7 @@ impl Shell {
     /// `true` if the dock's visibility flipped (so the caller can redraw). Cheap
     /// no-op for other auto-hide modes.
     pub(crate) fn update_dock_occlusion(&mut self) -> bool {
-        if self.dock.config().effective_auto_hide_mode()
-            != liquide_dock::AutoHideMode::OnOverlap
-        {
+        if self.dock.config().effective_auto_hide_mode() != liquide_dock::AutoHideMode::OnOverlap {
             return false;
         }
         let dock_bounds = self.dock.compute_bounds(self.screen_rect);

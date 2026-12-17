@@ -29,9 +29,18 @@
 pub fn icon_id_for_name(name: &str) -> u32 {
     match name {
         // ── 1: Folder / file manager (generic folder glyph) ──
-        "folder" | "file-manager" | "system-file-manager" | "folder-documents"
-        | "folder-download" | "folder-downloads" | "folder-music" | "folder-pictures"
-        | "folder-videos" | "folder-desktop" | "user-desktop" | "folder-code"
+        "folder"
+        | "file-manager"
+        | "system-file-manager"
+        | "folder-documents"
+        | "folder-download"
+        | "folder-downloads"
+        | "folder-music"
+        | "folder-pictures"
+        | "folder-videos"
+        | "folder-desktop"
+        | "user-desktop"
+        | "folder-code"
         | "folder-temp" => 1,
 
         // ── 2: Terminal / console ──
@@ -41,19 +50,35 @@ pub fn icon_id_for_name(name: &str) -> u32 {
         "web-browser" | "browser" | "internet-web-browser" | "globe" => 3,
 
         // ── 4: System settings / gear (generic preferences) ──
-        "preferences-system" | "settings" | "system-preferences" | "gear" | "system-ui"
-        | "preferences-other" | "preferences-system-windows" | "preferences-system-privacy"
-        | "preferences-desktop-peripherals" | "preferences-desktop-accessibility"
+        "preferences-system"
+        | "settings"
+        | "system-preferences"
+        | "gear"
+        | "system-ui"
+        | "preferences-other"
+        | "preferences-system-windows"
+        | "preferences-system-privacy"
+        | "preferences-desktop-peripherals"
+        | "preferences-desktop-accessibility"
         | "preferences-desktop-locale" => 4,
 
         // ── 5: Calculator ──
         "calculator" | "accessories-calculator" => 5,
 
         // ── 6: Text editor / document (page glyph) ──
-        "text-editor" | "accessories-text-editor" | "text-x-generic" | "text-plain"
-        | "text-x-uri" | "text-x-source" | "text-x-markup" | "document-open"
-        | "document-copy" | "document-multiple" | "document-properties"
-        | "application-pdf" | "file-text" => 6,
+        "text-editor"
+        | "accessories-text-editor"
+        | "text-x-generic"
+        | "text-plain"
+        | "text-x-uri"
+        | "text-x-source"
+        | "text-x-markup"
+        | "document-open"
+        | "document-copy"
+        | "document-multiple"
+        | "document-properties"
+        | "application-pdf"
+        | "file-text" => 6,
 
         // ── 7: Music / audio file ──
         "audio-x-generic" | "music" | "multimedia-audio-player" | "file-audio" => 7,
@@ -77,19 +102,29 @@ pub fn icon_id_for_name(name: &str) -> u32 {
         "battery" | "battery-full" | "battery-low" | "battery-critical" => 13,
 
         // ── 14: Notification / bell (also generic info) ──
-        "notification" | "preferences-desktop-notification"
-        | "preferences-desktop-notifications" | "dialog-information" => 14,
+        "notification"
+        | "preferences-desktop-notification"
+        | "preferences-desktop-notifications"
+        | "dialog-information" => 14,
 
         // ── 15: Search / find ──
         "search" | "system-search" | "edit-find" => 15,
 
         // ── 16: Power / shutdown ──
-        "power" | "system-shutdown" | "system-reboot" | "system-suspend"
+        "power"
+        | "system-shutdown"
+        | "system-reboot"
+        | "system-suspend"
         | "preferences-system-power" => 16,
 
         // ── 17: Volume / sound ──
-        "audio-volume-high" | "volume" | "audio-volume" | "audio-volume-change"
-        | "preferences-desktop-sound" | "speaker" | "audio-speakers"
+        "audio-volume-high"
+        | "volume"
+        | "audio-volume"
+        | "audio-volume-change"
+        | "preferences-desktop-sound"
+        | "speaker"
+        | "audio-speakers"
         | "audio-headphones" => 17,
 
         // ── 18: Trash / delete ──
@@ -108,8 +143,12 @@ pub fn icon_id_for_name(name: &str) -> u32 {
         "document-open-recent" => 22,
 
         // ── 23: Network server / wired ──
-        "network-server" | "network-wired" | "network-workgroup" | "network-manager"
-        | "network-monitor" | "preferences-system-network" => 23,
+        "network-server"
+        | "network-wired"
+        | "network-workgroup"
+        | "network-manager"
+        | "network-monitor"
+        | "preferences-system-network" => 23,
 
         // ── 24: Lock / password ──
         "lock" | "dialog-password" => 24,
@@ -131,8 +170,11 @@ pub fn icon_id_for_name(name: &str) -> u32 {
         "window-maximize" | "maximize" => 29,
 
         // ── 30: Wallpaper / picture (also generic image files) ──
-        "preferences-desktop-wallpaper" | "preferences-desktop-theme"
-        | "image-x-generic" | "image-viewer" | "file-image" => 30,
+        "preferences-desktop-wallpaper"
+        | "preferences-desktop-theme"
+        | "image-x-generic"
+        | "image-viewer"
+        | "file-image" => 30,
 
         // ── 31: Display / monitor ──
         "preferences-desktop-display" => 31,
@@ -141,8 +183,7 @@ pub fn icon_id_for_name(name: &str) -> u32 {
         "user-avatar" | "system-users" => 32,
 
         // ── 33: Disk drive ──
-        "drive-harddisk" | "drive-removable" | "drive-removable-media"
-        | "media-eject" => 33,
+        "drive-harddisk" | "drive-removable" | "drive-removable-media" | "media-eject" => 33,
 
         // ── 34: Window close / X ──
         "window-close" | "x" => 34,
@@ -169,8 +210,7 @@ pub fn icon_id_for_name(name: &str) -> u32 {
         "video-x-generic" | "file-video" | "video" | "multimedia-video-player" => 41,
 
         // ── 42: Generic file / document ──
-        "application-x-generic" | "file" | "file-generic" | "unknown"
-        | "text-x-preview" => 42,
+        "application-x-generic" | "file" | "file-generic" | "unknown" | "text-x-preview" => 42,
 
         // ── 43: Navigate back (left arrow) ──
         "go-previous" | "back" | "previous" | "go-back" => 43,
@@ -213,10 +253,19 @@ mod tests {
     /// edit ops to the same id turns this RED.
     #[test]
     fn edit_ops_resolve_to_distinct_ids() {
-        let names = ["edit-cut", "edit-copy", "edit-paste", "edit-undo", "edit-redo"];
+        let names = [
+            "edit-cut",
+            "edit-copy",
+            "edit-paste",
+            "edit-undo",
+            "edit-redo",
+        ];
         let ids: Vec<u32> = names.iter().map(|n| icon_id_for_name(n)).collect();
         for (name, &id) in names.iter().zip(&ids) {
-            assert_ne!(id, 0, "`{name}` must map to a real glyph, not the placeholder");
+            assert_ne!(
+                id, 0,
+                "`{name}` must map to a real glyph, not the placeholder"
+            );
         }
         for i in 0..ids.len() {
             for j in (i + 1)..ids.len() {
@@ -231,7 +280,10 @@ mod tests {
         // must differ from every specific edit op.
         let edit = icon_id_for_name("edit");
         assert_eq!(edit, 26);
-        assert!(!ids.contains(&edit), "specific edit ops must not reuse the pencil id");
+        assert!(
+            !ids.contains(&edit),
+            "specific edit ops must not reuse the pencil id"
+        );
     }
 
     /// `process-stop` (authorization / forbidden action) must resolve to a real
@@ -259,7 +311,11 @@ mod tests {
             "file",
             "folder",
         ] {
-            assert_ne!(icon_id_for_name(name), 0, "file-type name `{name}` must resolve");
+            assert_ne!(
+                icon_id_for_name(name),
+                0,
+                "file-type name `{name}` must resolve"
+            );
         }
     }
 
@@ -281,7 +337,10 @@ mod tests {
             ("go-up", up),
             ("view-refresh", refresh),
         ] {
-            assert_ne!(id, 0, "nav name `{name}` must map to a real glyph, not the placeholder");
+            assert_ne!(
+                id, 0,
+                "nav name `{name}` must map to a real glyph, not the placeholder"
+            );
         }
         let ids = [back, forward, up, refresh];
         for i in 0..ids.len() {
@@ -336,28 +395,68 @@ mod tests {
     fn all_used_names_resolve() {
         const USED: &[&str] = &[
             // context-menu presets
-            "camera", "terminal", "folder", "web-browser", "preferences-system",
-            "edit-paste", "folder-new", "edit-cut", "edit-copy", "package-x-generic",
-            "document-properties", "edit-undo", "edit-redo", "window-minimize",
-            "window-maximize", "edit-delete", "document-open",
+            "camera",
+            "terminal",
+            "folder",
+            "web-browser",
+            "preferences-system",
+            "edit-paste",
+            "folder-new",
+            "edit-cut",
+            "edit-copy",
+            "package-x-generic",
+            "document-properties",
+            "edit-undo",
+            "edit-redo",
+            "window-minimize",
+            "window-maximize",
+            "edit-delete",
+            "document-open",
             // Files sidebar / places / favorites / file picker
-            "folder-home", "user-trash", "document-open-recent", "starred",
-            "system-search", "network-server", "folder-documents", "folder-download",
-            "folder-downloads", "folder-music", "folder-pictures", "folder-videos",
+            "folder-home",
+            "user-trash",
+            "document-open-recent",
+            "starred",
+            "system-search",
+            "network-server",
+            "folder-documents",
+            "folder-download",
+            "folder-downloads",
+            "folder-music",
+            "folder-pictures",
+            "folder-videos",
             "folder-desktop",
             // settings schema categories
-            "preferences-desktop-theme", "preferences-desktop-wallpaper",
-            "preferences-desktop-display", "preferences-system-windows",
-            "preferences-desktop-peripherals", "preferences-system-power",
-            "preferences-desktop-notifications", "preferences-desktop-accessibility",
-            "preferences-system-privacy", "preferences-desktop-sound",
-            "preferences-system-network", "preferences-desktop-locale",
+            "preferences-desktop-theme",
+            "preferences-desktop-wallpaper",
+            "preferences-desktop-display",
+            "preferences-system-windows",
+            "preferences-desktop-peripherals",
+            "preferences-system-power",
+            "preferences-desktop-notifications",
+            "preferences-desktop-accessibility",
+            "preferences-system-privacy",
+            "preferences-desktop-sound",
+            "preferences-system-network",
+            "preferences-desktop-locale",
             "preferences-other",
             // session / status / dialogs / notifications / launcher
-            "power", "lock", "clock", "battery", "volume", "search", "globe",
-            "gear", "warning", "battery-low", "mail", "folder-open",
+            "power",
+            "lock",
+            "clock",
+            "battery",
+            "volume",
+            "search",
+            "globe",
+            "gear",
+            "warning",
+            "battery-low",
+            "mail",
+            "folder-open",
             // window-decoration button glyphs (asset template)
-            "minus", "maximize", "x",
+            "minus",
+            "maximize",
+            "x",
         ];
         for name in USED {
             assert_ne!(

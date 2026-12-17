@@ -63,7 +63,12 @@ fn layer(id: u64, bounds: Rect, opacity: f32) -> FlatNode {
 }
 
 fn full_damage() -> DamageSet {
-    DamageSet::full(TILE, W.div_ceil(TILE), H.div_ceil(TILE), DamageClass::UiPrimitive)
+    DamageSet::full(
+        TILE,
+        W.div_ceil(TILE),
+        H.div_ceil(TILE),
+        DamageClass::UiPrimitive,
+    )
 }
 
 /// A partial-damage set covering the pixel rect `[x0,x1) x [y0,y1)` (tile-aligned
@@ -207,10 +212,7 @@ fn diff_in_damage(a: &FrameBuffer, b: &FrameBuffer, damage: &DamageSet) -> usize
         for x in 0..W {
             let tx = x / TILE;
             let ty = y / TILE;
-            let in_damage = damage
-                .tiles
-                .iter()
-                .any(|t| t.x == tx && t.y == ty);
+            let in_damage = damage.tiles.iter().any(|t| t.x == tx && t.y == ty);
             if !in_damage {
                 continue;
             }

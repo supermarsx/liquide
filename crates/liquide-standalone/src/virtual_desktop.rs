@@ -112,8 +112,8 @@ pub(super) async fn run(card: &Path, guest_socket: Option<&Path>, fps_cap: u32) 
     match (output_error, restore) {
         (None, result) => result,
         (Some(error), Ok(())) => anyhow::bail!("virtual KMS event source failed: {error}"),
-        (Some(error), Err(restore)) => Err(restore.context(format!(
-            "virtual KMS event source failed: {error}"
-        ))),
+        (Some(error), Err(restore)) => {
+            Err(restore.context(format!("virtual KMS event source failed: {error}")))
+        }
     }
 }

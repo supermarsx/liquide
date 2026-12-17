@@ -2,9 +2,7 @@
 #![cfg(test)]
 
 use crate::behavior::KeyInput;
-use crate::date_picker::{
-    day_of_week_first, days_in_month, is_leap, DatePicker, CHANGED_ACTION,
-};
+use crate::date_picker::{CHANGED_ACTION, DatePicker, day_of_week_first, days_in_month, is_leap};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
@@ -74,7 +72,10 @@ fn button_opens_grid() {
     open(&mut g, "dp");
     assert!(as_dp(&g, "dp").is_open());
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    assert!(q.box_of_part(root, "day-15").is_some(), "open: day cells exist");
+    assert!(
+        q.box_of_part(root, "day-15").is_some(),
+        "open: day cells exist"
+    );
 }
 
 /// Clicking a day cell selects that date + closes; emits Changed(YYYY-MM-DD).
@@ -119,10 +120,18 @@ fn day_hit_comes_from_layout_not_constant() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "day-10").expect("day-10 box")
     };
-    assert!(d10.width >= 45.0, "precondition: wide cell (got {})", d10.width);
+    assert!(
+        d10.width >= 45.0,
+        "precondition: wide cell (got {})",
+        d10.width
+    );
     g.left_click(d10.x + d10.width / 2.0, d10.y + d10.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("2026-06-10"), "click in day-10's REAL box -> 10");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("2026-06-10"),
+        "click in day-10's REAL box -> 10"
+    );
 }
 
 /// Clicking the next-month nav advances the displayed month (popup stays open).
@@ -371,5 +380,8 @@ fn open_changes_pixels() {
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
     open(&mut g, "dp");
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(before != after, "the open grid must restyle pixels below the button");
+    assert!(
+        before != after,
+        "the open grid must restyle pixels below the button"
+    );
 }

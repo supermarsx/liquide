@@ -64,8 +64,16 @@ fn render(nodes: &[FlatNode]) -> FrameBuffer {
 #[test]
 fn node_fully_covered_by_later_opaque_rect_is_skipped() {
     // Bottom green fill (id 1) entirely under a later opaque red fill (id 2).
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
-    let cover = solid(2, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 40.0, 40.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
+    let cover = solid(
+        2,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
 
     let fb = render(&[covered, cover]);
 
@@ -92,8 +100,16 @@ fn culling_is_byte_identical_to_removing_the_covered_node() {
     // byte-identical to a scene that simply omits it. This is the cull
     // correctness proof: a wrong cull (or a wrong NON-cull that leaked a pixel)
     // would diverge here.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
-    let cover = solid(2, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 40.0, 40.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
+    let cover = solid(
+        2,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
 
     let with_covered = render(&[covered.clone(), cover.clone()]);
     // Capture the cull BEFORE the next render resets the (thread-local) probe.
@@ -111,8 +127,16 @@ fn culling_is_byte_identical_to_removing_the_covered_node() {
 #[test]
 fn cover_with_exact_matching_bounds_culls() {
     // Cover exactly equal to the covered rect (closed containment) still culls.
-    let covered = solid(1, Color::new(0, 200, 0, 255), Rect::new(10.0, 10.0, 24.0, 24.0));
-    let cover = solid(2, Color::new(10, 20, 30, 255), Rect::new(10.0, 10.0, 24.0, 24.0));
+    let covered = solid(
+        1,
+        Color::new(0, 200, 0, 255),
+        Rect::new(10.0, 10.0, 24.0, 24.0),
+    );
+    let cover = solid(
+        2,
+        Color::new(10, 20, 30, 255),
+        Rect::new(10.0, 10.0, 24.0, 24.0),
+    );
     let _ = render(&[covered, cover]);
     assert!(was_culled(1), "equal-bounds opaque cover should cull");
 }
@@ -122,9 +146,21 @@ fn union_of_two_opaque_rects_culls() {
     // Neither cover alone contains the covered node, but together they tile it
     // completely: left half + right half. The subtraction-based coverage test
     // must recognise the union.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(0.0, 0.0, 40.0, 20.0));
-    let left = solid(2, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 20.0, 20.0));
-    let right = solid(3, Color::new(0, 0, 255, 255), Rect::new(20.0, 0.0, 20.0, 20.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 20.0),
+    );
+    let left = solid(
+        2,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 20.0, 20.0),
+    );
+    let right = solid(
+        3,
+        Color::new(0, 0, 255, 255),
+        Rect::new(20.0, 0.0, 20.0, 20.0),
+    );
     let _ = render(&[covered, left, right]);
     assert!(
         was_culled(1),
@@ -138,8 +174,16 @@ fn union_of_two_opaque_rects_culls() {
 fn semi_transparent_cover_does_not_cull() {
     // A half-alpha red cover SAMPLES what is beneath, so the green below must
     // still be painted — and must be visible through the cover.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
-    let cover = solid(2, Color::new(255, 0, 0, 128), Rect::new(0.0, 0.0, 40.0, 40.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
+    let cover = solid(
+        2,
+        Color::new(255, 0, 0, 128),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
 
     let fb = render(&[covered, cover]);
 
@@ -161,8 +205,16 @@ fn semi_transparent_cover_does_not_cull() {
 fn cover_with_reduced_opacity_does_not_cull() {
     // Same opaque color but the COVER node carries opacity < 1.0 → it samples
     // the backdrop, so it is not an occluder.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
-    let mut cover = solid(2, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 40.0, 40.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
+    let mut cover = solid(
+        2,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
     cover.opacity = 0.5;
 
     let fb = render(&[covered, cover]);
@@ -174,8 +226,16 @@ fn cover_with_reduced_opacity_does_not_cull() {
 #[test]
 fn rounded_cover_does_not_cull() {
     // A rounded opaque cover leaves its corners uncovered → not an occluder.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
-    let mut cover = solid(2, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 40.0, 40.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
+    let mut cover = solid(
+        2,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
     cover.corner_radius = (12.0, 12.0, 12.0, 12.0);
 
     let _ = render(&[covered, cover]);
@@ -188,7 +248,11 @@ fn rounded_cover_does_not_cull() {
 #[test]
 fn glass_cover_does_not_cull() {
     // A Glass node samples/blurs what is beneath it — never an occluder.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
     let cover = node(
         2,
         SceneNodeKind::Glass(GlassParams::default()),
@@ -201,7 +265,11 @@ fn glass_cover_does_not_cull() {
 #[test]
 fn image_cover_does_not_cull() {
     // An Image may have transparent texels / not fill its box → not an occluder.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
     let cover = node(
         2,
         SceneNodeKind::Image {
@@ -220,7 +288,11 @@ fn image_cover_does_not_cull() {
 fn backgroundfill_with_image_layer_does_not_cull() {
     // BackgroundFill that carries an image layer is not a guaranteed opaque
     // solid even if it also has an opaque color.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
     let cover = node(
         2,
         SceneNodeKind::BackgroundFill {
@@ -245,7 +317,11 @@ fn backgroundfill_with_image_layer_does_not_cull() {
 fn opaque_backgroundfill_solid_culls() {
     // The positive control for BackgroundFill: a pure opaque solid (no image)
     // IS an occluder.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
     let cover = node(
         2,
         SceneNodeKind::BackgroundFill {
@@ -272,8 +348,16 @@ fn opaque_backgroundfill_solid_culls() {
 fn partially_covered_node_is_still_painted() {
     // Cover only the top-left quadrant of the covered node. The uncovered part
     // must remain visible → the node must NOT be culled.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(0.0, 0.0, 40.0, 40.0));
-    let cover = solid(2, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 20.0, 20.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
+    let cover = solid(
+        2,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 20.0, 20.0),
+    );
 
     let fb = render(&[covered, cover]);
 
@@ -294,8 +378,16 @@ fn partially_covered_node_is_still_painted() {
 fn earlier_opaque_rect_does_not_cull_a_later_node() {
     // Z-ORDER MATTERS: an opaque rect painted BEFORE (below) a node cannot
     // occlude it. The later node is on top and must always paint.
-    let cover_below = solid(1, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 40.0, 40.0));
-    let on_top = solid(2, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
+    let cover_below = solid(
+        1,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
+    let on_top = solid(
+        2,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
 
     let fb = render(&[cover_below, on_top]);
 
@@ -303,11 +395,7 @@ fn earlier_opaque_rect_does_not_cull_a_later_node() {
         !was_culled(2),
         "a node on TOP of an opaque rect must never be culled by it"
     );
-    assert_eq!(
-        fb.get_pixel(12, 12).g,
-        255,
-        "the top node must be visible"
-    );
+    assert_eq!(fb.get_pixel(12, 12).g, 255, "the top node must be visible");
 }
 
 // ── Blend-mode state correctness ─────────────────────────────────────────
@@ -317,7 +405,11 @@ fn cover_under_non_srcover_blend_layer_does_not_cull() {
     // A RenderLayer sets a non-SrcOver blend mode for subsequent nodes, so the
     // following opaque-colored rect composites with the backdrop instead of
     // replacing it → it is NOT an occluder.
-    let covered = solid(1, Color::new(0, 255, 0, 255), Rect::new(8.0, 8.0, 20.0, 20.0));
+    let covered = solid(
+        1,
+        Color::new(0, 255, 0, 255),
+        Rect::new(8.0, 8.0, 20.0, 20.0),
+    );
     let layer = node(
         2,
         SceneNodeKind::RenderLayer {
@@ -326,7 +418,11 @@ fn cover_under_non_srcover_blend_layer_does_not_cull() {
         },
         Rect::new(0.0, 0.0, 0.0, 0.0),
     );
-    let cover = solid(3, Color::new(255, 0, 0, 255), Rect::new(0.0, 0.0, 40.0, 40.0));
+    let cover = solid(
+        3,
+        Color::new(255, 0, 0, 255),
+        Rect::new(0.0, 0.0, 40.0, 40.0),
+    );
 
     let _ = render(&[covered, layer, cover]);
     assert!(

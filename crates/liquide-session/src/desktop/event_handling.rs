@@ -635,32 +635,188 @@ fn key_to_str(key: KeyCode, shift: bool) -> Option<&'static str> {
         KeyCode::Home => "Home",
         KeyCode::End => "End",
         KeyCode::Space => " ",
-        KeyCode::A => if shift { "A" } else { "a" },
-        KeyCode::B => if shift { "B" } else { "b" },
-        KeyCode::C => if shift { "C" } else { "c" },
-        KeyCode::D => if shift { "D" } else { "d" },
-        KeyCode::E => if shift { "E" } else { "e" },
-        KeyCode::F => if shift { "F" } else { "f" },
-        KeyCode::G => if shift { "G" } else { "g" },
-        KeyCode::H => if shift { "H" } else { "h" },
-        KeyCode::I => if shift { "I" } else { "i" },
-        KeyCode::J => if shift { "J" } else { "j" },
-        KeyCode::K => if shift { "K" } else { "k" },
-        KeyCode::L => if shift { "L" } else { "l" },
-        KeyCode::M => if shift { "M" } else { "m" },
-        KeyCode::N => if shift { "N" } else { "n" },
-        KeyCode::O => if shift { "O" } else { "o" },
-        KeyCode::P => if shift { "P" } else { "p" },
-        KeyCode::Q => if shift { "Q" } else { "q" },
-        KeyCode::R => if shift { "R" } else { "r" },
-        KeyCode::S => if shift { "S" } else { "s" },
-        KeyCode::T => if shift { "T" } else { "t" },
-        KeyCode::U => if shift { "U" } else { "u" },
-        KeyCode::V => if shift { "V" } else { "v" },
-        KeyCode::W => if shift { "W" } else { "w" },
-        KeyCode::X => if shift { "X" } else { "x" },
-        KeyCode::Y => if shift { "Y" } else { "y" },
-        KeyCode::Z => if shift { "Z" } else { "z" },
+        KeyCode::A => {
+            if shift {
+                "A"
+            } else {
+                "a"
+            }
+        }
+        KeyCode::B => {
+            if shift {
+                "B"
+            } else {
+                "b"
+            }
+        }
+        KeyCode::C => {
+            if shift {
+                "C"
+            } else {
+                "c"
+            }
+        }
+        KeyCode::D => {
+            if shift {
+                "D"
+            } else {
+                "d"
+            }
+        }
+        KeyCode::E => {
+            if shift {
+                "E"
+            } else {
+                "e"
+            }
+        }
+        KeyCode::F => {
+            if shift {
+                "F"
+            } else {
+                "f"
+            }
+        }
+        KeyCode::G => {
+            if shift {
+                "G"
+            } else {
+                "g"
+            }
+        }
+        KeyCode::H => {
+            if shift {
+                "H"
+            } else {
+                "h"
+            }
+        }
+        KeyCode::I => {
+            if shift {
+                "I"
+            } else {
+                "i"
+            }
+        }
+        KeyCode::J => {
+            if shift {
+                "J"
+            } else {
+                "j"
+            }
+        }
+        KeyCode::K => {
+            if shift {
+                "K"
+            } else {
+                "k"
+            }
+        }
+        KeyCode::L => {
+            if shift {
+                "L"
+            } else {
+                "l"
+            }
+        }
+        KeyCode::M => {
+            if shift {
+                "M"
+            } else {
+                "m"
+            }
+        }
+        KeyCode::N => {
+            if shift {
+                "N"
+            } else {
+                "n"
+            }
+        }
+        KeyCode::O => {
+            if shift {
+                "O"
+            } else {
+                "o"
+            }
+        }
+        KeyCode::P => {
+            if shift {
+                "P"
+            } else {
+                "p"
+            }
+        }
+        KeyCode::Q => {
+            if shift {
+                "Q"
+            } else {
+                "q"
+            }
+        }
+        KeyCode::R => {
+            if shift {
+                "R"
+            } else {
+                "r"
+            }
+        }
+        KeyCode::S => {
+            if shift {
+                "S"
+            } else {
+                "s"
+            }
+        }
+        KeyCode::T => {
+            if shift {
+                "T"
+            } else {
+                "t"
+            }
+        }
+        KeyCode::U => {
+            if shift {
+                "U"
+            } else {
+                "u"
+            }
+        }
+        KeyCode::V => {
+            if shift {
+                "V"
+            } else {
+                "v"
+            }
+        }
+        KeyCode::W => {
+            if shift {
+                "W"
+            } else {
+                "w"
+            }
+        }
+        KeyCode::X => {
+            if shift {
+                "X"
+            } else {
+                "x"
+            }
+        }
+        KeyCode::Y => {
+            if shift {
+                "Y"
+            } else {
+                "y"
+            }
+        }
+        KeyCode::Z => {
+            if shift {
+                "Z"
+            } else {
+                "z"
+            }
+        }
         _ => return None,
     })
 }
@@ -735,12 +891,24 @@ mod dpi_tests {
         set_dpi_scale(20, 2.0);
         let scaled = scale_touch_event_to_logical(
             20,
-            &TouchEvent::new(TouchPhase::Begin, TouchPoint::new(7, 200.0, 200.0, 0.5), 1234),
+            &TouchEvent::new(
+                TouchPhase::Begin,
+                TouchPoint::new(7, 200.0, 200.0, 0.5),
+                1234,
+            ),
         );
         assert_eq!(scaled.phase, TouchPhase::Begin);
         assert_eq!(scaled.point.id, 7);
-        assert!((scaled.point.x - 100.0).abs() < 1e-3, "x: {}", scaled.point.x);
-        assert!((scaled.point.y - 100.0).abs() < 1e-3, "y: {}", scaled.point.y);
+        assert!(
+            (scaled.point.x - 100.0).abs() < 1e-3,
+            "x: {}",
+            scaled.point.x
+        );
+        assert!(
+            (scaled.point.y - 100.0).abs() < 1e-3,
+            "y: {}",
+            scaled.point.y
+        );
         assert!((scaled.point.pressure - 0.5).abs() < 1e-3);
         assert_eq!(scaled.timestamp_us, 1234);
     }
@@ -879,9 +1047,7 @@ mod devtools_jank_tests {
 
         // Helper: render the panel template and return (element-tag multiset,
         // all text content joined).
-        fn snapshot_template(
-            desktop: &DesktopCompositor,
-        ) -> (BTreeMap<String, usize>, String) {
+        fn snapshot_template(desktop: &DesktopCompositor) -> (BTreeMap<String, usize>, String) {
             let panel = desktop.dt.devtools.as_ref().unwrap();
             let doc = desktop.shell.document();
             let layout = desktop.shell.layout_tree().unwrap();
@@ -966,7 +1132,10 @@ mod devtools_jank_tests {
             text_b.contains("250") && text_b.contains("30.0"),
             "snapshot B's NEW frame/FPS must be reflected (live state → scene)"
         );
-        assert_ne!(text_a, text_b, "the snapshot bump must change rendered text");
+        assert_ne!(
+            text_a, text_b,
+            "the snapshot bump must change rendered text"
+        );
 
         // (b) The ELEMENT structure must be stable — only text content changed.
         // A snapshot bump that added/removed elements (structural relayout) fails.
@@ -979,7 +1148,6 @@ mod devtools_jank_tests {
     }
 }
 
-
 #[cfg(test)]
 mod native_input_correction_tests {
     use super::*;
@@ -990,16 +1158,19 @@ mod native_input_correction_tests {
     fn native_input_repairs_lost_grab_without_dispatching_a_drop() {
         let mut desktop = DesktopCompositor::new(1024, 768);
         desktop.loading = false;
-        let window = desktop.shell.open_window(
-            "input test",
-            Rect::new(200.0, 100.0, 300.0, 200.0),
-        );
+        let window = desktop
+            .shell
+            .open_window("input test", Rect::new(200.0, 100.0, 300.0, 200.0));
         desktop.handle_event(&PlatformEvent::ButtonHeldCorrection {
             button: MouseButton::Left,
             held: true,
         });
         assert!(desktop.input_state.is_button_pressed(MouseButton::Left));
-        assert!(desktop.shell.begin_move_drag(window, Point::new(210.0, 105.0)));
+        assert!(
+            desktop
+                .shell
+                .begin_move_drag(window, Point::new(210.0, 105.0))
+        );
         assert!(desktop.handle_event(&PlatformEvent::ButtonHeldCorrection {
             button: MouseButton::Left,
             held: false,

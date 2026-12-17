@@ -122,7 +122,11 @@ mod tests {
         let content = view.content_view(80, 24);
         assert_eq!(content.kind, ContentKind::Terminal);
         // A grid view has one row per terminal line — far more than a Label.
-        assert!(content.rows.len() >= 2, "expected full grid, got {}", content.rows.len());
+        assert!(
+            content.rows.len() >= 2,
+            "expected full grid, got {}",
+            content.rows.len()
+        );
         assert!(content.cursor.is_some());
     }
 
@@ -142,7 +146,10 @@ mod tests {
             .map(|r| r.text.as_str())
             .collect::<Vec<_>>()
             .join("");
-        assert!(joined.contains("echo"), "typed text not visible in grid: {joined:?}");
+        assert!(
+            joined.contains("echo"),
+            "typed text not visible in grid: {joined:?}"
+        );
     }
 
     #[test]

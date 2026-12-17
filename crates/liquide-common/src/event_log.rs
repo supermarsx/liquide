@@ -237,7 +237,10 @@ impl EventRecord {
         }
 
         let timestamp_us = fields[0].parse::<u64>().map_err(|e| {
-            crate::LiquideError::Serialization(format!("invalid event timestamp {:?}: {e}", fields[0]))
+            crate::LiquideError::Serialization(format!(
+                "invalid event timestamp {:?}: {e}",
+                fields[0]
+            ))
         })?;
         let level = EventLevel::from_str(fields[1]).ok_or_else(|| {
             crate::LiquideError::Serialization(format!("unknown event level {:?}", fields[1]))

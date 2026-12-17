@@ -136,7 +136,8 @@ fn window_decorations_paints_titlebar_and_buttons() {
         "window control buttons did not paint: {} changed / {} non-bg pixels in \
          the top-right button cluster (threshold 1000 each). Expected the \
          close/maximize/minimize DecorationButtons to paint.",
-        btns.differing_pixels, btns_content
+        btns.differing_pixels,
+        btns_content
     );
 
     // Pin the decorated-window frame so future regressions are caught.

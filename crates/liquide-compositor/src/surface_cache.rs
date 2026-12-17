@@ -390,7 +390,10 @@ impl SurfaceCache {
             .collect();
         // Sort by last_used_frame ascending (LRU first). Tie-break on the owner's
         // ordinal so eviction is deterministic regardless of HashMap iteration.
-        candidates.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| owner_ord(a.0).cmp(&owner_ord(b.0))));
+        candidates.sort_by(|a, b| {
+            a.1.cmp(&b.1)
+                .then_with(|| owner_ord(a.0).cmp(&owner_ord(b.0)))
+        });
 
         for (owner, _) in candidates {
             if self.total_bytes <= self.budget_bytes {
@@ -490,7 +493,11 @@ mod tests {
     fn get_missing_owner_is_miss() {
         let mut cache = SurfaceCache::with_budget_bytes(64 * 1024 * 1024);
         cache.begin_frame();
-        assert!(cache.get(SurfaceOwner::Window(99), key(1, (10, 10))).is_none());
+        assert!(
+            cache
+                .get(SurfaceOwner::Window(99), key(1, (10, 10)))
+                .is_none()
+        );
         assert_eq!(cache.stats().misses, 1);
     }
 
@@ -500,7 +507,11 @@ mod tests {
     fn content_sig_change_invalidates_surface() {
         let mut cache = SurfaceCache::with_budget_bytes(64 * 1024 * 1024);
         cache.begin_frame();
-        cache.insert(SurfaceOwner::Window(1), key(0x1111, (100, 80)), surface(100, 80, 1));
+        cache.insert(
+            SurfaceOwner::Window(1),
+            key(0x1111, (100, 80)),
+            surface(100, 80, 1),
+        );
 
         // Same owner, same size/dpi, DIFFERENT content_sig ⇒ stale ⇒ miss.
         let stale = cache.get(SurfaceOwner::Window(1), key(0x2222, (100, 80)));
@@ -514,20 +525,39 @@ mod tests {
     fn size_change_allocates_new_and_evicts_old() {
         let mut cache = SurfaceCache::with_budget_bytes(64 * 1024 * 1024);
         cache.begin_frame();
-        cache.insert(SurfaceOwner::Window(1), key(0x1111, (100, 80)), surface(100, 80, 1));
+        cache.insert(
+            SurfaceOwner::Window(1),
+            key(0x1111, (100, 80)),
+            surface(100, 80, 1),
+        );
         let bytes_before = cache.total_bytes();
         assert_eq!(bytes_before, 100 * 80 * 4);
 
         // Resize: new size in key ⇒ miss.
         let new_key = key(0x1111, (200, 80));
-        assert!(cache.get(SurfaceOwner::Window(1), new_key).is_none(), "resize must MISS");
+        assert!(
+            cache.get(SurfaceOwner::Window(1), new_key).is_none(),
+            "resize must MISS"
+        );
 
         // E3 re-rasters and re-inserts at the new size; old surface dropped.
         cache.insert(SurfaceOwner::Window(1), new_key, surface(200, 80, 2));
-        assert_eq!(cache.len(), 1, "still one owner, old surface replaced not duplicated");
-        assert_eq!(cache.total_bytes(), 200 * 80 * 4, "bytes reflect the NEW size only");
+        assert_eq!(
+            cache.len(),
+            1,
+            "still one owner, old surface replaced not duplicated"
+        );
+        assert_eq!(
+            cache.total_bytes(),
+            200 * 80 * 4,
+            "bytes reflect the NEW size only"
+        );
         // Old buffer's memory was reclaimed to the pool.
-        assert_eq!(cache.stats().pooled, 1, "old surface returned to pool, no leak");
+        assert_eq!(
+            cache.stats().pooled,
+            1,
+            "old surface returned to pool, no leak"
+        );
     }
 
     // ── DPI change ⇒ MISS ────────────────────────────────────────────────────
@@ -540,7 +570,10 @@ mod tests {
         cache.insert(SurfaceOwner::Window(1), k1, surface(100, 80, 1));
 
         let k2 = SurfaceKey::opaque(0x1111, (100, 80), 2.0); // DPI bump only
-        assert!(cache.get(SurfaceOwner::Window(1), k2).is_none(), "DPI change must MISS");
+        assert!(
+            cache.get(SurfaceOwner::Window(1), k2).is_none(),
+            "DPI change must MISS"
+        );
     }
 
     // ── MOVE keeps the key ⇒ HIT, zero re-raster ─────────────────────────────
@@ -558,7 +591,10 @@ mod tests {
         // Next frame: window moved (only x/y changed) — same key.
         cache.begin_frame();
         let hit = cache.get(SurfaceOwner::Window(1), k);
-        assert!(hit.is_some(), "a move (same key) must HIT — reuse + reblit at new pos");
+        assert!(
+            hit.is_some(),
+            "a move (same key) must HIT — reuse + reblit at new pos"
+        );
         // No re-raster occurred: the only insert was the original one.
         assert_eq!(cache.stats().hits, 1);
         assert_eq!(cache.len(), 1);
@@ -576,10 +612,16 @@ mod tests {
 
         // Own content unchanged, but the backdrop crc changed ⇒ stale ⇒ miss.
         let g2 = SurfaceKey::glass(0x1111, (100, 80), 1.0, 0xBBBB);
-        assert!(cache.get(SurfaceOwner::Layer(1), g2).is_none(), "backdrop change must MISS");
+        assert!(
+            cache.get(SurfaceOwner::Layer(1), g2).is_none(),
+            "backdrop change must MISS"
+        );
 
         // Identical backdrop ⇒ hit (blit, no re-blur).
-        assert!(cache.get(SurfaceOwner::Layer(1), g1).is_some(), "same backdrop must HIT");
+        assert!(
+            cache.get(SurfaceOwner::Layer(1), g1).is_some(),
+            "same backdrop must HIT"
+        );
     }
 
     // ── LRU eviction: least-recently-used dropped first, budget bounded ───────
@@ -591,27 +633,49 @@ mod tests {
         let mut cache = SurfaceCache::with_budget_bytes(2 * one);
 
         cache.begin_frame(); // frame 1
-        cache.insert(SurfaceOwner::Window(1), key(1, (100, 80)), surface(100, 80, 1));
+        cache.insert(
+            SurfaceOwner::Window(1),
+            key(1, (100, 80)),
+            surface(100, 80, 1),
+        );
         cache.end_frame();
 
         cache.begin_frame(); // frame 2
-        cache.insert(SurfaceOwner::Window(2), key(2, (100, 80)), surface(100, 80, 2));
+        cache.insert(
+            SurfaceOwner::Window(2),
+            key(2, (100, 80)),
+            surface(100, 80, 2),
+        );
         cache.end_frame();
         assert_eq!(cache.len(), 2, "two surfaces fit the budget");
         assert!(cache.total_bytes() <= cache.budget_bytes());
 
         cache.begin_frame(); // frame 3
         // Touch W2 so it is the more-recently-used of the two old surfaces.
-        assert!(cache.get(SurfaceOwner::Window(2), key(2, (100, 80))).is_some());
+        assert!(
+            cache
+                .get(SurfaceOwner::Window(2), key(2, (100, 80)))
+                .is_some()
+        );
         // Insert a third surface — now over budget.
-        cache.insert(SurfaceOwner::Window(3), key(3, (100, 80)), surface(100, 80, 3));
+        cache.insert(
+            SurfaceOwner::Window(3),
+            key(3, (100, 80)),
+            surface(100, 80, 3),
+        );
         cache.end_frame();
 
         // W1 (oldest, not touched this frame) is evicted; W2 + W3 survive.
-        assert!(!cache.contains(SurfaceOwner::Window(1)), "LRU victim W1 evicted");
+        assert!(
+            !cache.contains(SurfaceOwner::Window(1)),
+            "LRU victim W1 evicted"
+        );
         assert!(cache.contains(SurfaceOwner::Window(2)));
         assert!(cache.contains(SurfaceOwner::Window(3)));
-        assert!(cache.total_bytes() <= cache.budget_bytes(), "budget respected");
+        assert!(
+            cache.total_bytes() <= cache.budget_bytes(),
+            "budget respected"
+        );
         assert!(cache.stats().evictions >= 1);
     }
 
@@ -625,7 +689,11 @@ mod tests {
         let mut cache = SurfaceCache::with_budget_bytes(2 * one);
 
         cache.begin_frame(); // frame 1: seed an OLD offscreen surface
-        cache.insert(SurfaceOwner::Window(1), key(1, (100, 80)), surface(100, 80, 1));
+        cache.insert(
+            SurfaceOwner::Window(1),
+            key(1, (100, 80)),
+            surface(100, 80, 1),
+        );
         cache.end_frame();
 
         cache.begin_frame(); // frame 2
@@ -633,16 +701,30 @@ mod tests {
         let live_key = key(1, (100, 80));
         assert!(cache.get(SurfaceOwner::Window(1), live_key).is_some());
         // Add two more live surfaces → 3 surfaces, way over the 2-surface budget.
-        cache.insert(SurfaceOwner::Window(2), key(2, (100, 80)), surface(100, 80, 2));
-        cache.insert(SurfaceOwner::Window(3), key(3, (100, 80)), surface(100, 80, 3));
+        cache.insert(
+            SurfaceOwner::Window(2),
+            key(2, (100, 80)),
+            surface(100, 80, 2),
+        );
+        cache.insert(
+            SurfaceOwner::Window(3),
+            key(3, (100, 80)),
+            surface(100, 80, 3),
+        );
         cache.end_frame();
 
         // All three were composited this frame → none may be evicted, even
         // though we are over budget (correctness over budget for live pixels).
-        assert!(cache.contains(SurfaceOwner::Window(1)), "live W1 must survive eviction");
+        assert!(
+            cache.contains(SurfaceOwner::Window(1)),
+            "live W1 must survive eviction"
+        );
         assert!(cache.contains(SurfaceOwner::Window(2)));
         assert!(cache.contains(SurfaceOwner::Window(3)));
-        assert!(cache.total_bytes() > cache.budget_bytes(), "over budget but no live drop");
+        assert!(
+            cache.total_bytes() > cache.budget_bytes(),
+            "over budget but no live drop"
+        );
     }
 
     #[test]
@@ -652,21 +734,40 @@ mod tests {
 
         // Seed two offscreen surfaces over two frames (W1 older than W2).
         cache.begin_frame();
-        cache.insert(SurfaceOwner::Window(1), key(1, (100, 80)), surface(100, 80, 1));
+        cache.insert(
+            SurfaceOwner::Window(1),
+            key(1, (100, 80)),
+            surface(100, 80, 1),
+        );
         cache.end_frame();
         cache.begin_frame();
-        cache.insert(SurfaceOwner::Window(2), key(2, (100, 80)), surface(100, 80, 2));
+        cache.insert(
+            SurfaceOwner::Window(2),
+            key(2, (100, 80)),
+            surface(100, 80, 2),
+        );
         cache.end_frame();
 
         cache.begin_frame(); // frame 3
         // Composite ONLY W2 (it is live/onscreen); W1 stays offscreen (untouched).
-        assert!(cache.get(SurfaceOwner::Window(2), key(2, (100, 80))).is_some());
+        assert!(
+            cache
+                .get(SurfaceOwner::Window(2), key(2, (100, 80)))
+                .is_some()
+        );
         // A new live surface pushes us over budget.
-        cache.insert(SurfaceOwner::Window(3), key(3, (100, 80)), surface(100, 80, 3));
+        cache.insert(
+            SurfaceOwner::Window(3),
+            key(3, (100, 80)),
+            surface(100, 80, 3),
+        );
         cache.end_frame();
 
         // Offscreen W1 evicted first; live W2 + W3 survive.
-        assert!(!cache.contains(SurfaceOwner::Window(1)), "offscreen W1 evicted");
+        assert!(
+            !cache.contains(SurfaceOwner::Window(1)),
+            "offscreen W1 evicted"
+        );
         assert!(cache.contains(SurfaceOwner::Window(2)), "live W2 protected");
         assert!(cache.contains(SurfaceOwner::Window(3)));
     }
@@ -679,10 +780,18 @@ mod tests {
         let mut cache = SurfaceCache::with_budget_bytes(2 * one);
 
         cache.begin_frame();
-        cache.insert(SurfaceOwner::Window(1), key(1, (100, 80)), surface(100, 80, 1));
+        cache.insert(
+            SurfaceOwner::Window(1),
+            key(1, (100, 80)),
+            surface(100, 80, 1),
+        );
         cache.end_frame();
         cache.begin_frame();
-        cache.insert(SurfaceOwner::Window(2), key(2, (100, 80)), surface(100, 80, 2));
+        cache.insert(
+            SurfaceOwner::Window(2),
+            key(2, (100, 80)),
+            surface(100, 80, 2),
+        );
         cache.end_frame();
 
         let pooled_before = cache.stats().pooled;
@@ -690,23 +799,39 @@ mod tests {
 
         cache.begin_frame();
         // Force eviction of W1 by inserting a third live surface over budget.
-        cache.insert(SurfaceOwner::Window(3), key(3, (100, 80)), surface(100, 80, 3));
+        cache.insert(
+            SurfaceOwner::Window(3),
+            key(3, (100, 80)),
+            surface(100, 80, 3),
+        );
         cache.end_frame();
         assert!(!cache.contains(SurfaceOwner::Window(1)));
-        assert_eq!(cache.stats().pooled, pooled_before + 1, "evicted W1 buffer pooled");
+        assert_eq!(
+            cache.stats().pooled,
+            pooled_before + 1,
+            "evicted W1 buffer pooled"
+        );
 
         // The pooled memory is reused by a same-size acquire (proves no leak +
         // real recycle, not just a drop).
         let fb = cache.pool_mut().acquire(100, 80, PixelFormat::Bgra8);
         assert_eq!(fb.pixels().len(), one);
-        assert_eq!(cache.pool_mut().reuses(), reuses_before + 1, "pool recycled the buffer");
+        assert_eq!(
+            cache.pool_mut().reuses(),
+            reuses_before + 1,
+            "pool recycled the buffer"
+        );
     }
 
     #[test]
     fn invalidate_drops_and_reclaims() {
         let mut cache = SurfaceCache::with_budget_bytes(64 * 1024 * 1024);
         cache.begin_frame();
-        cache.insert(SurfaceOwner::Window(1), key(1, (100, 80)), surface(100, 80, 1));
+        cache.insert(
+            SurfaceOwner::Window(1),
+            key(1, (100, 80)),
+            surface(100, 80, 1),
+        );
         assert_eq!(cache.total_bytes(), 100 * 80 * 4);
 
         cache.invalidate(SurfaceOwner::Window(1));
@@ -727,7 +852,10 @@ mod tests {
         cache.insert(SurfaceOwner::Window(1), key(1, (10, 10)), s);
         cache.invalidate(SurfaceOwner::Window(1));
         assert_eq!(cache.stats().pooled, 0, "shared buffer not pooled");
-        assert!(!cache.contains(SurfaceOwner::Window(1)), "still removed from store");
+        assert!(
+            !cache.contains(SurfaceOwner::Window(1)),
+            "still removed from store"
+        );
     }
 
     // ── idle frame: every owner reused, nothing inserted ─────────────────────

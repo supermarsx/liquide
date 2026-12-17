@@ -59,11 +59,7 @@ pub fn yuv_to_rgb(y: u8, u: u8, v: u8) -> (u8, u8, u8) {
     let r = yf + 1.596_027 * vf;
     let g = yf - 0.391_762 * uf - 0.812_968 * vf;
     let b = yf + 2.017_232 * uf;
-    (
-        clamp_u8(r),
-        clamp_u8(g),
-        clamp_u8(b),
-    )
+    (clamp_u8(r), clamp_u8(g), clamp_u8(b))
 }
 
 #[inline]
@@ -155,7 +151,10 @@ mod tests {
         let (r, g, b) = yuv_to_rgb(16, 128, 128);
         assert_eq!((r, g, b), (0, 0, 0), "limited-range black");
         let (r, g, b) = yuv_to_rgb(235, 128, 128);
-        assert!(r >= 254 && g >= 254 && b >= 254, "limited-range white: {r},{g},{b}");
+        assert!(
+            r >= 254 && g >= 254 && b >= 254,
+            "limited-range white: {r},{g},{b}"
+        );
     }
 
     #[test]

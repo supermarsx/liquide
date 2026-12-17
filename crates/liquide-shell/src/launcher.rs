@@ -910,7 +910,6 @@ impl Launcher {
     pub fn config(&self) -> &LauncherConfig {
         &self.config
     }
-
 }
 
 // ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::tag_input::{TagInput, CHANGED_ACTION};
+use crate::tag_input::{CHANGED_ACTION, TagInput};
 
 const W: u32 = 420;
 const H: u32 = 120;
@@ -58,7 +58,10 @@ fn backspace_at_start_removes_last_tag() {
     let a = g.key(KeyInput::new(keys::BACKSPACE, 0));
     assert_eq!(a.len(), 1);
     assert_eq!(a[0].payload.as_deref(), Some("a,b"));
-    assert_eq!(as_tags(&g, "ti").tags(), &["a".to_string(), "b".to_string()]);
+    assert_eq!(
+        as_tags(&g, "ti").tags(),
+        &["a".to_string(), "b".to_string()]
+    );
 }
 
 /// Backspace mid-buffer edits the buffer, does NOT remove a token.
@@ -73,7 +76,11 @@ fn backspace_mid_buffer_edits_text_not_tags() {
 
     g.key(KeyInput::new(keys::BACKSPACE, 0));
     assert_eq!(as_tags(&g, "ti").buffer(), "x");
-    assert_eq!(as_tags(&g, "ti").tags(), &["keep".to_string()], "token untouched");
+    assert_eq!(
+        as_tags(&g, "ti").tags(),
+        &["keep".to_string()],
+        "token untouched"
+    );
 }
 
 /// NO-FAKE-GREEN tooth: clicking a token's × box removes THAT token; the hit is
@@ -109,7 +116,10 @@ fn remove_x_hits_the_laid_out_box() {
 #[test]
 fn label_click_does_not_remove() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
-    g.mount("ti", Box::new(TagInput::new("…").with_tags(["alpha", "beta"])));
+    g.mount(
+        "ti",
+        Box::new(TagInput::new("…").with_tags(["alpha", "beta"])),
+    );
     g.relayout();
     let root = g.host.root_of("ti").unwrap();
     let label0 = {
@@ -134,7 +144,11 @@ fn duplicate_tag_rejected() {
     g.host.set_focus(Some("ti"), &mut g.doc, &mut g.dispatcher);
     type_str(&mut g, "dup");
     g.key(KeyInput::new(keys::ENTER, 0));
-    assert_eq!(as_tags(&g, "ti").tags(), &["dup".to_string()], "no duplicate added");
+    assert_eq!(
+        as_tags(&g, "ti").tags(),
+        &["dup".to_string()],
+        "no duplicate added"
+    );
 }
 
 /// A new token actually paints (token box exists in layout after add).
@@ -154,8 +168,13 @@ fn added_token_lays_out_a_box() {
     g.key(KeyInput::new(keys::ENTER, 0));
     g.relayout();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    let b = q.box_of_part(root, "token-0").expect("token-0 box after add");
-    assert!(b.width > 0.0 && b.height > 0.0, "added token has a real box");
+    let b = q
+        .box_of_part(root, "token-0")
+        .expect("token-0 box after add");
+    assert!(
+        b.width > 0.0 && b.height > 0.0,
+        "added token has a real box"
+    );
 }
 
 /// Disabled tag-input swallows keys + clicks.
@@ -179,7 +198,8 @@ fn part_sum(g: &mut Gallery, id: &str, part: &str) -> u64 {
     let root = g.host.root_of(id).unwrap();
     let r = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(root, part).unwrap_or_else(|| panic!("part {part}"))
+        q.box_of_part(root, part)
+            .unwrap_or_else(|| panic!("part {part}"))
     };
     let fb = g.rasterize();
     let mut acc = 0u64;
@@ -233,11 +253,19 @@ fn chip_remove_x_paints() {
     };
     assert!(rm.width > 0.0 && rm.height > 0.0, "× box lays out");
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (rm.x + rm.width / 2.0) as u32, (rm.y + rm.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (rm.x + rm.width / 2.0) as u32,
+        (rm.y + rm.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "the chip × box must paint (alpha {})", px.a);
     // The chip itself is the accent (blue) fill; the × inset is darker — so the ×
     // center pixel must differ from the chip's bare label area.
-    let chip_px = Gallery::pixel(&fb, (chip.x + 3.0) as u32, (chip.y + chip.height / 2.0) as u32);
+    let chip_px = Gallery::pixel(
+        &fb,
+        (chip.x + 3.0) as u32,
+        (chip.y + chip.height / 2.0) as u32,
+    );
     assert!(
         px != chip_px,
         "the × inset paints distinctly from the chip body (× {px:?} chip {chip_px:?})"
@@ -274,7 +302,10 @@ fn remove_x_hover_restyles_pixels() {
 fn disabled_dims_pixels() {
     let mk = |dis: bool| {
         let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
-        g.mount("ti", Box::new(TagInput::new("…").with_tags(["one"]).disabled(dis)));
+        g.mount(
+            "ti",
+            Box::new(TagInput::new("…").with_tags(["one"]).disabled(dis)),
+        );
         g.relayout();
         let root = g.host.root_of("ti").unwrap();
         let chip = {
@@ -282,7 +313,11 @@ fn disabled_dims_pixels() {
             q.box_of_part(root, "token-0").unwrap()
         };
         let fb = g.rasterize();
-        Gallery::pixel(&fb, (chip.x + chip.width / 2.0) as u32, (chip.y + chip.height / 2.0) as u32)
+        Gallery::pixel(
+            &fb,
+            (chip.x + chip.width / 2.0) as u32,
+            (chip.y + chip.height / 2.0) as u32,
+        )
     };
     let enabled = mk(false);
     let disabled = mk(true);

@@ -171,7 +171,10 @@ pub fn layout_positioned<TM: TextMeasurer + ?Sized, IM: ImageMeasurer + ?Sized>(
             (None, Some(left), Some(right)) => Some(cb.width - left - right),
             _ => None,
         };
-        let layout_w = shrink_to_fit_w.or(stretched_width).unwrap_or(cb.width).max(0.0);
+        let layout_w = shrink_to_fit_w
+            .or(stretched_width)
+            .unwrap_or(cb.width)
+            .max(0.0);
         let layout = if style.is_flex_container() && !is_sticky {
             crate::flex::layout_flex::<TM, IM>
         } else if style.is_grid_container() && !is_sticky {

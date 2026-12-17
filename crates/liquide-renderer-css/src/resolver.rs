@@ -636,7 +636,11 @@ mod tests {
             StyleResolver::new(engine).with_context(ResolveContext::from_viewport(900.0, 600.0));
         let svh = resolver.resolve("a", &[], &[], None).unwrap();
         let lvh = resolver.resolve("b", &[], &[], None).unwrap();
-        assert_eq!(svh.height, Some(600.0), "100svh of 600px (raw would be 100)");
+        assert_eq!(
+            svh.height,
+            Some(600.0),
+            "100svh of 600px (raw would be 100)"
+        );
         assert_eq!(lvh.height, Some(300.0), "50lvh of 600px (raw would be 50)");
     }
 

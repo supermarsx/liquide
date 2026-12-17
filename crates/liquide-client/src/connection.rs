@@ -13,8 +13,8 @@ use tokio_rustls::client::TlsStream;
 
 use liquide_protocol::messages::common::DisplayInfo;
 use liquide_protocol::messages::control::{
-    build_resume_token, CapabilitiesMsg, ClientHello, LoginFailure, LoginPrompt, LoginResponse,
-    LoginSuccess, ServerHello,
+    CapabilitiesMsg, ClientHello, LoginFailure, LoginPrompt, LoginResponse, LoginSuccess,
+    ServerHello, build_resume_token,
 };
 use liquide_protocol::version;
 

@@ -157,8 +157,9 @@ pub fn tile_to_lat_lon(tile: TileCoord) -> LatLon {
     let n = tiles_per_axis(tile.z);
     let lon = tile.x / n * 360.0 - 180.0;
     // lat = atan(sinh(PI * (1 - 2*y/n)))
-    let lat_rad =
-        (std::f64::consts::PI * (1.0 - 2.0 * tile.y / n)).sinh().atan();
+    let lat_rad = (std::f64::consts::PI * (1.0 - 2.0 * tile.y / n))
+        .sinh()
+        .atan();
     LatLon {
         lat: lat_rad.to_degrees(),
         lon,

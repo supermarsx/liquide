@@ -94,11 +94,7 @@ impl FocusRing {
             }
             None => {
                 // Not currently in the ring: forward -> first, backward -> last.
-                if dir >= 0 {
-                    self.first()
-                } else {
-                    self.last()
-                }
+                if dir >= 0 { self.first() } else { self.last() }
             }
         }
     }

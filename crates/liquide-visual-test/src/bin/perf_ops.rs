@@ -90,7 +90,7 @@ use liquide_compositor::scene::FlatNode;
 use liquide_compositor::{Compositor, CompositorContract, QualityProfile, RenderQuality, Renderer};
 use liquide_font_rasterizer::FontDatabase;
 use liquide_input::keyboard::{KeyCode, KeyEvent, KeyState, Modifiers};
-use liquide_input::mouse::{MouseButton, MouseEvent, ButtonState, ScrollAxis};
+use liquide_input::mouse::{ButtonState, MouseButton, MouseEvent, ScrollAxis};
 use liquide_platform::{NativeWindowHandle, PlatformEvent};
 use liquide_renderer_cpu::{RenderMode, SoftwareRenderer};
 use liquide_shell::{HitZone, Shell, WindowId};
@@ -399,7 +399,12 @@ fn candidate_bbox_pixels(damage: &DamageSet) -> u32 {
     let (xmin, ymin, xmax, ymax) = damage.tiles.iter().fold(
         (first.x, first.y, first.x, first.y),
         |(x0, y0, x1, y1), tile| {
-            (x0.min(tile.x), y0.min(tile.y), x1.max(tile.x), y1.max(tile.y))
+            (
+                x0.min(tile.x),
+                y0.min(tile.y),
+                x1.max(tile.x),
+                y1.max(tile.y),
+            )
         },
     );
     let edge = |coord: u32, limit: u32| coord.saturating_mul(damage.tile_size).min(limit);
@@ -517,9 +522,9 @@ fn live_frame(
     // Push the synthetic cursor node (software cursor path; the live worker does
     // this when !hardware_cursor — our standalone captures use a software cursor).
     let _ = cursor;
-    let render_result = w
-        .renderer
-        .render_live(&w.flat_work, &mut w.fb, &damage, RenderMode::LiveFull);
+    let render_result =
+        w.renderer
+            .render_live(&w.flat_work, &mut w.fb, &damage, RenderMode::LiveFull);
     let raster_ms = t_raster.elapsed().as_secs_f64() * 1e3;
     let _ = &render_result;
 
@@ -547,7 +552,11 @@ fn live_frame(
     } else {
         trimmed.len() as u32
     };
-    let damage_for_present = if trimmed.is_empty() { damage.clone() } else { trimmed };
+    let damage_for_present = if trimmed.is_empty() {
+        damage.clone()
+    } else {
+        trimmed
+    };
     let snapshot = w.recycler.snapshot(&w.fb, &damage_for_present);
     w.presented_pixels = Some(snapshot);
     let _present_rects = damage_present_rects(&damage_for_present, WIDTH, HEIGHT);
@@ -722,7 +731,11 @@ fn main() {
     emit!("# perf_ops (t161) — per-operation LIVE frame-time harness");
     emit!(
         "surface = {WIDTH}x{HEIGHT} BGRA8, tile = {TILE}, iters = {iters}, build = {}",
-        if release { "release" } else { "DEBUG (INVALID for fps)" }
+        if release {
+            "release"
+        } else {
+            "DEBUG (INVALID for fps)"
+        }
     );
     if !release {
         emit!(
@@ -783,7 +796,10 @@ fn main() {
             registered += 1;
         }
     }
-    assert!(registered > 0, "Liquid Glass did not reference its committed wallpaper");
+    assert!(
+        registered > 0,
+        "Liquid Glass did not reference its committed wallpaper"
+    );
     emit!("wallpaper: committed aurora.png registered ({registered} image id(s))");
 
     // Warm-up: prime style/layout/paint caches, glyph atlas, retained flatten,
@@ -872,9 +888,10 @@ fn main() {
                skeleton + blur-off + Performance quality (the live drag path)",
         mutate: Box::new(move |s, i| {
             if s.dragged_window().is_none() {
-                let b = s.window(drag_window).map(|win| win.bounds).unwrap_or(Rect::new(
-                    120.0, 120.0, 640.0, 460.0,
-                ));
+                let b = s
+                    .window(drag_window)
+                    .map(|win| win.bounds)
+                    .unwrap_or(Rect::new(120.0, 120.0, 640.0, 460.0));
                 let _ = s.begin_move_drag(drag_window, Point::new(b.x + 80.0, b.y + 12.0));
             }
             let old = s.window(drag_window).ok().map(|win| win.bounds);
@@ -896,9 +913,10 @@ fn main() {
         note: "begin_resize_drag(BottomRight) + per-frame Move; old∪new footprint damage (t135)",
         mutate: Box::new(move |s, i| {
             if s.dragged_window().is_none() {
-                let b = s.window(drag_window).map(|win| win.bounds).unwrap_or(Rect::new(
-                    120.0, 120.0, 640.0, 460.0,
-                ));
+                let b = s
+                    .window(drag_window)
+                    .map(|win| win.bounds)
+                    .unwrap_or(Rect::new(120.0, 120.0, 640.0, 460.0));
                 let _ = s.begin_resize_drag(
                     drag_window,
                     HitZone::ResizeBottomRight,
@@ -1019,7 +1037,11 @@ fn main() {
             // Toggle the surface size so the worker takes its needs_new full path.
             // (We resize the SHELL; the harness fb stays 1920x1080, so this gives
             //  the broad-change full-frame raster cost without reallocating fb.)
-            let h = if i % 2 == 0 { HEIGHT as f32 - 1.0 } else { HEIGHT as f32 };
+            let h = if i % 2 == 0 {
+                HEIGHT as f32 - 1.0
+            } else {
+                HEIGHT as f32
+            };
             s.resize_screen(WIDTH as f32, h);
             None
         }),
@@ -1126,19 +1148,45 @@ fn main() {
     emit!("");
     emit!(
         "| {:<26} | {:>9} | {:>8} | {:>7} | {:>7} | {:>13} | {:<11} |",
-        "operation", "median_ms", "p95_ms", "med_cap", "p95_cap", "cand_tiles", "dominant"
+        "operation",
+        "median_ms",
+        "p95_ms",
+        "med_cap",
+        "p95_cap",
+        "cand_tiles",
+        "dominant"
     );
     emit!(
         "|{:-<28}|{:-<11}|{:-<10}|{:-<9}|{:-<9}|{:-<15}|{:-<13}|",
-        "", "", "", "", "", "", ""
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
     );
     for r in &rows {
-        let med_fps = if r.median_ms > 0.0 { 1000.0 / r.median_ms } else { 0.0 };
-        let p95_fps = if r.p95_ms > 0.0 { 1000.0 / r.p95_ms } else { 0.0 };
+        let med_fps = if r.median_ms > 0.0 {
+            1000.0 / r.median_ms
+        } else {
+            0.0
+        };
+        let p95_fps = if r.p95_ms > 0.0 {
+            1000.0 / r.p95_ms
+        } else {
+            0.0
+        };
         let dmg = format!("{:.0}/{}", r.candidate_median, r.info.total_tiles);
         emit!(
             "| {:<26} | {:>9.3} | {:>8.3} | {:>7.0} | {:>7.0} | {:>13} | {:<11} |",
-            r.name, r.median_ms, r.p95_ms, med_fps, p95_fps, dmg, dominant_stage(r)
+            r.name,
+            r.median_ms,
+            r.p95_ms,
+            med_fps,
+            p95_fps,
+            dmg,
+            dominant_stage(r)
         );
     }
     emit!("");
@@ -1146,25 +1194,45 @@ fn main() {
     emit!("The steady idle row explicitly forces render calls; not background compositor work.");
     emit!("");
     emit!("## Candidate versus changed pixels");
-    emit!("| Operation | Candidate tiles p50 | Candidate tiles p95 | Candidate bbox pixels p50 | Changed tiles p50 |");
+    emit!(
+        "| Operation | Candidate tiles p50 | Candidate tiles p95 | Candidate bbox pixels p50 | Changed tiles p50 |"
+    );
     emit!("|---|---:|---:|---:|---:|");
     for r in &rows {
         emit!(
             "| {} | {:.0} | {:.0} | {:.0} | {:.0} |",
-            r.name, r.candidate_median, r.candidate_p95, r.candidate_bbox_median, r.changed_median
+            r.name,
+            r.candidate_median,
+            r.candidate_p95,
+            r.candidate_bbox_median,
+            r.changed_median
         );
     }
-    emit!("Candidate area excludes raster halos. Changed tiles are counted after hashing, not drawn area.");
+    emit!(
+        "Candidate area excludes raster halos. Changed tiles are counted after hashing, not drawn area."
+    );
     emit!("");
     emit!("## Per-stage attribution (median ms) — where each op's time goes");
     emit!("");
     emit!(
         "| {:<26} | {:>8} | {:>8} | {:>7} | {:>8} | {:>8} | {:>10} |",
-        "operation", "build", "flatten", "damage", "raster", "present", "bookkeep"
+        "operation",
+        "build",
+        "flatten",
+        "damage",
+        "raster",
+        "present",
+        "bookkeep"
     );
     emit!(
         "|{:-<28}|{:-<10}|{:-<10}|{:-<9}|{:-<10}|{:-<10}|{:-<12}|",
-        "", "", "", "", "", "", ""
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
     );
     for r in &rows {
         emit!(
@@ -1179,7 +1247,9 @@ fn main() {
         );
     }
     emit!("");
-    emit!("  bookkeep = content_hash_damaged + tile-hash trim + snapshot recycle + present-rect prep.");
+    emit!(
+        "  bookkeep = content_hash_damaged + tile-hash trim + snapshot recycle + present-rect prep."
+    );
     emit!("");
     emit!("## Per-op flatten path + damage (the t97 fix in action)");
     emit!("");

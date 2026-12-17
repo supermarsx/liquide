@@ -128,19 +128,19 @@ pub(crate) fn keycode_to_keysym(key: KeyCode, shift: bool) -> u32 {
 
     // Navigation / editing keys → well-known XK_* keysyms.
     match key {
-        KeyCode::Enter => 0xff0d,     // XK_Return
-        KeyCode::Escape => 0xff1b,    // XK_Escape
-        KeyCode::Backspace => 0xff08, // XK_BackSpace
-        KeyCode::Tab => 0xff09,       // XK_Tab
-        KeyCode::ArrowUp => 0xff52,   // XK_Up
-        KeyCode::ArrowDown => 0xff54, // XK_Down
-        KeyCode::ArrowLeft => 0xff51, // XK_Left
+        KeyCode::Enter => 0xff0d,      // XK_Return
+        KeyCode::Escape => 0xff1b,     // XK_Escape
+        KeyCode::Backspace => 0xff08,  // XK_BackSpace
+        KeyCode::Tab => 0xff09,        // XK_Tab
+        KeyCode::ArrowUp => 0xff52,    // XK_Up
+        KeyCode::ArrowDown => 0xff54,  // XK_Down
+        KeyCode::ArrowLeft => 0xff51,  // XK_Left
         KeyCode::ArrowRight => 0xff53, // XK_Right
-        KeyCode::Home => 0xff50,      // XK_Home
-        KeyCode::End => 0xff57,       // XK_End
-        KeyCode::PageUp => 0xff55,    // XK_Page_Up
-        KeyCode::PageDown => 0xff56,  // XK_Page_Down
-        KeyCode::Delete => 0xffff,    // XK_Delete
+        KeyCode::Home => 0xff50,       // XK_Home
+        KeyCode::End => 0xff57,        // XK_End
+        KeyCode::PageUp => 0xff55,     // XK_Page_Up
+        KeyCode::PageDown => 0xff56,   // XK_Page_Down
+        KeyCode::Delete => 0xffff,     // XK_Delete
         _ => 0,
     }
 }

@@ -23,8 +23,7 @@ use crate::{FontRasterizerError, Result};
 /// loading yields zero faces. See [`FontDatabase::register_embedded_fallback`].
 ///
 /// License: Apache-2.0. See `assets/Roboto-Regular.LICENSE.txt`.
-pub const EMBEDDED_FALLBACK_FONT: &[u8] =
-    include_bytes!("../assets/Roboto-Regular.ttf");
+pub const EMBEDDED_FALLBACK_FONT: &[u8] = include_bytes!("../assets/Roboto-Regular.ttf");
 
 /// Family name the embedded fallback font is registered under.
 ///

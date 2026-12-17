@@ -363,7 +363,10 @@ fn damaged_some_updates_only_those_rects() {
 
     // Only 4 pixels should have hit the screen — a "treat Some as full" backend
     // would have blitted W*H here and failed this assertion.
-    assert_eq!(p.last_blitted_px, 4, "partial present must blit only the damaged tile");
+    assert_eq!(
+        p.last_blitted_px, 4,
+        "partial present must blit only the damaged tile"
+    );
 
     // Inside the damage rect: updated to 0x22.
     assert_eq!(p.pixel(1, 1), [0x22; 4]);
@@ -417,15 +420,21 @@ fn default_present_frame_damaged_falls_back_to_full() {
     let handle = NativeWindowHandle(1);
     let pixels = [0u8; 32];
     let dmg = [Rect::new(0.0, 0.0, 1.0, 1.0)];
-    assert!(platform
-        .present_frame_damaged(handle, &pixels, 2, 2, 8, PixelFormat::Bgra8, None)
-        .is_ok());
-    assert!(platform
-        .present_frame_damaged(handle, &pixels, 2, 2, 8, PixelFormat::Bgra8, Some(&dmg))
-        .is_ok());
-    assert!(platform
-        .present_frame_damaged(handle, &pixels, 2, 2, 8, PixelFormat::Bgra8, Some(&[]))
-        .is_ok());
+    assert!(
+        platform
+            .present_frame_damaged(handle, &pixels, 2, 2, 8, PixelFormat::Bgra8, None)
+            .is_ok()
+    );
+    assert!(
+        platform
+            .present_frame_damaged(handle, &pixels, 2, 2, 8, PixelFormat::Bgra8, Some(&dmg))
+            .is_ok()
+    );
+    assert!(
+        platform
+            .present_frame_damaged(handle, &pixels, 2, 2, 8, PixelFormat::Bgra8, Some(&[]))
+            .is_ok()
+    );
 }
 
 #[test]

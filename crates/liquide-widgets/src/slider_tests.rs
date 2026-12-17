@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::slider::{Slider, CHANGED_ACTION};
+use crate::slider::{CHANGED_ACTION, Slider};
 
 const W: u32 = 360;
 const H: u32 = 120;
@@ -18,7 +18,12 @@ fn gallery_with(s: Slider) -> Gallery {
 }
 
 fn as_slider(g: &Gallery) -> &Slider {
-    g.host.behavior("sl").unwrap().as_any().downcast_ref::<Slider>().unwrap()
+    g.host
+        .behavior("sl")
+        .unwrap()
+        .as_any()
+        .downcast_ref::<Slider>()
+        .unwrap()
 }
 
 fn track(g: &Gallery) -> liquide_layout::geometry::Rect {
@@ -42,7 +47,11 @@ fn release(g: &mut Gallery, x: f32, y: f32) {
 fn slider_renders_track() {
     let mut g = gallery_with(Slider::new(0.0, 100.0, 0.0));
     let t = track(&g);
-    assert!((t.width - 200.0).abs() < 2.0, "track width from CSS (got {})", t.width);
+    assert!(
+        (t.width - 200.0).abs() < 2.0,
+        "track width from CSS (got {})",
+        t.width
+    );
     let fb = g.rasterize();
     let px = Gallery::pixel(&fb, (t.x + 4.0) as u32, (t.y + t.height / 2.0) as u32);
     assert!(px.a > 0, "track must paint");
@@ -76,7 +85,11 @@ fn drag_value_comes_from_layout_not_constant() {
     g.mount("sl", Box::new(Slider::new(0.0, 100.0, 0.0)));
     g.relayout();
     let t = track(&g);
-    assert!((t.width - 300.0).abs() < 3.0, "precondition: 300px track (got {})", t.width);
+    assert!(
+        (t.width - 300.0).abs() < 3.0,
+        "precondition: 300px track (got {})",
+        t.width
+    );
 
     // A point at x = track.x + 150 is the MIDPOINT of the real 300px track (->50),
     // but would be the END (->100) of a wrongly-assumed 200px track. Asserting we
@@ -159,7 +172,11 @@ fn disabled_slider_ignores_input() {
     let _ = g.process();
     g.host.set_focus(Some("sl"), &mut g.doc, &mut g.dispatcher);
     g.key(KeyInput::new(keys::END, 0));
-    assert_eq!(as_slider(&g).value(), 30.0, "disabled slider holds its value");
+    assert_eq!(
+        as_slider(&g).value(),
+        30.0,
+        "disabled slider holds its value"
+    );
 }
 
 // ── Added: thumb/track state pixel-delta coverage (no fake-green) ────────────
@@ -198,7 +215,10 @@ fn hover_restyles_thumb_border_pixels() {
 fn active_restyles_thumb_fill_pixels() {
     let mut g = gallery_with(Slider::new(0.0, 100.0, 50.0));
     let th = thumb(&g);
-    let (cx, cy) = ((th.x + th.width / 2.0) as u32, (th.y + th.height / 2.0) as u32);
+    let (cx, cy) = (
+        (th.x + th.width / 2.0) as u32,
+        (th.y + th.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     // Press on the thumb's value position (mid track) and hold.
@@ -206,10 +226,16 @@ fn active_restyles_thumb_fill_pixels() {
     g.mouse_down(t.x + t.width / 2.0, t.y + t.height / 2.0);
     let _ = g.process();
     g.relayout();
-    assert!(as_slider(&g).is_dragging(), "mouse-down sets :active/dragging");
+    assert!(
+        as_slider(&g).is_dragging(),
+        "mouse-down sets :active/dragging"
+    );
     // Re-read the thumb (value may have nudged) and sample its center.
     let th2 = thumb(&g);
-    let (cx2, cy2) = ((th2.x + th2.width / 2.0) as u32, (th2.y + th2.height / 2.0) as u32);
+    let (cx2, cy2) = (
+        (th2.x + th2.width / 2.0) as u32,
+        (th2.y + th2.height / 2.0) as u32,
+    );
     let after = Gallery::pixel(&g.rasterize(), cx2, cy2);
     assert!(
         before != after,
@@ -246,7 +272,11 @@ fn disabled_dims_fill_pixels() {
             let q = LayoutQuery::new(g_on.hit_test_engine(), g_on.doc());
             q.box_of_part(root, "fill").expect("fill box")
         };
-        Gallery::pixel(&g_on.rasterize(), (f.x + 4.0) as u32, (f.y + f.height / 2.0) as u32)
+        Gallery::pixel(
+            &g_on.rasterize(),
+            (f.x + 4.0) as u32,
+            (f.y + f.height / 2.0) as u32,
+        )
     };
 
     let mut g_off = gallery_with(Slider::new(0.0, 100.0, 80.0).disabled(true));
@@ -256,7 +286,11 @@ fn disabled_dims_fill_pixels() {
             let q = LayoutQuery::new(g_off.hit_test_engine(), g_off.doc());
             q.box_of_part(root, "fill").expect("fill box")
         };
-        Gallery::pixel(&g_off.rasterize(), (f.x + 4.0) as u32, (f.y + f.height / 2.0) as u32)
+        Gallery::pixel(
+            &g_off.rasterize(),
+            (f.x + 4.0) as u32,
+            (f.y + f.height / 2.0) as u32,
+        )
     };
 
     assert!(

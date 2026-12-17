@@ -10,12 +10,12 @@
 //! input.
 
 use swc_common::sync::Lrc;
-use swc_common::{FileName, SourceMap, Spanned, GLOBALS};
+use swc_common::{FileName, GLOBALS, SourceMap, Spanned};
 use swc_ecma_ast::{EsVersion, ModuleDecl, ModuleItem, Stmt};
-use swc_ecma_codegen::text_writer::JsWriter;
 use swc_ecma_codegen::Emitter as CodeEmitter;
+use swc_ecma_codegen::text_writer::JsWriter;
 use swc_ecma_parser::error::Error as ParseError;
-use swc_ecma_parser::{lexer::Lexer, Parser, StringInput, Syntax, TsSyntax};
+use swc_ecma_parser::{Parser, StringInput, Syntax, TsSyntax, lexer::Lexer};
 use swc_ecma_transforms_typescript::strip_type;
 use swc_ecma_visit::VisitMutWith;
 
@@ -34,10 +34,7 @@ pub fn transpile_ts(src: &str) -> Result<String> {
 
 fn transpile_inner(src: &str) -> Result<String> {
     let cm: Lrc<SourceMap> = Default::default();
-    let fm = cm.new_source_file(
-        Lrc::new(FileName::Custom("app.ts".into())),
-        src.to_string(),
-    );
+    let fm = cm.new_source_file(Lrc::new(FileName::Custom("app.ts".into())), src.to_string());
 
     let lexer = Lexer::new(
         Syntax::Typescript(TsSyntax {

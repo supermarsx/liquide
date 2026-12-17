@@ -441,7 +441,10 @@ mod tests {
         // produce a variation carrying that weight.
         assert_eq!(weight_axis_value(700, &[wght_axis()]), Some(700.0));
         assert_eq!(weight_axis_value(100, &[wght_axis()]), Some(100.0));
-        assert_eq!(weight_axis_value(900, &[wght_axis(), wdth_axis()]), Some(900.0));
+        assert_eq!(
+            weight_axis_value(900, &[wght_axis(), wdth_axis()]),
+            Some(900.0)
+        );
     }
 
     #[test]

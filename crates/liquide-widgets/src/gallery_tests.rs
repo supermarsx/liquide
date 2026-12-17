@@ -211,7 +211,11 @@ fn reference_box_joins_focus_ring_and_can_be_focused() {
     let mount = g.mount_point();
     let ring = FocusRing::collect(g.doc(), mount);
     let node = g.host.root_of("ref-box").unwrap();
-    assert_eq!(ring.order(), &[node], "reference box must be in the focus ring");
+    assert_eq!(
+        ring.order(),
+        &[node],
+        "reference box must be in the focus ring"
+    );
 
     g.host
         .set_focus(Some("ref-box"), &mut g.doc, &mut g.dispatcher);

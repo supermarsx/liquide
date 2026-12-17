@@ -22,10 +22,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use liquide_visual_test::scenarios::{
-    SCENARIO_HEIGHT, SCENARIO_WIDTH, context_menu_capture, dialog_open, dock_capture, launcher_open,
-    lockscreen, notification_center_open, notification_shown, overview, scenario_options,
-    status_bar_capture, themed_desktop_capture, tooltip_shown, wallpaper_capture, window_decorations,
-    workspace_switch,
+    SCENARIO_HEIGHT, SCENARIO_WIDTH, context_menu_capture, dialog_open, dock_capture,
+    launcher_open, lockscreen, notification_center_open, notification_shown, overview,
+    scenario_options, status_bar_capture, themed_desktop_capture, tooltip_shown, wallpaper_capture,
+    window_decorations, workspace_switch,
 };
 use liquide_visual_test::{Frame, capture_desktop};
 

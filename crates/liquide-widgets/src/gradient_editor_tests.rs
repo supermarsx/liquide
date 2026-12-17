@@ -3,7 +3,7 @@
 
 use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
-use crate::gradient_editor::{GradientEditor, Stop, CHANGED_ACTION};
+use crate::gradient_editor::{CHANGED_ACTION, GradientEditor, Stop};
 use crate::keys;
 use crate::layout_query::LayoutQuery;
 
@@ -38,17 +38,34 @@ fn bar(g: &Gallery) -> liquide_layout::geometry::Rect {
 fn renders_bar_and_default_stops() {
     let mut g = gallery_with(GradientEditor::new());
     let b = bar(&g);
-    assert!((b.width - 280.0).abs() < 3.0, "bar width from CSS (got {})", b.width);
+    assert!(
+        (b.width - 280.0).abs() < 3.0,
+        "bar width from CSS (got {})",
+        b.width
+    );
     assert_eq!(as_editor(&g).stop_count(), 2, "two default stops");
     let root = g.host.root_of("ge").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let s0 = q.box_of_part(root, "stop-0").expect("stop-0");
     let s1 = q.box_of_part(root, "stop-1").expect("stop-1");
     // Stop 0 at the left edge, stop 1 at the right edge of the bar.
-    assert!((s0.x + s0.width / 2.0 - b.x).abs() < 12.0, "stop-0 at bar left");
-    assert!((s1.x + s1.width / 2.0 - (b.x + b.width)).abs() < 12.0, "stop-1 at bar right");
+    assert!(
+        (s0.x + s0.width / 2.0 - b.x).abs() < 12.0,
+        "stop-0 at bar left"
+    );
+    assert!(
+        (s1.x + s1.width / 2.0 - (b.x + b.width)).abs() < 12.0,
+        "stop-1 at bar right"
+    );
     let fb = g.rasterize();
-    assert!(Gallery::pixel(&fb, (b.x + b.width / 2.0) as u32, (b.y + b.height / 2.0) as u32).a > 0);
+    assert!(
+        Gallery::pixel(
+            &fb,
+            (b.x + b.width / 2.0) as u32,
+            (b.y + b.height / 2.0) as u32
+        )
+        .a > 0
+    );
 }
 
 /// Clicking the bar (away from a stop) ADDS a stop at the fraction-along-x of the
@@ -66,7 +83,11 @@ fn click_bar_adds_stop_at_layout_fraction() {
     let _ = g.process();
     assert_eq!(as_editor(&g).stop_count(), before + 1, "a stop was added");
     let sel = as_editor(&g).selected_stop().expect("selected new stop");
-    assert!((sel.pos - 0.5).abs() <= 0.04, "new stop near 50% (got {})", sel.pos);
+    assert!(
+        (sel.pos - 0.5).abs() <= 0.04,
+        "new stop near 50% (got {})",
+        sel.pos
+    );
 }
 
 /// The added-stop position derives from the LAID-OUT bar, not a constant: a
@@ -82,7 +103,11 @@ fn add_position_comes_from_layout_not_constant() {
     g.mount("ge", Box::new(GradientEditor::new()));
     g.relayout();
     let b = bar(&g);
-    assert!((b.width - 300.0).abs() < 3.0, "precondition 300px bar (got {})", b.width);
+    assert!(
+        (b.width - 300.0).abs() < 3.0,
+        "precondition 300px bar (got {})",
+        b.width
+    );
     g.mouse_down(b.x + 150.0, b.y + b.height / 2.0);
     let _ = g.process();
     g.mouse_up(b.x + 150.0, b.y + b.height / 2.0);
@@ -100,9 +125,18 @@ fn add_position_comes_from_layout_not_constant() {
 fn drag_moves_selected_stop() {
     // Start with a middle stop to drag.
     let mut g = gallery_with(GradientEditor::with_stops(vec![
-        Stop { pos: 0.0, color: (0, 0, 0) },
-        Stop { pos: 0.5, color: (255, 0, 0) },
-        Stop { pos: 1.0, color: (255, 255, 255) },
+        Stop {
+            pos: 0.0,
+            color: (0, 0, 0),
+        },
+        Stop {
+            pos: 0.5,
+            color: (255, 0, 0),
+        },
+        Stop {
+            pos: 1.0,
+            color: (255, 255, 255),
+        },
     ]));
     let root = g.host.root_of("ge").unwrap();
     let mid = {
@@ -117,7 +151,11 @@ fn drag_moves_selected_stop() {
     g.pointer_move(b.x + b.width * 0.25, b.y + b.height / 2.0);
     let _ = g.process();
     let sel = as_editor(&g).selected_stop().expect("selected");
-    assert!((sel.pos - 0.25).abs() <= 0.04, "stop moved to ~25% (got {})", sel.pos);
+    assert!(
+        (sel.pos - 0.25).abs() <= 0.04,
+        "stop moved to ~25% (got {})",
+        sel.pos
+    );
     g.mouse_up(b.x + b.width * 0.25, b.y + b.height / 2.0);
     let _ = g.process();
     assert!(!as_editor(&g).is_dragging(), "release clears dragging");
@@ -147,18 +185,35 @@ fn swatch_recolours_selected_stop() {
     };
     g.mouse_down(sw.x + sw.width / 2.0, sw.y + sw.height / 2.0);
     let actions = g.process();
-    assert_eq!(actions.last().unwrap().name, CHANGED_ACTION, "recolour emits Changed");
+    assert_eq!(
+        actions.last().unwrap().name,
+        CHANGED_ACTION,
+        "recolour emits Changed"
+    );
     let stop = as_editor(&g).stops()[0];
-    assert_eq!(stop.color, (239, 68, 68), "stop-0 recoloured to palette red");
+    assert_eq!(
+        stop.color,
+        (239, 68, 68),
+        "stop-0 recoloured to palette red"
+    );
 }
 
 /// Keyboard nudges the selected stop and Delete removes it (keeping >= 2 stops).
 #[test]
 fn keyboard_nudge_and_delete() {
     let mut g = gallery_with(GradientEditor::with_stops(vec![
-        Stop { pos: 0.0, color: (0, 0, 0) },
-        Stop { pos: 0.5, color: (255, 0, 0) },
-        Stop { pos: 1.0, color: (255, 255, 255) },
+        Stop {
+            pos: 0.0,
+            color: (0, 0, 0),
+        },
+        Stop {
+            pos: 0.5,
+            color: (255, 0, 0),
+        },
+        Stop {
+            pos: 1.0,
+            color: (255, 255, 255),
+        },
     ]));
     // Select the middle stop via its handle.
     let root = g.host.root_of("ge").unwrap();
@@ -174,12 +229,19 @@ fn keyboard_nudge_and_delete() {
     g.host.set_focus(Some("ge"), &mut g.doc, &mut g.dispatcher);
     let p0 = as_editor(&g).selected_stop().unwrap().pos;
     g.key(KeyInput::new(keys::ARROW_RIGHT, 0));
-    assert!(as_editor(&g).selected_stop().unwrap().pos > p0, "Right nudges position up");
+    assert!(
+        as_editor(&g).selected_stop().unwrap().pos > p0,
+        "Right nudges position up"
+    );
 
     // Delete removes the (3rd) stop, leaving 2.
     let before = as_editor(&g).stop_count();
     g.key(KeyInput::new(keys::DELETE, 0));
-    assert_eq!(as_editor(&g).stop_count(), before - 1, "Delete removes a stop");
+    assert_eq!(
+        as_editor(&g).stop_count(),
+        before - 1,
+        "Delete removes a stop"
+    );
 
     // A second Delete must NOT drop below 2 stops.
     g.key(KeyInput::new(keys::DELETE, 0));
@@ -210,9 +272,18 @@ fn select_stop(g: &mut Gallery, i: usize) {
 #[test]
 fn selected_stop_restyles_border_pixels() {
     let mut g = gallery_with(GradientEditor::with_stops(vec![
-        Stop { pos: 0.0, color: (0, 0, 0) },
-        Stop { pos: 0.5, color: (200, 30, 30) },
-        Stop { pos: 1.0, color: (255, 255, 255) },
+        Stop {
+            pos: 0.0,
+            color: (0, 0, 0),
+        },
+        Stop {
+            pos: 0.5,
+            color: (200, 30, 30),
+        },
+        Stop {
+            pos: 1.0,
+            color: (255, 255, 255),
+        },
     ]));
     // Default selection is index 0; the MIDDLE stop (1) starts unselected.
     let s1 = stop_box(&g, 1);
@@ -237,9 +308,18 @@ fn selected_stop_restyles_border_pixels() {
 #[test]
 fn selected_ring_moves_between_stops() {
     let mut g = gallery_with(GradientEditor::with_stops(vec![
-        Stop { pos: 0.0, color: (10, 10, 10) },
-        Stop { pos: 0.5, color: (10, 10, 10) },
-        Stop { pos: 1.0, color: (10, 10, 10) },
+        Stop {
+            pos: 0.0,
+            color: (10, 10, 10),
+        },
+        Stop {
+            pos: 0.5,
+            color: (10, 10, 10),
+        },
+        Stop {
+            pos: 1.0,
+            color: (10, 10, 10),
+        },
     ]));
     // Default selection = stop 0.
     assert_eq!(as_editor(&g).selected_index(), 0);
@@ -271,13 +351,27 @@ fn selected_ring_moves_between_stops() {
 #[test]
 fn stop_fill_paints_its_color() {
     let mut g = gallery_with(GradientEditor::with_stops(vec![
-        Stop { pos: 0.0, color: (250, 30, 30) },   // red-ish
-        Stop { pos: 1.0, color: (30, 30, 250) },   // blue-ish
+        Stop {
+            pos: 0.0,
+            color: (250, 30, 30),
+        }, // red-ish
+        Stop {
+            pos: 1.0,
+            color: (30, 30, 250),
+        }, // blue-ish
     ]));
     let s0 = stop_box(&g, 0);
     let s1 = stop_box(&g, 1);
-    let p0 = Gallery::pixel(&g.rasterize(), (s0.x + s0.width / 2.0) as u32, (s0.y + s0.height / 2.0) as u32);
-    let p1 = Gallery::pixel(&g.rasterize(), (s1.x + s1.width / 2.0) as u32, (s1.y + s1.height / 2.0) as u32);
+    let p0 = Gallery::pixel(
+        &g.rasterize(),
+        (s0.x + s0.width / 2.0) as u32,
+        (s0.y + s0.height / 2.0) as u32,
+    );
+    let p1 = Gallery::pixel(
+        &g.rasterize(),
+        (s1.x + s1.width / 2.0) as u32,
+        (s1.y + s1.height / 2.0) as u32,
+    );
     assert!(
         p0 != p1,
         "differently-coloured stops must paint different fills (s0={p0:?}, s1={p1:?})"
@@ -334,7 +428,11 @@ fn selected_swatch_restyles_border() {
     g.mouse_down(sw0.x + sw0.width / 2.0, sw0.y + sw0.height / 2.0);
     let _ = g.process();
     g.relayout();
-    assert_eq!(as_editor(&g).stops()[0].color, (239, 68, 68), "stop-0 recoloured red");
+    assert_eq!(
+        as_editor(&g).stops()[0].color,
+        (239, 68, 68),
+        "stop-0 recoloured red"
+    );
     let after = Gallery::pixel(&g.rasterize(), bx, by);
 
     assert!(
@@ -353,5 +451,9 @@ fn disabled_editor_ignores_input() {
     let _ = g.process();
     g.mouse_up(b.x + b.width * 0.5, b.y + b.height / 2.0);
     let _ = g.process();
-    assert_eq!(as_editor(&g).stop_count(), before, "disabled editor adds no stop");
+    assert_eq!(
+        as_editor(&g).stop_count(),
+        before,
+        "disabled editor adds no stop"
+    );
 }

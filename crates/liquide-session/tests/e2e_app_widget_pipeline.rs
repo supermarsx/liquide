@@ -461,7 +461,10 @@ fn task_manager_row_click_selects_process_in_the_real_runtime() {
     // selection) — a second observable proof the runtime state really changed.
     let mut model = current_model(&shell, wid);
     assert!(
-        matches!(find_owned(&mut model, "end_task"), Some(AppWidget::Button { .. })),
+        matches!(
+            find_owned(&mut model, "end_task"),
+            Some(AppWidget::Button { .. })
+        ),
         "selecting a process must make the model emit the End-task button"
     );
 }
@@ -478,7 +481,11 @@ fn task_manager_row_then_end_task_button_mutate_the_real_runtime() {
     let r0 = part_box(&shell, wid, "process_table", "row-0").expect("row-0 box");
     click(&mut shell, r0.x + r0.width / 2.0, r0.y + r0.height / 2.0);
     let _ = shell.build_scene();
-    assert_eq!(task_table_selection(&shell, wid), vec![0u32], "row 0 selected");
+    assert_eq!(
+        task_table_selection(&shell, wid),
+        vec![0u32],
+        "row 0 selected"
+    );
 
     // Click row 2 (charlie): selection MOVES to [2], proving the band is resolved
     // from layout (rows 0 and 2 occupy different laid-out y boxes).

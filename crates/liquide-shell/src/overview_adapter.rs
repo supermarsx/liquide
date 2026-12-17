@@ -158,7 +158,10 @@ mod tests {
 
         let _ = shell.overview_press(cx, cy);
 
-        assert!(!shell.overview_visible, "press on a tile closes the overview");
+        assert!(
+            !shell.overview_visible,
+            "press on a tile closes the overview"
+        );
         assert_eq!(
             shell.focus.focused(),
             Some(target),

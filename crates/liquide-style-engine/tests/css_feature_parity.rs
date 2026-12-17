@@ -311,14 +311,20 @@ fn margin_shorthand_two_values() {
 // CSS from liquid_glass.rs.
 #[test]
 fn unitless_padding_left_resolves_to_px() {
-    let s = style_for("menu-item { padding-left: 12; padding-right: 12; }", "menu-item");
+    let s = style_for(
+        "menu-item { padding-left: 12; padding-right: 12; }",
+        "menu-item",
+    );
     assert_dim_px!(s.padding.left, 12.0);
     assert_dim_px!(s.padding.right, 12.0);
 }
 
 #[test]
 fn unitless_margin_right_resolves_to_px() {
-    let s = style_for("menu-item-icon { width: 16; margin-right: 8; }", "menu-item-icon");
+    let s = style_for(
+        "menu-item-icon { width: 16; margin-right: 8; }",
+        "menu-item-icon",
+    );
     assert_dim_px!(s.width, 16.0);
     assert_dim_px!(s.margin.right, 8.0);
 }

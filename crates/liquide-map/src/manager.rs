@@ -295,7 +295,10 @@ mod tests {
         assert_eq!(mgr.request_missing(&wanted, &client), 1);
         let changed = mgr.drain_results(&client);
         assert_eq!(changed, vec![TileId::new(2, 0, 0)]);
-        assert_eq!(mgr.tile_state(&TileId::new(2, 0, 0)), Some(TileState::Failed));
+        assert_eq!(
+            mgr.tile_state(&TileId::new(2, 0, 0)),
+            Some(TileState::Failed)
+        );
         // A failed tile is not retried on the next request pass.
         assert_eq!(mgr.request_missing(&wanted, &client), 0);
         // ...until failures are cleared.

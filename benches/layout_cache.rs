@@ -1,10 +1,10 @@
-use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 
 use liquide_dom::Document;
 use liquide_layout::{DefaultImageMeasurer, DefaultTextMeasurer, LayoutEngine, LayoutInput, Size};
 use liquide_layout_cache::LayoutDirtyFlags;
-use liquide_style_engine::computed::{ComputedStyle, Display};
 use liquide_style_engine::StyleMap;
+use liquide_style_engine::computed::{ComputedStyle, Display};
 
 /// Build a DOM tree of `n` nodes with mixed block/flex/grid containers.
 ///
@@ -129,8 +129,7 @@ fn bench_layout_incremental(c: &mut Criterion) {
                         LayoutDirtyFlags::NEEDS_LAYOUT,
                     );
                     let input = LayoutInput::new(&doc, &styles, &text, &img);
-                    let _tree =
-                        engine.relayout_subtree(&input, last_leaf, &initial_tree);
+                    let _tree = engine.relayout_subtree(&input, last_leaf, &initial_tree);
                 });
             },
         );

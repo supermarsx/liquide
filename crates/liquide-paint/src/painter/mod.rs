@@ -34,7 +34,10 @@ use transforms::{compose_transform_matrix_ext, resolve_origin_dimension};
 /// a positioned box's accumulated offset as `(0, 0)` to avoid double-counting
 /// ancestor offsets across the positioning containing-block boundary.
 fn is_positioned_box(box_type: &BoxType) -> bool {
-    matches!(box_type, BoxType::Absolute | BoxType::Fixed | BoxType::Sticky)
+    matches!(
+        box_type,
+        BoxType::Absolute | BoxType::Fixed | BoxType::Sticky
+    )
 }
 
 /// The painter walks the layout tree and emits paint commands.
@@ -962,8 +965,10 @@ impl Painter {
                             .get_attribute(layout_box.node, "value")
                             .map_or(true, |v| v.is_empty());
                         let has_text_child = doc.children(layout_box.node).iter().any(|&c| {
-                            doc.get(c)
-                                .map_or(false, |n| matches!(&n.data, NodeData::Text(t) if !t.trim().is_empty()))
+                            doc.get(c).map_or(
+                                false,
+                                |n| matches!(&n.data, NodeData::Text(t) if !t.trim().is_empty()),
+                            )
                         });
                         if !placeholder.is_empty() && value_empty && !has_text_child {
                             // Dim the host text colour to the conventional
@@ -1592,7 +1597,12 @@ mod tests {
         );
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(1920.0, 1080.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         let painter = Painter::new();
         let display_list = painter.paint(&doc, &layout_tree, &style_map);
@@ -1642,7 +1652,12 @@ mod tests {
         );
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(1920.0, 1080.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         let painter = Painter::new();
         let display_list = painter.paint(&doc, &layout_tree, &style_map);
@@ -1893,7 +1908,12 @@ mod tests {
         }
 
         let mut le = LayoutEngine::new(Size::new(1920.0, 1080.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         let painter = Painter::new();
         let display_list = painter.paint(&doc, &layout_tree, &style_map);
@@ -1920,7 +1940,11 @@ mod tests {
         });
 
         // The CSS keyword maps to the matching aspect-fit mode...
-        assert_eq!(cover, ImageFit::Cover, "background-size: cover -> Cover fit");
+        assert_eq!(
+            cover,
+            ImageFit::Cover,
+            "background-size: cover -> Cover fit"
+        );
         assert_eq!(
             contain,
             ImageFit::Contain,
@@ -2085,7 +2109,12 @@ mod tests {
         }
 
         let mut le = LayoutEngine::new(Size::new(1920.0, 1080.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         // Precondition: the parent's content box really is offset by the padding,
         // so a buggy painter would have a non-zero offset to (double-)apply.
@@ -2218,7 +2247,12 @@ mod tests {
         );
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         let painter = Painter::new();
         let dl = painter.paint(&doc, &layout_tree, &style_map);
@@ -2256,7 +2290,12 @@ mod tests {
         );
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         let painter = Painter::new();
         let dl = painter.paint(&doc, &layout_tree, &style_map);
@@ -2284,7 +2323,12 @@ mod tests {
         );
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
-        let layout_tree = le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         let painter = Painter::new();
         let dl = painter.paint(&doc, &layout_tree, &style_map);
@@ -2306,7 +2350,9 @@ mod tests {
     /// Build `<label>Fi<match>le</match>s</label>` and return the painted Text
     /// items as (text, color, x). This is the exact launcher-highlight shape
     /// that t195 had to revert because the matched inline run was DROPPED.
-    fn paint_label_highlight(extra_css: &str) -> Vec<(String, liquide_compositor::pixel::Color, f32)> {
+    fn paint_label_highlight(
+        extra_css: &str,
+    ) -> Vec<(String, liquide_compositor::pixel::Color, f32)> {
         // A block container holding an inline <label> whose content mixes a
         // leading text run, an inline <match> run, and a trailing text run:
         //   <container><label>Fi<match>le</match>s</label></container>
@@ -2337,8 +2383,12 @@ mod tests {
         ));
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
-        let layout_tree =
-            le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
 
         let painter = Painter::new();
         let dl = painter.paint(&doc, &layout_tree, &style_map);
@@ -2346,9 +2396,9 @@ mod tests {
         dl.items
             .iter()
             .filter_map(|item| match item {
-                DisplayItem::Text { text, color, rect, .. } => {
-                    Some((text.clone(), *color, rect.x))
-                }
+                DisplayItem::Text {
+                    text, color, rect, ..
+                } => Some((text.clone(), *color, rect.x)),
                 _ => None,
             })
             .collect()
@@ -2378,7 +2428,10 @@ mod tests {
             s.2
         );
         // It must start after "Fi" advances (non-zero, to the right of origin).
-        assert!(le.2 > 0.0, "matched run must be offset right of the label origin");
+        assert!(
+            le.2 > 0.0,
+            "matched run must be offset right of the label origin"
+        );
     }
 
     /// A styled inline run paints in its OWN (inherited) colour, distinct from
@@ -2424,13 +2477,15 @@ mod tests {
         doc.append_child(label, m); // no text child
 
         let mut se = StyleEngine::default();
-        se.add_stylesheet(
-            "label { display: block; } match { display: inline; }",
-        );
+        se.add_stylesheet("label { display: block; } match { display: inline; }");
         let style_map = se.restyle_all(&doc);
         let mut le = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
-        let layout_tree =
-            le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+        let layout_tree = le.layout(
+            &doc,
+            &style_map,
+            &DefaultTextMeasurer,
+            &DefaultImageMeasurer,
+        );
         let painter = Painter::new();
         let dl = painter.paint(&doc, &layout_tree, &style_map);
         let any_text = dl
@@ -2457,11 +2512,17 @@ mod tests {
             doc.append_child(root, input);
 
             let mut se = StyleEngine::default();
-            se.add_stylesheet("input { display: block; width: 200px; height: 24px; color: rgb(0,0,0); }");
+            se.add_stylesheet(
+                "input { display: block; width: 200px; height: 24px; color: rgb(0,0,0); }",
+            );
             let style_map = se.restyle_all(&doc);
             let mut le = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
-            let layout_tree =
-                le.layout(&doc, &style_map, &DefaultTextMeasurer, &DefaultImageMeasurer);
+            let layout_tree = le.layout(
+                &doc,
+                &style_map,
+                &DefaultTextMeasurer,
+                &DefaultImageMeasurer,
+            );
             let painter = Painter::new();
             let dl = painter.paint(&doc, &layout_tree, &style_map);
             dl.items

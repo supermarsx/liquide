@@ -4,7 +4,7 @@
 use crate::behavior::WidgetBehavior;
 use crate::gallery::Gallery;
 use crate::layout_query::LayoutQuery;
-use crate::transfer::{Transfer, CHANGED_ACTION};
+use crate::transfer::{CHANGED_ACTION, Transfer};
 
 const W: u32 = 540;
 const H: u32 = 320;
@@ -35,7 +35,8 @@ fn mount(g: &mut Gallery, id: &str) {
 fn part_box(g: &Gallery, id: &str, part: &str) -> liquide_layout::geometry::Rect {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    q.box_of_part(root, part).unwrap_or_else(|| panic!("part {part} box"))
+    q.box_of_part(root, part)
+        .unwrap_or_else(|| panic!("part {part} box"))
 }
 
 /// Click a source row to select it, then move-selected → it lands in the target
@@ -52,7 +53,10 @@ fn select_and_move_selected_to_target() {
     g.relayout();
 
     let to_tgt = part_box(&g, "tr", "to-target");
-    g.left_click(to_tgt.x + to_tgt.width / 2.0, to_tgt.y + to_tgt.height / 2.0);
+    g.left_click(
+        to_tgt.x + to_tgt.width / 2.0,
+        to_tgt.y + to_tgt.height / 2.0,
+    );
     let a = g.process();
     assert_eq!(a.len(), 1);
     assert_eq!(a[0].name, CHANGED_ACTION);
@@ -62,8 +66,14 @@ fn select_and_move_selected_to_target() {
     // Bravo is no longer in the source list.
     let root = g.host.root_of("tr").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    assert!(q.box_of_part(root, "src-1").is_none(), "Bravo left the source");
-    assert!(q.box_of_part(root, "tgt-1").is_some(), "Bravo entered the target");
+    assert!(
+        q.box_of_part(root, "src-1").is_none(),
+        "Bravo left the source"
+    );
+    assert!(
+        q.box_of_part(root, "tgt-1").is_some(),
+        "Bravo entered the target"
+    );
 }
 
 /// Move-all shuttles the whole source list.
@@ -89,7 +99,8 @@ fn double_click_shuttles_one() {
     g.double_click(row2.x + 8.0, row2.y + row2.height / 2.0);
     let a = g.process();
     assert!(
-        a.iter().any(|act| act.name == CHANGED_ACTION && act.payload.as_deref() == Some("c")),
+        a.iter()
+            .any(|act| act.name == CHANGED_ACTION && act.payload.as_deref() == Some("c")),
         "dblclick on Charlie moves it to the target (actions: {a:?})"
     );
     g.relayout();
@@ -102,14 +113,20 @@ fn move_selected_back_to_source() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
     g.mount("tr", Box::new(Transfer::new(items()).with_target([0, 1])));
     g.relayout();
-    assert_eq!(as_tr(&g, "tr").target_ids(), vec!["a".to_string(), "b".to_string()]);
+    assert_eq!(
+        as_tr(&g, "tr").target_ids(),
+        vec!["a".to_string(), "b".to_string()]
+    );
 
     let tgt0 = part_box(&g, "tr", "tgt-0"); // Alpha in target
     g.left_click(tgt0.x + 8.0, tgt0.y + tgt0.height / 2.0);
     let _ = g.process();
     g.relayout();
     let to_src = part_box(&g, "tr", "to-source");
-    g.left_click(to_src.x + to_src.width / 2.0, to_src.y + to_src.height / 2.0);
+    g.left_click(
+        to_src.x + to_src.width / 2.0,
+        to_src.y + to_src.height / 2.0,
+    );
     let a = g.process();
     // Alpha returns to source → target now only has Bravo.
     assert_eq!(a[0].payload.as_deref(), Some("b"));
@@ -130,16 +147,27 @@ fn row_hit_comes_from_layout_not_constant() {
     mount(&mut g, "tr");
     let r0 = part_box(&g, "tr", "src-0");
     let r2 = part_box(&g, "tr", "src-2");
-    assert!(r0.height >= 56.0, "precondition: tall first row (got {})", r0.height);
+    assert!(
+        r0.height >= 56.0,
+        "precondition: tall first row (got {})",
+        r0.height
+    );
     // With a 60px first row, a uniform pitch from r0.top would over/under-count r2.
     g.left_click(r2.x + 8.0, r2.y + r2.height / 2.0);
     let _ = g.process();
     g.relayout();
     // Now move-selected and confirm it moved Charlie (index 2), not a neighbour.
     let to_tgt = part_box(&g, "tr", "to-target");
-    g.left_click(to_tgt.x + to_tgt.width / 2.0, to_tgt.y + to_tgt.height / 2.0);
+    g.left_click(
+        to_tgt.x + to_tgt.width / 2.0,
+        to_tgt.y + to_tgt.height / 2.0,
+    );
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("c"), "row-2's REAL box selected Charlie");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("c"),
+        "row-2's REAL box selected Charlie"
+    );
 }
 
 /// Moving restyles the rasterized pixels: select a source row (turns selected,
@@ -157,7 +185,10 @@ fn move_changes_pixels() {
     let _ = g.process();
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(before != after, "selecting a source row must restyle its pixels");
+    assert!(
+        before != after,
+        "selecting a source row must restyle its pixels"
+    );
 }
 
 // ── Added: deep visual-STATE / styling coverage (no fake-green) ──────────────
@@ -170,7 +201,10 @@ fn row_hover_restyles_pixels() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
     mount(&mut g, "tr");
     let r1 = part_box(&g, "tr", "src-1");
-    let (sx, sy) = ((r1.x + r1.width / 2.0) as u32, (r1.y + r1.height / 2.0) as u32);
+    let (sx, sy) = (
+        (r1.x + r1.width / 2.0) as u32,
+        (r1.y + r1.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
 
     g.pointer_move(r1.x + r1.width / 2.0, r1.y + r1.height / 2.0);
@@ -220,7 +254,10 @@ fn selection_styling_tracks_selected_row() {
     ga.left_click(a0.x + 8.0, a0.y + a0.height / 2.0);
     let _ = ga.process();
     ga.relayout();
-    assert!(as_tr(&ga, "tr").source_indices().contains(&0), "row 0 stays in source (selection only)");
+    assert!(
+        as_tr(&ga, "tr").source_indices().contains(&0),
+        "row 0 stays in source (selection only)"
+    );
     let (sx, sy) = ((a0.x + 4.0) as u32, (a0.y + a0.height / 2.0) as u32);
     let row0_when_selected = Gallery::pixel(&ga.rasterize(), sx, sy);
 
@@ -232,8 +269,11 @@ fn selection_styling_tracks_selected_row() {
     let _ = gb.process();
     gb.relayout();
     let b0 = part_box(&gb, "tr", "src-0");
-    let row0_when_resting =
-        Gallery::pixel(&gb.rasterize(), (b0.x + 4.0) as u32, (b0.y + b0.height / 2.0) as u32);
+    let row0_when_resting = Gallery::pixel(
+        &gb.rasterize(),
+        (b0.x + 4.0) as u32,
+        (b0.y + b0.height / 2.0) as u32,
+    );
 
     assert!(
         row0_when_selected != row0_when_resting,
@@ -258,7 +298,10 @@ fn disabled_move_button_is_dimmed_and_inert() {
     g.relayout();
     let en = part_box(&g, "tr", "to-target");
     let fb_en = g.rasterize();
-    assert!((dis.x - en.x).abs() < 1.0 && (dis.width - en.width).abs() < 1.0, "same button geometry");
+    assert!(
+        (dis.x - en.x).abs() < 1.0 && (dis.width - en.width).abs() < 1.0,
+        "same button geometry"
+    );
 
     // The dimmed (disabled) button differs from the enabled one somewhere.
     let y = (dis.y + dis.height / 2.0) as u32;
@@ -269,7 +312,10 @@ fn disabled_move_button_is_dimmed_and_inert() {
             break;
         }
     }
-    assert!(differs, "the disabled move button must render dimmed vs the enabled one");
+    assert!(
+        differs,
+        "the disabled move button must render dimmed vs the enabled one"
+    );
 
     // And the disabled button's click was inert: at the start (nothing selected),
     // clicking to-target moved nothing.
@@ -296,5 +342,8 @@ fn disabled_transfer_swallows_interaction() {
     assert!(a.is_empty(), "a disabled transfer emits nothing");
     g.relayout();
     assert!(as_tr(&g, "tr").target_ids().is_empty(), "nothing moved");
-    assert!(!as_tr(&g, "tr").focusable(), "a disabled transfer is not focusable");
+    assert!(
+        !as_tr(&g, "tr").focusable(),
+        "a disabled transfer is not focusable"
+    );
 }

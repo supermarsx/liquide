@@ -120,10 +120,14 @@ impl Shell {
     /// tiling/maximize (t73-multimon §3.2). Per-monitor chrome beyond the primary
     /// is deferred (start: primary only, per the spec).
     pub(crate) fn publish_chrome_insets(&mut self) {
-        use liquide_dock::DockPosition;
         use liquide_display::WorkAreaInsets;
+        use liquide_dock::DockPosition;
 
-        let Some(primary) = self.desktop_layout.as_ref().and_then(DesktopLayout::primary) else {
+        let Some(primary) = self
+            .desktop_layout
+            .as_ref()
+            .and_then(DesktopLayout::primary)
+        else {
             return;
         };
 
@@ -137,7 +141,9 @@ impl Shell {
         if self.dock.is_visible() {
             match self.dock.config().position {
                 DockPosition::Bottom => bottom = dock_bounds.height.max(0.0).round() as u32,
-                DockPosition::Top => top = top.saturating_add(dock_bounds.height.max(0.0).round() as u32),
+                DockPosition::Top => {
+                    top = top.saturating_add(dock_bounds.height.max(0.0).round() as u32)
+                }
                 DockPosition::Left => left = dock_bounds.width.max(0.0).round() as u32,
                 DockPosition::Right => right = dock_bounds.width.max(0.0).round() as u32,
             }

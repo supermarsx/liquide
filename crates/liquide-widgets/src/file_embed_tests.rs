@@ -8,7 +8,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use crate::file_embed::{FileEmbed, FileState, DOWNLOAD_ACTION, OPEN_ACTION};
+use crate::file_embed::{DOWNLOAD_ACTION, FileEmbed, FileState, OPEN_ACTION};
 use crate::gallery::Gallery;
 use crate::layout_query::LayoutQuery;
 
@@ -82,7 +82,11 @@ fn present_file_reads_real_metadata() {
     assert_eq!(fe.size(), Some(4096), "size reflects the 4096 real bytes");
     assert_eq!(fe.state(), &FileState::Present { size: 4096 });
     // The display name is the file's own name.
-    assert!(fe.display_name().ends_with("report.pdf"), "name from the path: {}", fe.display_name());
+    assert!(
+        fe.display_name().ends_with("report.pdf"),
+        "name from the path: {}",
+        fe.display_name()
+    );
     // The type class is derived from the .pdf extension.
     assert_eq!(fe.type_class(), "pdf");
 
@@ -145,7 +149,10 @@ fn open_affordance_emits_with_path() {
     let a = g.process();
     assert_eq!(a.len(), 1);
     assert_eq!(a[0].name, OPEN_ACTION);
-    assert_eq!(a[0].payload.as_deref(), Some(path.to_string_lossy().as_ref()));
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some(path.to_string_lossy().as_ref())
+    );
 
     let _ = std::fs::remove_file(&path);
 }
@@ -174,7 +181,10 @@ fn download_affordance_emits_from_its_own_box() {
         open.right(),
         download.x
     );
-    g.left_click(download.x + download.width / 2.0, download.y + download.height / 2.0);
+    g.left_click(
+        download.x + download.width / 2.0,
+        download.y + download.height / 2.0,
+    );
     let a = g.process();
     assert_eq!(a[0].name, DOWNLOAD_ACTION);
 
@@ -195,7 +205,8 @@ fn errored_file_affordances_are_inert() {
     let root = g.host.root_of("fe").unwrap();
     let open = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        q.box_of_part(root, "open").expect("open box still laid out (disabled)")
+        q.box_of_part(root, "open")
+            .expect("open box still laid out (disabled)")
     };
     g.left_click(open.x + open.width / 2.0, open.y + open.height / 2.0);
     let a = g.process();
@@ -212,7 +223,10 @@ fn directory_path_is_an_error() {
     g.relayout();
     let fe = as_fe(&g, "fe");
     assert!(!fe.is_present(), "a directory is not a present file");
-    assert!(matches!(fe.state(), FileState::Error { .. }), "directory → error");
+    assert!(
+        matches!(fe.state(), FileState::Error { .. }),
+        "directory → error"
+    );
 }
 
 /// The error state restyles pixels (the error tint vs. a present card): sample
@@ -229,7 +243,10 @@ fn error_state_changes_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "icon").expect("icon box")
     };
-    let (sx, sy) = ((icon.x + icon.width / 2.0) as u32, (icon.y + icon.height / 2.0) as u32);
+    let (sx, sy) = (
+        (icon.x + icon.width / 2.0) as u32,
+        (icon.y + icon.height / 2.0) as u32,
+    );
     let ok_px = Gallery::pixel(&g.rasterize(), sx, sy);
 
     let mut missing = std::env::temp_dir();
@@ -249,7 +266,8 @@ fn error_state_changes_pixels() {
 fn fe_part(g: &Gallery, id: &str, part: &str) -> liquide_layout::geometry::Rect {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    q.box_of_part(root, part).unwrap_or_else(|| panic!("part {part} box"))
+    q.box_of_part(root, part)
+        .unwrap_or_else(|| panic!("part {part} box"))
 }
 
 /// The type-class STATE ICON paints distinct colours for different file types:
@@ -262,21 +280,35 @@ fn type_icon_colour_differs_across_file_types() {
     g_pdf.mount("fe", Box::new(FileEmbed::probed(&pdf)));
     g_pdf.relayout();
     let i = fe_part(&g_pdf, "fe", "icon");
-    let pdf_px = Gallery::pixel(&g_pdf.rasterize(), (i.x + i.width / 2.0) as u32, (i.y + i.height / 2.0) as u32);
+    let pdf_px = Gallery::pixel(
+        &g_pdf.rasterize(),
+        (i.x + i.width / 2.0) as u32,
+        (i.y + i.height / 2.0) as u32,
+    );
 
     let code = write_temp("main.rs", &vec![0u8; 64]);
     let mut g_code = Gallery::new(W, H, "lq-gallery { padding: 12px; }");
     g_code.mount("fe", Box::new(FileEmbed::probed(&code)));
     g_code.relayout();
     let j = fe_part(&g_code, "fe", "icon");
-    let code_px = Gallery::pixel(&g_code.rasterize(), (j.x + j.width / 2.0) as u32, (j.y + j.height / 2.0) as u32);
+    let code_px = Gallery::pixel(
+        &g_code.rasterize(),
+        (j.x + j.width / 2.0) as u32,
+        (j.y + j.height / 2.0) as u32,
+    );
 
     assert!(
         pdf_px != code_px,
         "a PDF icon (red) and a code icon (green) must paint distinct colours (pdf {pdf_px:?} code {code_px:?})"
     );
-    assert!(pdf_px.r > pdf_px.g, "pdf icon is red-dominant (got {pdf_px:?})");
-    assert!(code_px.g > code_px.r, "code icon is green-dominant (got {code_px:?})");
+    assert!(
+        pdf_px.r > pdf_px.g,
+        "pdf icon is red-dominant (got {pdf_px:?})"
+    );
+    assert!(
+        code_px.g > code_px.r,
+        "code icon is green-dominant (got {code_px:?})"
+    );
 
     let _ = std::fs::remove_file(&pdf);
     let _ = std::fs::remove_file(&code);
@@ -291,9 +323,18 @@ fn state_icon_paints() {
     g.mount("fe", Box::new(FileEmbed::probed(&img)));
     g.relayout();
     let i = fe_part(&g, "fe", "icon");
-    let px = Gallery::pixel(&g.rasterize(), (i.x + i.width / 2.0) as u32, (i.y + i.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &g.rasterize(),
+        (i.x + i.width / 2.0) as u32,
+        (i.y + i.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "the state icon must paint (alpha {})", px.a);
-    assert!(i.width >= 36.0 && i.height >= 36.0, "icon is CSS-sized 40px (got {}x{})", i.width, i.height);
+    assert!(
+        i.width >= 36.0 && i.height >= 36.0,
+        "icon is CSS-sized 40px (got {}x{})",
+        i.width,
+        i.height
+    );
     let _ = std::fs::remove_file(&img);
 }
 
@@ -311,7 +352,10 @@ fn error_state_retints_card_body() {
         g.box_of(node).unwrap()
     };
     // Sample on the card's top border line (the .error border colour change).
-    let (sx, sy) = ((root_box.x + root_box.width / 2.0) as u32, root_box.y as u32);
+    let (sx, sy) = (
+        (root_box.x + root_box.width / 2.0) as u32,
+        root_box.y as u32,
+    );
     let present_px = Gallery::pixel(&g.rasterize(), sx, sy);
 
     let mut missing = std::env::temp_dir();
@@ -369,7 +413,9 @@ fn error_sub_line_colour_differs_from_present() {
     g.relayout();
     let sub = fe_part(&g, "fe", "sub");
     let y = (sub.y + sub.height / 2.0) as u32;
-    let scan = |fb: &liquide_compositor::framebuffer::FrameBuffer, r: &liquide_layout::geometry::Rect| -> Vec<liquide_compositor::pixel::Color> {
+    let scan = |fb: &liquide_compositor::framebuffer::FrameBuffer,
+                r: &liquide_layout::geometry::Rect|
+     -> Vec<liquide_compositor::pixel::Color> {
         ((r.x as u32 + 1)..((r.x + r.width) as u32).saturating_sub(1))
             .step_by(2)
             .map(|x| Gallery::pixel(fb, x, y))
@@ -443,7 +489,9 @@ fn errored_affordances_render_dimmed() {
     // signature (sampled relative to its own box, so x-position differences from
     // the meta column don't matter): the enabled border must outweigh the dimmed
     // one. We sum the border-pixel intensity along each Open's top edge.
-    let edge_intensity = |fb: &liquide_compositor::framebuffer::FrameBuffer, r: &liquide_layout::geometry::Rect| -> u64 {
+    let edge_intensity = |fb: &liquide_compositor::framebuffer::FrameBuffer,
+                          r: &liquide_layout::geometry::Rect|
+     -> u64 {
         let mut sum = 0u64;
         let y = r.y as u32;
         for x in (r.x as u32 + 1)..((r.x + r.width) as u32 - 1) {

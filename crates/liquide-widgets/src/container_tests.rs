@@ -18,12 +18,20 @@ const H: u32 = 280;
 /// A panel renders a real paint box and slots its child text.
 #[test]
 fn panel_renders_paint_box() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-panel { width: 200px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-panel { width: 200px; }",
+    );
     g.mount("p", Box::new(Panel::new().text("Hello")));
     g.relayout();
     let node = g.host.root_of("p").unwrap();
     let r = g.box_of(node).expect("panel laid out");
-    assert!((r.width - 200.0).abs() < 2.0, "panel width from CSS (got {})", r.width);
+    assert!(
+        (r.width - 200.0).abs() < 2.0,
+        "panel width from CSS (got {})",
+        r.width
+    );
     let fb = g.rasterize();
     let px = Gallery::pixel(&fb, (r.x + 8.0) as u32, (r.y + 8.0) as u32);
     assert!(px.a > 0, "panel must paint a surface");
@@ -33,11 +41,19 @@ fn panel_renders_paint_box() {
 /// geometry is layout-derived, not a constant.
 #[test]
 fn panel_box_comes_from_css_not_constant() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-panel { width: 311px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-panel { width: 311px; }",
+    );
     g.mount("p", Box::new(Panel::new().text("x")));
     g.relayout();
     let r = g.box_of(g.host.root_of("p").unwrap()).unwrap();
-    assert!((r.width - 311.0).abs() < 2.0, "panel must track the CSS width (got {})", r.width);
+    assert!(
+        (r.width - 311.0).abs() < 2.0,
+        "panel must track the CSS width (got {})",
+        r.width
+    );
 }
 
 /// A card emits header / body / footer regions, locatable by data-part, each
@@ -48,7 +64,11 @@ fn card_has_header_body_footer_regions() {
         .header_text("Title")
         .child(TemplateNode::text("Body content"))
         .footer_text("Footer");
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-card { width: 240px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-card { width: 240px; }",
+    );
     g.mount("c", Box::new(card));
     g.relayout();
 
@@ -84,7 +104,11 @@ fn card_omits_absent_regions() {
 #[test]
 fn group_box_caption_and_content() {
     let gb = GroupBox::new("Options").text("inside the group");
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-group-box { width: 220px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-group-box { width: 220px; }",
+    );
     g.mount("gb", Box::new(gb));
     g.relayout();
 
@@ -92,10 +116,17 @@ fn group_box_caption_and_content() {
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let caption = q.box_of_part(root, "caption").expect("caption box");
     let content = q.box_of_part(root, "content").expect("content box");
-    assert!(caption.y <= content.y, "caption sits at/above the content region");
+    assert!(
+        caption.y <= content.y,
+        "caption sits at/above the content region"
+    );
 
     let outer = g.box_of(root).unwrap();
-    assert!((outer.width - 220.0).abs() < 2.0, "group box width from CSS (got {})", outer.width);
+    assert!(
+        (outer.width - 220.0).abs() < 2.0,
+        "group box width from CSS (got {})",
+        outer.width
+    );
     let fb = g.rasterize();
     // The caption has a solid background — sample its centre to prove the group
     // box renders real ink.
@@ -132,13 +163,21 @@ fn panel_border_differs_from_flush_variant() {
     // Sample the left border column at vertical mid-height.
     let (ex, ey) = (r.x as u32, (r.y + r.height / 2.0) as u32);
     let bordered = Gallery::pixel(&g.rasterize(), ex, ey);
-    assert!(bordered.a > 0, "default panel must paint a border edge (alpha {})", bordered.a);
+    assert!(
+        bordered.a > 0,
+        "default panel must paint a border edge (alpha {})",
+        bordered.a
+    );
 
     let mut gf = Gallery::new(W, H, css);
     gf.mount("p", Box::new(Panel::new().variant("flush").text("x")));
     gf.relayout();
     let rf = gf.box_of(gf.host.root_of("p").unwrap()).unwrap();
-    let flush = Gallery::pixel(&gf.rasterize(), rf.x as u32, (rf.y + rf.height / 2.0) as u32);
+    let flush = Gallery::pixel(
+        &gf.rasterize(),
+        rf.x as u32,
+        (rf.y + rf.height / 2.0) as u32,
+    );
     assert!(
         bordered != flush,
         "default panel's border edge must differ from the flush variant's (bordered {bordered:?} flush {flush:?})"
@@ -154,7 +193,11 @@ fn card_header_divider_paints() {
     let card = Card::new()
         .header_text("Title")
         .child(TemplateNode::text("Body content"));
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-card { width: 240px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-card { width: 240px; }",
+    );
     g.mount("c", Box::new(card));
     g.relayout();
     let root = g.host.root_of("c").unwrap();
@@ -167,7 +210,11 @@ fn card_header_divider_paints() {
     let interior = Gallery::pixel(&fb, cx, (header.y + 3.0) as u32);
     // The divider row sits at the header's bottom border.
     let divider = Gallery::pixel(&fb, cx, (header.y + header.height - 1.0) as u32);
-    assert!(divider.a > 0, "header divider must paint (alpha {})", divider.a);
+    assert!(
+        divider.a > 0,
+        "header divider must paint (alpha {})",
+        divider.a
+    );
     assert!(
         divider != interior,
         "header's bottom-border divider must differ from the header interior (divider {divider:?} interior {interior:?})"
@@ -182,7 +229,11 @@ fn card_header_divider_paints() {
 #[test]
 fn group_box_caption_fill_differs_from_content() {
     let gb = GroupBox::new("Options").text("inside the group");
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; } lq-group-box { width: 220px; height: 120px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 16px; } lq-group-box { width: 220px; height: 120px; }",
+    );
     g.mount("gb", Box::new(gb));
     g.relayout();
     let root = g.host.root_of("gb").unwrap();

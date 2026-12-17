@@ -318,7 +318,14 @@ pub fn draw_icon(fb: &mut FrameBuffer, icon_id: u32, bounds: Rect, color: Color,
         // Unknown / unmapped icon (includes id 0): draw a visible placeholder
         // glyph — a bordered box with a centre dot — so the missing icon is
         // obvious and debuggable rather than silently blank.
-        draw_placeholder(fb, &bounds, color, detail_color(color), BlendMode::SrcOver, lut);
+        draw_placeholder(
+            fb,
+            &bounds,
+            color,
+            detail_color(color),
+            BlendMode::SrcOver,
+            lut,
+        );
         return;
     };
 
@@ -844,21 +851,9 @@ fn draw_search(
     _lut: &SrgbLut,
 ) {
     // Lens ring (stroked, open centre).
-    stroke_path(
-        fb,
-        &circle_path(b, 0.42, 0.40, 0.24),
-        pr(b, 0.09),
-        color,
-        m,
-    );
+    stroke_path(fb, &circle_path(b, 0.42, 0.40, 0.24), pr(b, 0.09), color, m);
     // Handle (thick diagonal stroke off the lower-right of the lens).
-    stroke_path(
-        fb,
-        &line2(b, 0.60, 0.58, 0.88, 0.86),
-        pr(b, 0.11),
-        color,
-        m,
-    );
+    stroke_path(fb, &line2(b, 0.60, 0.58, 0.88, 0.86), pr(b, 0.11), color, m);
 }
 
 /// Power symbol: stroked circle ring with vertical bar through the top.
@@ -971,9 +966,21 @@ fn draw_placeholder(
     lut: &SrgbLut,
 ) {
     // Bordered box.
-    stroke_path(fb, &nrect(b, 0.12, 0.12, 0.76, 0.76, 0.12), pr(b, 0.05), color, m);
+    stroke_path(
+        fb,
+        &nrect(b, 0.12, 0.12, 0.76, 0.76, 0.12),
+        pr(b, 0.05),
+        color,
+        m,
+    );
     // Centre dot.
-    fill_path(fb, &circle_path(b, 0.50, 0.50, 0.09), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &circle_path(b, 0.50, 0.50, 0.09),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
 }
 
 /// House: roof triangle, body, and door.
@@ -993,9 +1000,21 @@ fn draw_folder_home(
     pb.move_to(ax, ay).line_to(rx, ry).line_to(lx, ly).close();
     fill_path(fb, &pb.build(), &Fill::Solid(color), m, lut);
     // Body.
-    fill_path(fb, &nrect(b, 0.22, 0.46, 0.56, 0.42, 0.03), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.22, 0.46, 0.56, 0.42, 0.03),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Door.
-    fill_path(fb, &nrect_flat(b, 0.42, 0.60, 0.16, 0.28), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect_flat(b, 0.42, 0.60, 0.16, 0.28),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
 }
 
 /// Folder with an open front flap.
@@ -1008,15 +1027,31 @@ fn draw_folder_open(
     lut: &SrgbLut,
 ) {
     // Tab + back body.
-    fill_path(fb, &nrect(b, 0.06, 0.20, 0.34, 0.14, 0.03), &Fill::Solid(color), m, lut);
-    fill_path(fb, &nrect(b, 0.06, 0.30, 0.88, 0.55, 0.05), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.06, 0.20, 0.34, 0.14, 0.03),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect(b, 0.06, 0.30, 0.88, 0.55, 0.05),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Open front flap (trapezoid, detail).
     let (x1, y1) = px(b, 0.04, 0.86);
     let (x2, y2) = px(b, 0.18, 0.52);
     let (x3, y3) = px(b, 0.96, 0.52);
     let (x4, y4) = px(b, 0.82, 0.86);
     let mut pb = PathBuilder::new();
-    pb.move_to(x1, y1).line_to(x2, y2).line_to(x3, y3).line_to(x4, y4).close();
+    pb.move_to(x1, y1)
+        .line_to(x2, y2)
+        .line_to(x3, y3)
+        .line_to(x4, y4)
+        .close();
     fill_path(fb, &pb.build(), &Fill::Solid(detail), m, lut);
 }
 
@@ -1058,9 +1093,21 @@ fn draw_recent(
     lut: &SrgbLut,
 ) {
     // Page.
-    fill_path(fb, &nrect(b, 0.16, 0.08, 0.58, 0.84, 0.05), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.16, 0.08, 0.58, 0.84, 0.05),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Clock face (detail) lower-right.
-    fill_path(fb, &circle_path(b, 0.64, 0.66, 0.28), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &circle_path(b, 0.64, 0.66, 0.28),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Hands (primary colour).
     let sw = pr(b, 0.035);
     stroke_path(fb, &line2(b, 0.64, 0.66, 0.64, 0.46), sw, color, m);
@@ -1076,11 +1123,35 @@ fn draw_network(
     m: BlendMode,
     lut: &SrgbLut,
 ) {
-    fill_path(fb, &nrect(b, 0.12, 0.16, 0.76, 0.28, 0.05), &Fill::Solid(color), m, lut);
-    fill_path(fb, &nrect(b, 0.12, 0.56, 0.76, 0.28, 0.05), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.12, 0.16, 0.76, 0.28, 0.05),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect(b, 0.12, 0.56, 0.76, 0.28, 0.05),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // LEDs.
-    fill_path(fb, &circle_path(b, 0.22, 0.30, 0.05), &Fill::Solid(detail), m, lut);
-    fill_path(fb, &circle_path(b, 0.22, 0.70, 0.05), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &circle_path(b, 0.22, 0.30, 0.05),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &circle_path(b, 0.22, 0.70, 0.05),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Vent slots.
     let sw = pr(b, 0.03);
     stroke_path(fb, &line2(b, 0.38, 0.30, 0.80, 0.30), sw, detail, m);
@@ -1099,10 +1170,28 @@ fn draw_lock(
     // Shackle: full ring, body covers its lower half.
     stroke_path(fb, &circle_path(b, 0.50, 0.40, 0.20), pr(b, 0.07), color, m);
     // Body.
-    fill_path(fb, &nrect(b, 0.20, 0.44, 0.60, 0.46, 0.06), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.20, 0.44, 0.60, 0.46, 0.06),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Keyhole.
-    fill_path(fb, &circle_path(b, 0.50, 0.60, 0.07), &Fill::Solid(detail), m, lut);
-    fill_path(fb, &nrect_flat(b, 0.47, 0.62, 0.06, 0.16), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &circle_path(b, 0.50, 0.60, 0.07),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect_flat(b, 0.47, 0.62, 0.06, 0.16),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
 }
 
 /// Warning triangle with an exclamation mark.
@@ -1121,8 +1210,20 @@ fn draw_warning(
     pb.move_to(ax, ay).line_to(rx, ry).line_to(lx, ly).close();
     fill_path(fb, &pb.build(), &Fill::Solid(color), m, lut);
     // Exclamation bar + dot.
-    stroke_path(fb, &line2(b, 0.50, 0.38, 0.50, 0.64), pr(b, 0.06), detail, m);
-    fill_path(fb, &circle_path(b, 0.50, 0.76, 0.045), &Fill::Solid(detail), m, lut);
+    stroke_path(
+        fb,
+        &line2(b, 0.50, 0.38, 0.50, 0.64),
+        pr(b, 0.06),
+        detail,
+        m,
+    );
+    fill_path(
+        fb,
+        &circle_path(b, 0.50, 0.76, 0.045),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
 }
 
 /// Pencil: diagonal shaft with eraser and tip.
@@ -1137,13 +1238,22 @@ fn draw_edit(
     // Shaft.
     stroke_path(fb, &line2(b, 0.26, 0.74, 0.70, 0.30), pr(b, 0.13), color, m);
     // Eraser end.
-    stroke_path(fb, &line2(b, 0.70, 0.30, 0.80, 0.20), pr(b, 0.13), detail, m);
+    stroke_path(
+        fb,
+        &line2(b, 0.70, 0.30, 0.80, 0.20),
+        pr(b, 0.13),
+        detail,
+        m,
+    );
     // Tip.
     let (tx, ty) = px(b, 0.18, 0.82);
     let (p1x, p1y) = px(b, 0.32, 0.70);
     let (p2x, p2y) = px(b, 0.26, 0.64);
     let mut pb = PathBuilder::new();
-    pb.move_to(tx, ty).line_to(p1x, p1y).line_to(p2x, p2y).close();
+    pb.move_to(tx, ty)
+        .line_to(p1x, p1y)
+        .line_to(p2x, p2y)
+        .close();
     fill_path(fb, &pb.build(), &Fill::Solid(color), m, lut);
 }
 
@@ -1156,11 +1266,29 @@ fn draw_package(
     m: BlendMode,
     lut: &SrgbLut,
 ) {
-    fill_path(fb, &nrect(b, 0.12, 0.24, 0.76, 0.62, 0.04), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.12, 0.24, 0.76, 0.62, 0.04),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Lid band.
-    fill_path(fb, &nrect_flat(b, 0.12, 0.24, 0.76, 0.14), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect_flat(b, 0.12, 0.24, 0.76, 0.14),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Tape.
-    stroke_path(fb, &line2(b, 0.50, 0.24, 0.50, 0.86), pr(b, 0.05), detail, m);
+    stroke_path(
+        fb,
+        &line2(b, 0.50, 0.24, 0.50, 0.86),
+        pr(b, 0.05),
+        detail,
+        m,
+    );
 }
 
 /// Window minimize: a single low horizontal bar.
@@ -1172,7 +1300,13 @@ fn draw_window_minimize(
     m: BlendMode,
     lut: &SrgbLut,
 ) {
-    fill_path(fb, &nrect(b, 0.18, 0.54, 0.64, 0.11, 0.03), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.18, 0.54, 0.64, 0.11, 0.03),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
 }
 
 /// Window maximize: a square outline.
@@ -1184,7 +1318,13 @@ fn draw_window_maximize(
     m: BlendMode,
     _lut: &SrgbLut,
 ) {
-    stroke_path(fb, &nrect(b, 0.16, 0.16, 0.68, 0.68, 0.04), pr(b, 0.06), color, m);
+    stroke_path(
+        fb,
+        &nrect(b, 0.16, 0.16, 0.68, 0.68, 0.04),
+        pr(b, 0.06),
+        color,
+        m,
+    );
 }
 
 /// Window close: an X.
@@ -1222,20 +1362,32 @@ fn draw_wallpaper(
         m,
     );
     // Sun (solid disc, upper-left).
-    fill_path(fb, &circle_path(b, 0.32, 0.36, 0.11), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &circle_path(b, 0.32, 0.36, 0.11),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Front mountain (solid silhouette).
     let (a1, a1y) = px(b, 0.12, 0.82);
     let (a2, a2y) = px(b, 0.40, 0.46);
     let (a3, a3y) = px(b, 0.62, 0.82);
     let mut pb = PathBuilder::new();
-    pb.move_to(a1, a1y).line_to(a2, a2y).line_to(a3, a3y).close();
+    pb.move_to(a1, a1y)
+        .line_to(a2, a2y)
+        .line_to(a3, a3y)
+        .close();
     fill_path(fb, &pb.build(), &Fill::Solid(color), m, lut);
     // Back mountain (solid silhouette).
     let (c1, c1y) = px(b, 0.48, 0.82);
     let (c2, c2y) = px(b, 0.70, 0.54);
     let (c3, c3y) = px(b, 0.90, 0.82);
     let mut pb = PathBuilder::new();
-    pb.move_to(c1, c1y).line_to(c2, c2y).line_to(c3, c3y).close();
+    pb.move_to(c1, c1y)
+        .line_to(c2, c2y)
+        .line_to(c3, c3y)
+        .close();
     fill_path(fb, &pb.build(), &Fill::Solid(color), m, lut);
 }
 
@@ -1248,11 +1400,35 @@ fn draw_display(
     m: BlendMode,
     lut: &SrgbLut,
 ) {
-    fill_path(fb, &nrect(b, 0.10, 0.16, 0.80, 0.52, 0.05), &Fill::Solid(color), m, lut);
-    fill_path(fb, &nrect_flat(b, 0.18, 0.22, 0.64, 0.40), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.10, 0.16, 0.80, 0.52, 0.05),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect_flat(b, 0.18, 0.22, 0.64, 0.40),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Stand neck + base.
-    fill_path(fb, &nrect_flat(b, 0.44, 0.68, 0.12, 0.12), &Fill::Solid(color), m, lut);
-    fill_path(fb, &nrect(b, 0.30, 0.80, 0.40, 0.09, 0.03), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect_flat(b, 0.44, 0.68, 0.12, 0.12),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect(b, 0.30, 0.80, 0.40, 0.09, 0.03),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
 }
 
 /// Person avatar: head circle and rounded shoulders.
@@ -1264,8 +1440,20 @@ fn draw_user(
     m: BlendMode,
     lut: &SrgbLut,
 ) {
-    fill_path(fb, &circle_path(b, 0.50, 0.30, 0.18), &Fill::Solid(color), m, lut);
-    fill_path(fb, &nrect(b, 0.18, 0.58, 0.64, 0.40, 0.22), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &circle_path(b, 0.50, 0.30, 0.18),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect(b, 0.18, 0.58, 0.64, 0.40, 0.22),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
 }
 
 /// Hard disk drive: body, platter, spindle, and activity LED.
@@ -1277,10 +1465,34 @@ fn draw_drive(
     m: BlendMode,
     lut: &SrgbLut,
 ) {
-    fill_path(fb, &nrect(b, 0.10, 0.28, 0.80, 0.44, 0.08), &Fill::Solid(color), m, lut);
-    fill_path(fb, &circle_path(b, 0.62, 0.50, 0.14), &Fill::Solid(detail), m, lut);
-    fill_path(fb, &circle_path(b, 0.62, 0.50, 0.04), &Fill::Solid(color), m, lut);
-    fill_path(fb, &circle_path(b, 0.24, 0.50, 0.05), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.10, 0.28, 0.80, 0.44, 0.08),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &circle_path(b, 0.62, 0.50, 0.14),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &circle_path(b, 0.62, 0.50, 0.04),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &circle_path(b, 0.24, 0.50, 0.05),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
 }
 
 /// Scissors (cut): two crossed blades with ring finger-holes at the bottom.
@@ -1297,7 +1509,13 @@ fn draw_edit_cut(
     stroke_path(fb, &line2(b, 0.28, 0.72, 0.84, 0.16), sw, color, m); // lower-left hole → upper-right tip
     stroke_path(fb, &line2(b, 0.72, 0.72, 0.16, 0.16), sw, color, m); // lower-right hole → upper-left tip
     // Pivot rivet.
-    fill_path(fb, &circle_path(b, 0.50, 0.50, 0.055), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &circle_path(b, 0.50, 0.50, 0.055),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Finger-hole rings.
     stroke_path(fb, &circle_path(b, 0.26, 0.78, 0.12), pr(b, 0.05), color, m);
     stroke_path(fb, &circle_path(b, 0.74, 0.78, 0.12), pr(b, 0.05), color, m);
@@ -1313,11 +1531,29 @@ fn draw_edit_copy(
     lut: &SrgbLut,
 ) {
     // Back sheet (upper-right), drawn solid.
-    fill_path(fb, &nrect(b, 0.34, 0.10, 0.44, 0.56, 0.04), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.34, 0.10, 0.44, 0.56, 0.04),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Front sheet (lower-left): solid border via a color rect, then a detail
     // inner fill so the two sheets read as distinct overlapping pages.
-    fill_path(fb, &nrect(b, 0.16, 0.32, 0.44, 0.56, 0.04), &Fill::Solid(color), m, lut);
-    fill_path(fb, &nrect(b, 0.20, 0.36, 0.36, 0.48, 0.03), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.16, 0.32, 0.44, 0.56, 0.04),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect(b, 0.20, 0.36, 0.36, 0.48, 0.03),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Text lines on the front sheet.
     let sw = pr(b, 0.028);
     stroke_path(fb, &line2(b, 0.26, 0.48, 0.50, 0.48), sw, color, m);
@@ -1335,12 +1571,36 @@ fn draw_edit_paste(
     lut: &SrgbLut,
 ) {
     // Clipboard board.
-    fill_path(fb, &nrect(b, 0.16, 0.14, 0.68, 0.80, 0.06), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.16, 0.14, 0.68, 0.80, 0.06),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Paper sheet on the board (detail, inset).
-    fill_path(fb, &nrect(b, 0.26, 0.30, 0.48, 0.56, 0.03), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.26, 0.30, 0.48, 0.56, 0.03),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Top clip (a small tab straddling the board's top edge).
-    fill_path(fb, &nrect(b, 0.38, 0.06, 0.24, 0.16, 0.05), &Fill::Solid(color), m, lut);
-    fill_path(fb, &nrect(b, 0.43, 0.02, 0.14, 0.10, 0.04), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.38, 0.06, 0.24, 0.16, 0.05),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
+    fill_path(
+        fb,
+        &nrect(b, 0.43, 0.02, 0.14, 0.10, 0.04),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
     // Text lines on the sheet.
     let sw = pr(b, 0.028);
     stroke_path(fb, &line2(b, 0.33, 0.44, 0.67, 0.44), sw, color, m);
@@ -1371,7 +1631,9 @@ fn draw_edit_undo(
     let ey = cy + r * end.sin();
     let d = pr(b, 0.16);
     let mut head = PathBuilder::new();
-    head.move_to(ex + d, ey - d).line_to(ex, ey).line_to(ex + d, ey + d);
+    head.move_to(ex + d, ey - d)
+        .line_to(ex, ey)
+        .line_to(ex + d, ey + d);
     stroke_path(fb, &head.build(), sw, color, m);
 }
 
@@ -1399,7 +1661,9 @@ fn draw_edit_redo(
     let ey = cy + r * end.sin();
     let d = pr(b, 0.16);
     let mut head = PathBuilder::new();
-    head.move_to(ex - d, ey - d).line_to(ex, ey).line_to(ex - d, ey + d);
+    head.move_to(ex - d, ey - d)
+        .line_to(ex, ey)
+        .line_to(ex - d, ey + d);
     stroke_path(fb, &head.build(), sw, color, m);
 }
 
@@ -1430,7 +1694,13 @@ fn draw_process_stop(
     pb.close();
     fill_path(fb, &pb.build(), &Fill::Solid(color), m, lut);
     // Prohibition bar.
-    fill_path(fb, &nrect(b, 0.24, 0.43, 0.52, 0.14, 0.03), &Fill::Solid(detail), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.24, 0.43, 0.52, 0.14, 0.03),
+        &Fill::Solid(detail),
+        m,
+        lut,
+    );
 }
 
 /// Video: a screen with a centred play triangle.
@@ -1443,13 +1713,22 @@ fn draw_video(
     lut: &SrgbLut,
 ) {
     // Screen body.
-    fill_path(fb, &nrect(b, 0.08, 0.20, 0.84, 0.60, 0.08), &Fill::Solid(color), m, lut);
+    fill_path(
+        fb,
+        &nrect(b, 0.08, 0.20, 0.84, 0.60, 0.08),
+        &Fill::Solid(color),
+        m,
+        lut,
+    );
     // Play triangle (detail, pointing right).
     let (t1, t1y) = px(b, 0.40, 0.34);
     let (t2, t2y) = px(b, 0.40, 0.66);
     let (t3, t3y) = px(b, 0.66, 0.50);
     let mut pb = PathBuilder::new();
-    pb.move_to(t1, t1y).line_to(t2, t2y).line_to(t3, t3y).close();
+    pb.move_to(t1, t1y)
+        .line_to(t2, t2y)
+        .line_to(t3, t3y)
+        .close();
     fill_path(fb, &pb.build(), &Fill::Solid(detail), m, lut);
 }
 
@@ -1482,7 +1761,10 @@ fn draw_generic_file(
     corner
         .move_to(p1x, p1y)
         .line_to(p2x, p2y)
-        .line_to(px(b, 0.78 - fold, 0.06 + fold).0, px(b, 0.78 - fold, 0.06 + fold).1)
+        .line_to(
+            px(b, 0.78 - fold, 0.06 + fold).0,
+            px(b, 0.78 - fold, 0.06 + fold).1,
+        )
         .close();
     fill_path(fb, &corner.build(), &Fill::Solid(detail), m, lut);
     // Text lines.
@@ -1508,7 +1790,9 @@ fn draw_nav_back(
     let (hx, hy) = px(b, 0.26, 0.50);
     let d = pr(b, 0.22);
     let mut head = PathBuilder::new();
-    head.move_to(hx + d, hy - d).line_to(hx, hy).line_to(hx + d, hy + d);
+    head.move_to(hx + d, hy - d)
+        .line_to(hx, hy)
+        .line_to(hx + d, hy + d);
     stroke_path(fb, &head.build(), sw, color, m);
 }
 
@@ -1529,7 +1813,9 @@ fn draw_nav_forward(
     let (hx, hy) = px(b, 0.74, 0.50);
     let d = pr(b, 0.22);
     let mut head = PathBuilder::new();
-    head.move_to(hx - d, hy - d).line_to(hx, hy).line_to(hx - d, hy + d);
+    head.move_to(hx - d, hy - d)
+        .line_to(hx, hy)
+        .line_to(hx - d, hy + d);
     stroke_path(fb, &head.build(), sw, color, m);
 }
 
@@ -1549,7 +1835,9 @@ fn draw_nav_up(
     let (hx, hy) = px(b, 0.50, 0.26);
     let d = pr(b, 0.22);
     let mut head = PathBuilder::new();
-    head.move_to(hx - d, hy + d).line_to(hx, hy).line_to(hx + d, hy + d);
+    head.move_to(hx - d, hy + d)
+        .line_to(hx, hy)
+        .line_to(hx + d, hy + d);
     stroke_path(fb, &head.build(), sw, color, m);
 }
 
@@ -1584,7 +1872,10 @@ fn draw_nav_refresh(
     let (w1x, w1y) = (ex + nx * d * 0.9, ey + ny * d * 0.9);
     let (w2x, w2y) = (ex - nx * d * 0.9, ey - ny * d * 0.9);
     let mut head = PathBuilder::new();
-    head.move_to(w1x, w1y).line_to(ax, ay).line_to(w2x, w2y).close();
+    head.move_to(w1x, w1y)
+        .line_to(ax, ay)
+        .line_to(w2x, w2y)
+        .close();
     fill_path(fb, &head.build(), &Fill::Solid(color), m, lut);
 }
 
@@ -1694,7 +1985,13 @@ mod tests {
     fn render_glyph(id: u32) -> Vec<u8> {
         let lut = crate::color::SrgbLut::new();
         let mut fb = FrameBuffer::new(48, 48, PixelFormat::Bgra8);
-        draw_icon(&mut fb, id, Rect::new(4.0, 4.0, 40.0, 40.0), Color::new(230, 230, 230, 255), &lut);
+        draw_icon(
+            &mut fb,
+            id,
+            Rect::new(4.0, 4.0, 40.0, 40.0),
+            Color::new(230, 230, 230, 255),
+            &lut,
+        );
         fb.pixels().to_vec()
     }
 
@@ -1710,7 +2007,10 @@ mod tests {
         let rendered: Vec<(u32, Vec<u8>)> = ids.iter().map(|&id| (id, render_glyph(id))).collect();
 
         for (id, px) in &rendered {
-            assert!(px.iter().any(|&b| b != 0), "new glyph id {id} produced no ink");
+            assert!(
+                px.iter().any(|&b| b != 0),
+                "new glyph id {id} produced no ink"
+            );
         }
         for i in 0..rendered.len() {
             for j in (i + 1)..rendered.len() {
@@ -1738,7 +2038,11 @@ mod tests {
     /// Undo and redo are horizontal mirrors — they must not render identically.
     #[test]
     fn undo_redo_differ() {
-        assert_ne!(render_glyph(38), render_glyph(39), "undo and redo render identically");
+        assert_ne!(
+            render_glyph(38),
+            render_glyph(39),
+            "undo and redo render identically"
+        );
     }
 
     /// The four navigation glyphs (back/forward/up/refresh, ids 43..=46) must
@@ -1752,7 +2056,10 @@ mod tests {
         let ids = [43_u32, 44, 45, 46];
         let rendered: Vec<(u32, Vec<u8>)> = ids.iter().map(|&id| (id, render_glyph(id))).collect();
         for (id, px) in &rendered {
-            assert!(px.iter().any(|&b| b != 0), "nav glyph id {id} produced no ink");
+            assert!(
+                px.iter().any(|&b| b != 0),
+                "nav glyph id {id} produced no ink"
+            );
         }
         for i in 0..rendered.len() {
             for j in (i + 1)..rendered.len() {

@@ -147,7 +147,10 @@ fn open_effect_animates_painted_bounds_inward_from_the_settled_rect() {
 
     // PAINT-ONLY: the live window record + hit-test still use the SETTLED rect.
     let live = shell.window(id).unwrap();
-    assert_eq!(live.bounds, settled, "effect must not move the live window bounds");
+    assert_eq!(
+        live.bounds, settled,
+        "effect must not move the live window bounds"
+    );
     let (cx, cy) = (settled.x + 10.0, settled.y + 10.0);
     assert_eq!(
         shell.window_at_point(cx, cy),
@@ -212,7 +215,10 @@ fn idle_window_subtree_is_byte_identical_with_the_effect_route() {
         }
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
-    assert!(shell.active_window_effects.is_empty(), "window must be idle");
+    assert!(
+        shell.active_window_effects.is_empty(),
+        "window must be idle"
+    );
 
     let scene = shell.build_scene();
     let flat = scene.flatten();
@@ -258,7 +264,11 @@ fn animating_normal_window_effect_never_paints_over_an_always_on_top_window() {
     shell.set_focus(a).unwrap();
     assert!(shell.execute_action(&ShellAction::ToggleAlwaysOnTop));
     assert!(
-        shell.window(a).unwrap().flags.contains(WindowFlags::ALWAYS_ON_TOP),
+        shell
+            .window(a)
+            .unwrap()
+            .flags
+            .contains(WindowFlags::ALWAYS_ON_TOP),
         "A must be pinned always-on-top"
     );
 

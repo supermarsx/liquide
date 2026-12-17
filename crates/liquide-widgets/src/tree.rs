@@ -146,7 +146,8 @@ impl Tree {
     /// The selected node's path (`/`-joined), if any.
     pub fn selected_path(&self) -> Option<String> {
         let flat = self.flatten();
-        self.selected.and_then(|pos| flat.get(pos).map(|r| r.path_str()))
+        self.selected
+            .and_then(|pos| flat.get(pos).map(|r| r.path_str()))
     }
 
     /// The cursor node's path (`/`-joined).

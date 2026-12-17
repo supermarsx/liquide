@@ -6,8 +6,8 @@
 
 pub mod action;
 pub mod aggregator;
-pub mod app_view;
 pub mod app_history;
+pub mod app_view;
 pub mod audio;
 pub mod collector;
 pub mod config;
@@ -26,8 +26,8 @@ pub mod process_tree;
 pub mod runtime;
 pub mod services;
 pub mod shortcut;
-pub mod startup;
 mod standalone_view;
+pub mod startup;
 pub mod system_events;
 pub mod system_monitor;
 pub mod ui;

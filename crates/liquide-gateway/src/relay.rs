@@ -176,10 +176,10 @@ impl RelayManager {
         server_connection_id: String,
         timestamp: u64,
     ) -> Result<(String, SharedCounters)> {
-        let relay_id =
-            self.create_relay(client_connection_id, server_connection_id, timestamp)?;
+        let relay_id = self.create_relay(client_connection_id, server_connection_id, timestamp)?;
         let counters: SharedCounters = Arc::new(RelayCounters::default());
-        self.live_counters.insert(relay_id.clone(), counters.clone());
+        self.live_counters
+            .insert(relay_id.clone(), counters.clone());
         Ok((relay_id, counters))
     }
 

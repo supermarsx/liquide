@@ -34,8 +34,18 @@ pub const CHANGED_ACTION: &str = "changed";
 pub const MONTH_ACTION: &str = "month";
 
 const MONTH_NAMES: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June", "July", "August",
-    "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
 const WEEKDAYS: [&str; 7] = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -253,10 +263,18 @@ impl WidgetBehavior for MonthCalendar {
                 y,
             } => {
                 let p = Point::new(*x, *y);
-                if layout.box_of_part(root, "prev").map(|r| r.contains(p)).unwrap_or(false) {
+                if layout
+                    .box_of_part(root, "prev")
+                    .map(|r| r.contains(p))
+                    .unwrap_or(false)
+                {
                     return self.shift_month(-1);
                 }
-                if layout.box_of_part(root, "next").map(|r| r.contains(p)).unwrap_or(false) {
+                if layout
+                    .box_of_part(root, "next")
+                    .map(|r| r.contains(p))
+                    .unwrap_or(false)
+                {
                     return self.shift_month(1);
                 }
                 if let Some(d) = self.day_at(root, p, layout) {

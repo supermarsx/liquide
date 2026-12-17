@@ -41,9 +41,7 @@
 use liquide_input::keyboard::{KeyCode, KeyEvent, KeyState, Modifiers};
 use liquide_platform::{NativeWindowHandle, PlatformEvent};
 use liquide_shell::{SessionRequest, ShellAction};
-use liquide_visual_test::scenarios::{
-    ScriptedScenario, scenario_options, themed_desktop_capture,
-};
+use liquide_visual_test::scenarios::{ScriptedScenario, scenario_options, themed_desktop_capture};
 use liquide_visual_test::{Frame, capture_desktop_scripted_readback};
 
 const THEME: &str = "liquid-glass";
@@ -122,7 +120,10 @@ fn session_menu_down_then_enter(arrows: usize) -> (Option<SessionRequest>, bool)
         |_handle| Vec::new(),
         move |shell| {
             shell.toggle_session_menu();
-            assert!(shell.session_menu_visible(), "precondition: session menu open");
+            assert!(
+                shell.session_menu_visible(),
+                "precondition: session menu open"
+            );
             for _ in 0..arrows {
                 shell.handle_platform_event(&key(KeyCode::ArrowDown));
             }
@@ -130,7 +131,10 @@ fn session_menu_down_then_enter(arrows: usize) -> (Option<SessionRequest>, bool)
             if let Some(a) = action {
                 shell.execute_action(&a);
             }
-            (shell.pending_session_request(), shell.session_menu_visible())
+            (
+                shell.pending_session_request(),
+                shell.session_menu_visible(),
+            )
         },
     )
     .expect("session-menu key-nav capture")
@@ -144,7 +148,10 @@ fn session_menu_arrow_down_advances_highlight_and_enter_activates() {
     // assert the menu CLOSED (dismiss-on-activate) and that it did NOT mis-fire a
     // LogOut/Restart/Shutdown request.
     let (req1, open1) = session_menu_down_then_enter(1);
-    assert!(!open1, "session menu must dismiss after Enter activates an item");
+    assert!(
+        !open1,
+        "session menu must dismiss after Enter activates an item"
+    );
     assert_eq!(
         req1, None,
         "1 ArrowDown should highlight item 0 (Lock); Enter fired a session request \
@@ -205,7 +212,10 @@ fn session_menu_arrow_up_from_top_wraps_to_bottom() {
             if let Some(a) = action {
                 shell.execute_action(&a);
             }
-            (shell.pending_session_request(), shell.session_menu_visible())
+            (
+                shell.pending_session_request(),
+                shell.session_menu_visible(),
+            )
         },
     )
     .expect("session-menu arrow-up capture")
@@ -234,7 +244,10 @@ fn session_menu_escape_closes_without_activating() {
             if let Some(a) = esc_action {
                 shell.execute_action(&a);
             }
-            (shell.pending_session_request(), shell.session_menu_visible())
+            (
+                shell.pending_session_request(),
+                shell.session_menu_visible(),
+            )
         },
     )
     .expect("session-menu escape capture")
@@ -272,7 +285,11 @@ fn context_menu_keyboard_arrow_enter_activates_item() {
     let (_frame, window_count) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
         // Open the context menu via a real right-click on the empty desktop.
-        |handle| ScriptedScenario::new(handle).right_click(rx, ry).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .right_click(rx, ry)
+                .into_events()
+        },
         |shell| {
             // The right-click already opened the context menu. Navigate it with
             // the keyboard: ArrowDown to highlight the first item, then Enter to
@@ -366,7 +383,11 @@ fn app_menu_keyboard_arrow_enter_activates_maximize() {
     let initial = {
         let (_f, b) = capture_desktop_scripted_readback(
             &scenario_options(THEME),
-            |handle| ScriptedScenario::new(handle).left_click(dock_cx, dock_cy).into_events(),
+            |handle| {
+                ScriptedScenario::new(handle)
+                    .left_click(dock_cx, dock_cy)
+                    .into_events()
+            },
             |shell| {
                 shell
                     .visible_windows()
@@ -453,7 +474,11 @@ fn app_menu_keyboard_enter_baseline_minimizes() {
     let initial = {
         let (_f, b) = capture_desktop_scripted_readback(
             &scenario_options(THEME),
-            |handle| ScriptedScenario::new(handle).left_click(dock_cx, dock_cy).into_events(),
+            |handle| {
+                ScriptedScenario::new(handle)
+                    .left_click(dock_cx, dock_cy)
+                    .into_events()
+            },
             |shell| {
                 shell
                     .visible_windows()
@@ -563,7 +588,10 @@ fn alt_tab_cycles_window_focus_and_round_trips() {
     )
     .expect("dock geometry")
     .1;
-    assert!(centres.len() >= 2, "need at least 2 dock items for two windows");
+    assert!(
+        centres.len() >= 2,
+        "need at least 2 dock items for two windows"
+    );
 
     let alt = Modifiers::from_bits(Modifiers::ALT);
 
@@ -595,7 +623,10 @@ fn alt_tab_cycles_window_focus_and_round_trips() {
     )
     .expect("alt-tab capture");
 
-    assert_eq!(nwin, 2, "two windows must be open for the Alt-Tab cycle test");
+    assert_eq!(
+        nwin, 2,
+        "two windows must be open for the Alt-Tab cycle test"
+    );
     assert!(f0.is_some(), "a window must be focused before Alt-Tab");
     assert_ne!(
         f0, f1,
@@ -637,7 +668,11 @@ fn workspace_next_prev_switches_and_round_trips_with_correct_windows() {
 
     let (_frame, steps) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).left_click(dock_cx, dock_cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .left_click(dock_cx, dock_cy)
+                .into_events()
+        },
         |shell| {
             // Window is on workspace 0.
             let ws0 = shell.workspace_manager().active().id.0;
@@ -661,7 +696,10 @@ fn workspace_next_prev_switches_and_round_trips_with_correct_windows() {
 
     let (ws0, vis0, ws1, vis1, ws2, vis2) = steps;
 
-    assert_eq!(vis0, 1, "the opened window must be visible on its origin workspace 0");
+    assert_eq!(
+        vis0, 1,
+        "the opened window must be visible on its origin workspace 0"
+    );
     assert_ne!(
         ws0, ws1,
         "WorkspaceNext did not change the active workspace ({ws0} -> {ws1}). Check \
@@ -693,30 +731,38 @@ fn workspace_next_prev_switches_and_round_trips_with_correct_windows() {
 
 #[test]
 fn launcher_arrow_keys_advance_selection_and_wrap() {
-    let (_frame, (count, idx_after_down, idx_after_up_from_top)) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        |_handle| Vec::new(),
-        |shell| {
-            // Open the launcher (seeds the default app grid).
-            shell.launcher_mut().open();
-            assert!(shell.launcher().is_visible(), "precondition: launcher open");
-            let count = shell.launcher().result_count();
-            assert!(count >= 2, "launcher must have >=2 default apps to navigate");
+    let (_frame, (count, idx_after_down, idx_after_up_from_top)) =
+        capture_desktop_scripted_readback(
+            &scenario_options(THEME),
+            |_handle| Vec::new(),
+            |shell| {
+                // Open the launcher (seeds the default app grid).
+                shell.launcher_mut().open();
+                assert!(shell.launcher().is_visible(), "precondition: launcher open");
+                let count = shell.launcher().result_count();
+                assert!(
+                    count >= 2,
+                    "launcher must have >=2 default apps to navigate"
+                );
 
-            // Fresh open: selected_index == 0. ArrowDown -> 1.
-            assert_eq!(shell.launcher().selected_index(), 0, "fresh launcher selects index 0");
-            shell.handle_platform_event(&key(KeyCode::ArrowDown));
-            let idx_after_down = shell.launcher().selected_index();
+                // Fresh open: selected_index == 0. ArrowDown -> 1.
+                assert_eq!(
+                    shell.launcher().selected_index(),
+                    0,
+                    "fresh launcher selects index 0"
+                );
+                shell.handle_platform_event(&key(KeyCode::ArrowDown));
+                let idx_after_down = shell.launcher().selected_index();
 
-            // Drive selection back to 0, then ArrowUp must WRAP to the last item.
-            shell.launcher_mut().select_index(0);
-            shell.handle_platform_event(&key(KeyCode::ArrowUp));
-            let idx_after_up_from_top = shell.launcher().selected_index();
+                // Drive selection back to 0, then ArrowUp must WRAP to the last item.
+                shell.launcher_mut().select_index(0);
+                shell.handle_platform_event(&key(KeyCode::ArrowUp));
+                let idx_after_up_from_top = shell.launcher().selected_index();
 
-            (count, idx_after_down, idx_after_up_from_top)
-        },
-    )
-    .expect("launcher arrow-nav capture");
+                (count, idx_after_down, idx_after_up_from_top)
+            },
+        )
+        .expect("launcher arrow-nav capture");
 
     assert_eq!(
         idx_after_down, 1,

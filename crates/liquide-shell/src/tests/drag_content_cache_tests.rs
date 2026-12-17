@@ -54,7 +54,8 @@ impl AppContentProvider for CountingApp {
         self.content_view_calls.fetch_add(1, Ordering::SeqCst);
         let mut view = AppContentView::new(ContentKind::List);
         view.title = Some(format!("Title-{}", self.label));
-        view.rows.push(ContentRow::plain(format!("row-{}", self.label)));
+        view.rows
+            .push(ContentRow::plain(format!("row-{}", self.label)));
         view
     }
 }
@@ -89,12 +90,7 @@ fn text_nodes(flat: &[FlatNode]) -> Vec<(u64, f32, f32, String)> {
     flat.iter()
         .filter_map(|n| {
             if let SceneNodeKind::Text { text, .. } = &*n.kind {
-                Some((
-                    n.id,
-                    n.absolute_bounds.x,
-                    n.absolute_bounds.y,
-                    text.clone(),
-                ))
+                Some((n.id, n.absolute_bounds.x, n.absolute_bounds.y, text.clone()))
             } else {
                 None
             }
@@ -124,7 +120,10 @@ fn drag_move_hits_content_cache_and_does_not_rebuild_content() {
     let _ = build_scene(&mut shell);
     let calls_after_warm = counter.load(Ordering::SeqCst);
     let stats_warm = shell.window_content_cache_stats();
-    assert_eq!(calls_after_warm, 1, "warm build must materialise content once");
+    assert_eq!(
+        calls_after_warm, 1,
+        "warm build must materialise content once"
+    );
     assert_eq!(stats_warm.misses, 1);
     assert_eq!(stats_warm.hits, 0);
 
@@ -165,10 +164,18 @@ fn drag_move_hits_content_cache_and_does_not_rebuild_content() {
     // A second move keeps reusing (no rebuild, still no content lookup).
     shell.move_window(id, 400.0, 200.0).unwrap();
     let _ = build_scene(&mut shell);
-    assert_eq!(counter.load(Ordering::SeqCst), 1, "still no content rebuild");
+    assert_eq!(
+        counter.load(Ordering::SeqCst),
+        1,
+        "still no content rebuild"
+    );
     assert_eq!(shell.window_content_cache_stats().hits, 0);
     assert_eq!(shell.window_content_cache_stats().misses, 1);
-    assert_eq!(shell.window_scene_cache_stats().moves, 2, "second move also reuses");
+    assert_eq!(
+        shell.window_scene_cache_stats().moves,
+        2,
+        "second move also reuses"
+    );
 }
 
 /// (b) After a MOVE the window's content renders at the correct ABSOLUTE
@@ -207,7 +214,11 @@ fn drag_move_repositions_content_by_exact_delta_no_double_count() {
 
     // And the move was a cache HIT (it did not rebuild) — so the correct
     // repositioning is achieved by the translate ALONE, not a rebuild.
-    assert_eq!(counter.load(Ordering::SeqCst), 1, "position came from translate, not rebuild");
+    assert_eq!(
+        counter.load(Ordering::SeqCst),
+        1,
+        "position came from translate, not rebuild"
+    );
 }
 
 /// Cross-check the absolute placement against the live (uncached, full-rebuild)
@@ -220,7 +231,10 @@ fn translated_move_matches_full_rebuild_absolute_position() {
     // Translate-only path.
     let mut a = test_shell();
     let ida = a.open_window("Win", Rect::new(100.0, 120.0, 420.0, 320.0));
-    a.register_app_view(ida, Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "A")));
+    a.register_app_view(
+        ida,
+        Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "A")),
+    );
     let _ = build_scene(&mut a); // warm
     a.move_window(ida, 300.0, 260.0).unwrap();
     let moved = text_nodes(&flatten(&mut a));
@@ -230,7 +244,10 @@ fn translated_move_matches_full_rebuild_absolute_position() {
     // cache to translate from).
     let mut b = test_shell();
     let idb = b.open_window("Win", Rect::new(300.0, 260.0, 420.0, 320.0));
-    b.register_app_view(idb, Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "A")));
+    b.register_app_view(
+        idb,
+        Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "A")),
+    );
     let fresh = text_nodes(&flatten(&mut b));
     let (_, fx, fy, _) = *find_text(&fresh, "Title-A").expect("fresh title");
 
@@ -263,7 +280,10 @@ fn resize_rebuilds_content_cache_miss() {
         "a RESIZE must rebuild content (content_view re-called)"
     );
     let stats = shell.window_content_cache_stats();
-    assert_eq!(stats.misses, 2, "a RESIZE must register a content-cache MISS");
+    assert_eq!(
+        stats.misses, 2,
+        "a RESIZE must register a content-cache MISS"
+    );
     assert_eq!(stats.hits, 0, "a RESIZE is not a content-cache HIT");
 }
 
@@ -338,10 +358,8 @@ fn two_windows_same_size_content_share_cache_distinct_positions() {
     // each at its own absolute position (the shared subtree is rebased + placed
     // per window).
     let texts = text_nodes(&flat);
-    let titles: Vec<&(u64, f32, f32, String)> = texts
-        .iter()
-        .filter(|(_, _, _, t)| t == "Title-S")
-        .collect();
+    let titles: Vec<&(u64, f32, f32, String)> =
+        texts.iter().filter(|(_, _, _, t)| t == "Title-S").collect();
     assert_eq!(titles.len(), 2, "both windows paint their (shared) content");
 
     // The two title nodes must be at DIFFERENT positions (the shared content is
@@ -349,7 +367,10 @@ fn two_windows_same_size_content_share_cache_distinct_positions() {
     // window — no cross-window collision).
     let (id0, x0, y0, _) = *titles[0];
     let (id1, x1, y1, _) = *titles[1];
-    assert_ne!(id0, id1, "shared content must get DISTINCT per-window node ids");
+    assert_ne!(
+        id0, id1,
+        "shared content must get DISTINCT per-window node ids"
+    );
     assert!(
         (x0 - x1).abs() > 1.0 || (y0 - y1).abs() > 1.0,
         "the two shared-content windows must render at different positions"
@@ -365,8 +386,14 @@ fn focus_difference_breaks_content_sharing() {
     let mut shell = test_shell();
     let id_a = shell.open_window("Same", Rect::new(80.0, 90.0, 400.0, 300.0));
     let id_b = shell.open_window("Same", Rect::new(600.0, 360.0, 400.0, 300.0));
-    shell.register_app_view(id_a, Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "S")));
-    shell.register_app_view(id_b, Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "S")));
+    shell.register_app_view(
+        id_a,
+        Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "S")),
+    );
+    shell.register_app_view(
+        id_b,
+        Box::new(CountingApp::new(Arc::new(AtomicU64::new(0)), "S")),
+    );
 
     // Focus exactly one of them.
     shell.set_focus(id_a).unwrap();

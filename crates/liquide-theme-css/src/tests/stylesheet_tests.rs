@@ -233,7 +233,10 @@ fn test_important_same_specificity_later_wins() {
         &QueryEnvironment::default(),
     );
     let color = styles.get("color").unwrap().as_color().unwrap();
-    assert_eq!(color.g, 255, "later !important should win on equal specificity");
+    assert_eq!(
+        color.g, 255,
+        "later !important should win on equal specificity"
+    );
 }
 
 #[test]
@@ -254,7 +257,10 @@ fn test_important_not_clobbered_by_later_normal() {
         &QueryEnvironment::default(),
     );
     let color = styles.get("color").unwrap().as_color().unwrap();
-    assert_eq!(color.r, 255, "!important must survive a higher-specificity normal rule");
+    assert_eq!(
+        color.r, 255,
+        "!important must survive a higher-specificity normal rule"
+    );
     assert!(styles.is_important("color"));
 }
 
@@ -271,18 +277,18 @@ fn test_var_resolves_root_custom_property() {
         "#;
     let parser = ThemeParser::new();
     let sheet = parser.parse_str(css).unwrap();
-    let styles = sheet.compute_styles_with_environment(
-        "foo",
-        &[],
-        None,
-        &[],
-        &QueryEnvironment::default(),
-    );
+    let styles =
+        sheet.compute_styles_with_environment("foo", &[], None, &[], &QueryEnvironment::default());
     let color = styles
         .get("color")
         .unwrap_or_else(|| panic!("color must be present and resolved"))
         .as_color()
-        .unwrap_or_else(|| panic!("color must resolve to a Color, got {:?}", styles.get("color")));
+        .unwrap_or_else(|| {
+            panic!(
+                "color must resolve to a Color, got {:?}",
+                styles.get("color")
+            )
+        });
     assert_eq!(color.r, 255, "var(--accent) should resolve to #ff0000");
     assert_eq!(color.g, 0);
     assert_eq!(color.b, 0);
@@ -297,18 +303,18 @@ fn test_var_fallback_used_when_missing() {
         "#;
     let parser = ThemeParser::new();
     let sheet = parser.parse_str(css).unwrap();
-    let styles = sheet.compute_styles_with_environment(
-        "foo",
-        &[],
-        None,
-        &[],
-        &QueryEnvironment::default(),
-    );
+    let styles =
+        sheet.compute_styles_with_environment("foo", &[], None, &[], &QueryEnvironment::default());
     let color = styles
         .get("color")
         .unwrap_or_else(|| panic!("color must be present"))
         .as_color()
-        .unwrap_or_else(|| panic!("fallback must resolve to a Color, got {:?}", styles.get("color")));
+        .unwrap_or_else(|| {
+            panic!(
+                "fallback must resolve to a Color, got {:?}",
+                styles.get("color")
+            )
+        });
     assert_eq!(color.g, 255, "fallback #00ff00 should be used");
     assert_eq!(color.r, 0);
     assert_eq!(color.b, 0);
@@ -323,13 +329,8 @@ fn test_var_defined_value_wins_over_fallback() {
         "#;
     let parser = ThemeParser::new();
     let sheet = parser.parse_str(css).unwrap();
-    let styles = sheet.compute_styles_with_environment(
-        "foo",
-        &[],
-        None,
-        &[],
-        &QueryEnvironment::default(),
-    );
+    let styles =
+        sheet.compute_styles_with_environment("foo", &[], None, &[], &QueryEnvironment::default());
     let color = styles.get("color").unwrap().as_color().unwrap();
     assert_eq!(color.r, 255, "defined --accent should win over fallback");
     assert_eq!(color.g, 0);
@@ -345,13 +346,8 @@ fn test_var_unresolved_no_fallback_leaves_property_unset() {
         "#;
     let parser = ThemeParser::new();
     let sheet = parser.parse_str(css).unwrap();
-    let styles = sheet.compute_styles_with_environment(
-        "foo",
-        &[],
-        None,
-        &[],
-        &QueryEnvironment::default(),
-    );
+    let styles =
+        sheet.compute_styles_with_environment("foo", &[], None, &[], &QueryEnvironment::default());
     // The property must not surface as a parseable color, and must never be the
     // literal `var(--missing)` token.
     if let Some(value) = styles.get("color") {
@@ -379,13 +375,8 @@ fn test_var_with_important_resolves_and_keeps_importance() {
         "#;
     let parser = ThemeParser::new();
     let sheet = parser.parse_str(css).unwrap();
-    let styles = sheet.compute_styles_with_environment(
-        "foo",
-        &[],
-        None,
-        &[],
-        &QueryEnvironment::default(),
-    );
+    let styles =
+        sheet.compute_styles_with_environment("foo", &[], None, &[], &QueryEnvironment::default());
     let color = styles
         .get("color")
         .unwrap_or_else(|| panic!("color must be present"))
@@ -396,7 +387,10 @@ fn test_var_with_important_resolves_and_keeps_importance() {
                 styles.get("color")
             )
         });
-    assert_eq!(color.r, 255, "var(--accent) !important should resolve to #ff0000");
+    assert_eq!(
+        color.r, 255,
+        "var(--accent) !important should resolve to #ff0000"
+    );
     assert_eq!(color.g, 0);
     assert!(
         styles.is_important("color"),
@@ -413,13 +407,8 @@ fn test_var_resolves_to_custom_property_on_same_element() {
         "#;
     let parser = ThemeParser::new();
     let sheet = parser.parse_str(css).unwrap();
-    let styles = sheet.compute_styles_with_environment(
-        "foo",
-        &[],
-        None,
-        &[],
-        &QueryEnvironment::default(),
-    );
+    let styles =
+        sheet.compute_styles_with_environment("foo", &[], None, &[], &QueryEnvironment::default());
     let color = styles
         .get("background-color")
         .unwrap_or_else(|| panic!("background-color must be present"))

@@ -1002,15 +1002,13 @@ pub fn layout_flex<TM: TextMeasurer + ?Sized, IM: ImageMeasurer + ?Sized>(
     // container the cross axis is the inline (width) axis, which is always
     // definite (content_width).
     let definite_cross = if is_row {
-        style
-            .height
-            .resolve_px(
-                container_height,
-                base_font_size,
-                font_size,
-                viewport_w,
-                viewport_h,
-            )
+        style.height.resolve_px(
+            container_height,
+            base_font_size,
+            font_size,
+            viewport_w,
+            viewport_h,
+        )
     } else {
         Some(content_width)
     };
@@ -1386,10 +1384,8 @@ mod tests {
         let mut layout = LayoutEngine::new(Size::new(1280.0, 720.0), 16.0);
         let tree = layout.layout(&doc, &sm, &DefaultTextMeasurer, &DefaultImageMeasurer);
 
-        let icon_abs =
-            tree.absolute_content_rect(tree.find_box_id_by_node(icon).unwrap());
-        let label_abs =
-            tree.absolute_content_rect(tree.find_box_id_by_node(label).unwrap());
+        let icon_abs = tree.absolute_content_rect(tree.find_box_id_by_node(icon).unwrap());
+        let label_abs = tree.absolute_content_rect(tree.find_box_id_by_node(label).unwrap());
 
         // Icon content starts at the container's content-box origin (padding-left).
         assert!(
@@ -1451,9 +1447,17 @@ mod tests {
         let b_abs = tree.absolute_content_rect(tree.find_box_id_by_node(b).unwrap());
 
         // a: margin-left 10 -> content at 10, width 20.
-        assert!((a_abs.x - 10.0).abs() < 0.5, "a x = {}, expected 10", a_abs.x);
+        assert!(
+            (a_abs.x - 10.0).abs() < 0.5,
+            "a x = {}, expected 10",
+            a_abs.x
+        );
         // b: 10 + 20 + 6(a margin-right) + 4(b margin-left) = 40.
-        assert!((b_abs.x - 40.0).abs() < 0.5, "b x = {}, expected 40", b_abs.x);
+        assert!(
+            (b_abs.x - 40.0).abs() < 0.5,
+            "b x = {}, expected 40",
+            b_abs.x
+        );
     }
 
     /// Regression (t60 finding #9): a `visibility: collapse` flex item is
@@ -1509,9 +1513,17 @@ mod tests {
         // a and b each 60px wide; 60+60=120 > 100 so they occupy two lines.
         // The collapsed `c` (zero main size) must not add a third line nor shift
         // a's line: a is the first item on the first line at x≈0.
-        assert!((a_abs.x - 0.0).abs() < 0.5, "a x = {} (expected 0)", a_abs.x);
+        assert!(
+            (a_abs.x - 0.0).abs() < 0.5,
+            "a x = {} (expected 0)",
+            a_abs.x
+        );
         // b wrapped to the next line, so it also starts at x≈0 but lower.
-        assert!((b_abs.x - 0.0).abs() < 0.5, "b x = {} (expected 0)", b_abs.x);
+        assert!(
+            (b_abs.x - 0.0).abs() < 0.5,
+            "b x = {} (expected 0)",
+            b_abs.x
+        );
         assert!(
             b_abs.y > a_abs.y + 0.5,
             "b should wrap below a (a.y={}, b.y={})",
@@ -1829,8 +1841,7 @@ mod tests {
 
         let mut layout2 = LayoutEngine::new(Size::new(1280.0, 720.0), 16.0);
         let tree2 = layout2.layout(&doc2, &sm2, &DefaultTextMeasurer, &DefaultImageMeasurer);
-        let inner2_abs =
-            tree2.absolute_content_rect(tree2.find_box_id_by_node(inner2).unwrap());
+        let inner2_abs = tree2.absolute_content_rect(tree2.find_box_id_by_node(inner2).unwrap());
         // 50% of the definite 400px ancestor = 200px.
         assert!(
             (inner2_abs.height - 200.0).abs() < 1.0,

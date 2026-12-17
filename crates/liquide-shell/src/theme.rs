@@ -262,12 +262,16 @@ mod tests {
     #[test]
     fn window_content_alpha_tracks_the_css_value() {
         let glassy = resolve_content_bg("window-content { background: rgba(20, 20, 24, 0.55); }").a;
-        let solidish = resolve_content_bg("window-content { background: rgba(20, 20, 24, 0.95); }").a;
+        let solidish =
+            resolve_content_bg("window-content { background: rgba(20, 20, 24, 0.95); }").a;
         assert!(
             glassy < solidish,
             "a more-transparent CSS window-content (0.55) must resolve to a lower alpha than 0.95 ({glassy} vs {solidish})"
         );
-        assert!(glassy < 255 && solidish < 255, "neither may be forced opaque");
+        assert!(
+            glassy < 255 && solidish < 255,
+            "neither may be forced opaque"
+        );
     }
 
     /// The hardcoded fallback (`default_dark`, used only when the CSS theme fails
@@ -387,7 +391,10 @@ mod tests {
     fn default_dark_tooltip_is_dark_with_light_text() {
         let t = ShellTheme::default_dark();
         let lum = |c: Color| c.r as u32 + c.g as u32 + c.b as u32;
-        assert!(lum(t.tooltip_bg) < 300, "fallback tooltip fill must be dark");
+        assert!(
+            lum(t.tooltip_bg) < 300,
+            "fallback tooltip fill must be dark"
+        );
         assert!(
             lum(t.tooltip_text) > 600,
             "fallback tooltip text must be light"

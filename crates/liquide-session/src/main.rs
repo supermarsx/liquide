@@ -146,7 +146,10 @@ async fn run(cli: Cli) -> Result<()> {
     // `drain_audit_events_to`. Falls back to log-only drain if no plane is
     // attached or the sink write fails (the unrecorded tail is preserved).
     match runtime.drain_session_audit_to_sink() {
-        Ok(Some(n)) => info!(recorded = n, "drained init audit events to shared audit file"),
+        Ok(Some(n)) => info!(
+            recorded = n,
+            "drained init audit events to shared audit file"
+        ),
         Ok(None) => {
             for event in runtime.drain_audit_events() {
                 info!(event = event.event_name(), "audit: {:?}", event);
@@ -356,7 +359,11 @@ mod tests {
     #[test]
     fn cpu_only_is_opt_in_and_conflicts_with_headless() {
         assert!(!Cli::try_parse_from(["liquid-session"]).unwrap().cpu_only);
-        assert!(Cli::try_parse_from(["liquid-session", "--cpu-only"]).unwrap().cpu_only);
+        assert!(
+            Cli::try_parse_from(["liquid-session", "--cpu-only"])
+                .unwrap()
+                .cpu_only
+        );
         assert!(Cli::try_parse_from(["liquid-session", "--cpu-only", "--headless"]).is_err());
     }
 }

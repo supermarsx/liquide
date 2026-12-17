@@ -95,17 +95,14 @@ fn no_events(_: NativeWindowHandle) -> Vec<liquide_platform::PlatformEvent> {
 #[test]
 fn clock_shows_driven_known_time() {
     let want = "13:05";
-    let (_frame, got) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (_frame, got) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             // Drive via the SAME entry point production uses on every frame.
             shell.tick(wall_us(13, 5, 9));
             clock_string(shell)
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     assert_eq!(
         got.as_deref(),
@@ -120,16 +117,13 @@ fn clock_shows_driven_known_time() {
 #[test]
 fn clock_shows_second_driven_known_time() {
     let want = "07:42";
-    let (_frame, got) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (_frame, got) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(7, 42, 0));
             clock_string(shell)
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     assert_eq!(
         got.as_deref(),
@@ -144,10 +138,8 @@ fn clock_shows_second_driven_known_time() {
 /// CHANGES accordingly. A clock that never advances fails.
 #[test]
 fn clock_advances_across_ticks_minute_rollover() {
-    let (_frame, (before, after)) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (_frame, (before, after)) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(9, 14, 30));
             let before = clock_string(shell);
@@ -155,9 +147,8 @@ fn clock_advances_across_ticks_minute_rollover() {
             shell.tick(wall_us(9, 15, 30));
             let after = clock_string(shell);
             (before, after)
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     assert_eq!(before.as_deref(), Some("09:14"), "pre-rollover clock");
     assert_eq!(after.as_deref(), Some("09:15"), "post-rollover clock");
@@ -203,18 +194,15 @@ fn capture_clock_is_deterministic_t0_and_driveable() {
     // (1) Two undriven captures must agree on the raw clock state (deterministic
     // t0; no wall-clock read on the capture path).
     let undriven = || {
-        let (_frame, state) = capture_desktop_scripted_readback(
-            &scenario_options(THEME),
-            no_events,
-            |shell| {
+        let (_frame, state) =
+            capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
                 let last_update_us = shell
                     .status_bar()
                     .find_item("clock")
                     .map(|i| i.last_update_us);
                 (last_update_us, clock_string(shell))
-            },
-        )
-        .expect("capture should succeed");
+            })
+            .expect("capture should succeed");
         state
     };
     let (lu_a, disp_a) = undriven();
@@ -243,16 +231,13 @@ fn capture_clock_is_deterministic_t0_and_driveable() {
     // (2) The SAME capture path, driven to a known wall-clock time, must reflect
     // it — proving "00:00" is the t0 default and the clock is NOT hardcoded.
     let want = "16:20";
-    let (_frame, driven) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (_frame, driven) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(16, 20, 5));
             clock_string(shell)
-        },
-    )
-    .expect("driven capture should succeed");
+        })
+        .expect("driven capture should succeed");
     assert_eq!(
         driven.as_deref(),
         Some(want),
@@ -273,29 +258,27 @@ fn capture_clock_is_deterministic_t0_and_driveable() {
 fn clock_region_pixels_differ_for_distinct_times() {
     let region = region_status_bar_center(SCENARIO_WIDTH, SCENARIO_HEIGHT);
 
-    let (frame_a, _) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (frame_a, _) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(11, 11, 0)); // "11:11"
-        },
-    )
-    .expect("capture A should succeed");
+        })
+        .expect("capture A should succeed");
 
-    let (frame_b, _) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (frame_b, _) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(23, 38, 0)); // "23:38" — every glyph differs
-        },
-    )
-    .expect("capture B should succeed");
+        })
+        .expect("capture B should succeed");
 
     let a = crop(&frame_a, region);
     let b = crop(&frame_b, region);
-    assert_eq!(a.rgba.len(), b.rgba.len(), "clock crops must be the same size");
+    assert_eq!(
+        a.rgba.len(),
+        b.rgba.len(),
+        "clock crops must be the same size"
+    );
 
     let diff = pixel_diff_count(&a, &b, 16);
     assert!(
@@ -318,10 +301,8 @@ fn clock_region_pixels_differ_for_distinct_times() {
 /// (right). A missing item fails.
 #[test]
 fn all_required_bar_items_present_in_correct_slots() {
-    let (_frame, report) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (_frame, report) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             let bar = shell.status_bar();
 
             let has_branding = bar.config().show_app_menu; // LiquiDE logo gate
@@ -374,13 +355,18 @@ fn all_required_bar_items_present_in_correct_slots() {
                 tray_right,
                 session_right,
             )
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     let (branding, clock, badge, connection, tray, session) = report;
-    assert!(branding, "LiquiDE branding/logo must be enabled in the bar config");
-    assert!(clock, "clock item must be present, visible, in the CENTER slot");
+    assert!(
+        branding,
+        "LiquiDE branding/logo must be enabled in the bar config"
+    );
+    assert!(
+        clock,
+        "clock item must be present, visible, in the CENTER slot"
+    );
     assert!(
         badge,
         "notification badge item must be present, visible, in the RIGHT slot"
@@ -389,7 +375,10 @@ fn all_required_bar_items_present_in_correct_slots() {
         connection,
         "connection/indicator item must be present, visible, in the RIGHT slot"
     );
-    assert!(tray, "tray item must be present, visible, in the RIGHT slot");
+    assert!(
+        tray,
+        "tray item must be present, visible, in the RIGHT slot"
+    );
     assert!(
         session,
         "session/user item must be present, visible, in the RIGHT slot"
@@ -400,17 +389,17 @@ fn all_required_bar_items_present_in_correct_slots() {
 /// band must contain non-background pixels (logo + clock + right cluster glyphs).
 #[test]
 fn status_bar_band_is_painted_not_blank() {
-    let (frame, _) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (frame, _) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(12, 34, 0));
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
-    let band = crop(&frame, (0, 0, frame.width, STATUS_BAR_HEIGHT.min(frame.height)));
+    let band = crop(
+        &frame,
+        (0, 0, frame.width, STATUS_BAR_HEIGHT.min(frame.height)),
+    );
     // Use the most common pixel as the background estimate, then count outliers.
     let bg = dominant_pixel(&band);
     let painted = band.non_background_pixels(bg, 24);
@@ -426,15 +415,12 @@ fn status_bar_band_is_painted_not_blank() {
 /// if other bar items render).
 #[test]
 fn clock_center_region_has_painted_glyphs() {
-    let (frame, _) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (frame, _) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(18, 47, 0)); // "18:47"
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     let center = crop(&frame, region_status_bar_center(frame.width, frame.height));
     let bg = dominant_pixel(&center);
@@ -463,16 +449,13 @@ fn clock_center_region_has_painted_glyphs() {
 /// only recolours the [unused] text `color`, never the background).
 #[test]
 fn connection_indicator_is_painted_filled_dot_not_empty_pill() {
-    let (frame, _) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (frame, _) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             // Default fresh bar has ConnectionQuality { quality_percent: 100 } →
             // the `connected` class → the green fill. Tick once so the bar paints.
             shell.tick(SEC_US);
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     let right = crop(&frame, region_status_bar_right(frame.width, frame.height));
     let green = greenish_pixels(&right);
@@ -496,10 +479,8 @@ fn connection_indicator_is_painted_filled_dot_not_empty_pill() {
 #[test]
 fn notification_badge_reflects_injected_count() {
     const N: u32 = 3;
-    let (_frame, (badge_count, unread)) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (_frame, (badge_count, unread)) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             for i in 0..N {
                 let mut notif = liquide_interop::notification::Notification::new(
                     "Visual Test",
@@ -514,14 +495,19 @@ fn notification_badge_reflects_injected_count() {
             shell.tick(10 * SEC_US);
 
             let unread = shell.notifications().unread_count() as u32;
-            let badge_count = match shell.status_bar().find_item("notifications").map(|i| &i.kind) {
-                Some(StatusBarItemKind::NotificationIndicator { unread_count, .. }) => Some(*unread_count),
+            let badge_count = match shell
+                .status_bar()
+                .find_item("notifications")
+                .map(|i| &i.kind)
+            {
+                Some(StatusBarItemKind::NotificationIndicator { unread_count, .. }) => {
+                    Some(*unread_count)
+                }
                 _ => None,
             };
             (badge_count, unread)
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     assert_eq!(
         unread, N,
@@ -539,15 +525,18 @@ fn notification_badge_reflects_injected_count() {
 /// is meaningful and the badge is not simply hardcoded to N).
 #[test]
 fn notification_badge_starts_at_zero() {
-    let (_frame, badge_count) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| match shell.status_bar().find_item("notifications").map(|i| &i.kind) {
-            Some(StatusBarItemKind::NotificationIndicator { unread_count, .. }) => Some(*unread_count),
+    let (_frame, badge_count) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| match shell
+            .status_bar()
+            .find_item("notifications")
+            .map(|i| &i.kind)
+        {
+            Some(StatusBarItemKind::NotificationIndicator { unread_count, .. }) => {
+                Some(*unread_count)
+            }
             _ => None,
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     assert_eq!(
         badge_count,
@@ -722,10 +711,8 @@ fn right_cluster_items_do_not_overlap_or_clip() {
     // Widths the shell uses in shell_bar_item_width (events.rs). We assert the
     // contract that consecutive right-slot items, laid out right-to-left with the
     // bar's item spacing, neither overlap nor fall outside [0, screen_width].
-    let (_frame, layout) = capture_desktop_scripted_readback(
-        &scenario_options(THEME),
-        no_events,
-        |shell| {
+    let (_frame, layout) =
+        capture_desktop_scripted_readback(&scenario_options(THEME), no_events, |shell| {
             pin_clock_utc(shell);
             shell.tick(wall_us(13, 5, 0));
             // Snapshot the right-slot items (id + a conservative width estimate).
@@ -748,9 +735,8 @@ fn right_cluster_items_do_not_overlap_or_clip() {
                 items.push((item.id.clone(), w));
             }
             items
-        },
-    )
-    .expect("capture should succeed");
+        })
+        .expect("capture should succeed");
 
     // Lay out right-to-left from the right edge with the canonical padding/spacing
     // and assert no rect crosses 0 (clipping past the left) and none overlap.
@@ -809,11 +795,7 @@ fn pixel_diff_count(a: &Frame, b: &Frame, tol: u8) -> usize {
     a.rgba
         .chunks_exact(4)
         .zip(b.rgba.chunks_exact(4))
-        .filter(|(pa, pb)| {
-            pa.iter()
-                .zip(pb.iter())
-                .any(|(&x, &y)| x.abs_diff(y) > tol)
-        })
+        .filter(|(pa, pb)| pa.iter().zip(pb.iter()).any(|(&x, &y)| x.abs_diff(y) > tol))
         .count()
 }
 

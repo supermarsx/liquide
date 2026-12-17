@@ -1,8 +1,8 @@
 //! `<lq-gauge>` real-pipeline gallery tests.
 #![cfg(test)]
 
-use crate::gauge::{Gauge, SWEEP_DEG};
 use crate::gallery::Gallery;
+use crate::gauge::{Gauge, SWEEP_DEG};
 use crate::layout_query::LayoutQuery;
 
 const W: u32 = 240;
@@ -18,7 +18,8 @@ fn gallery_with(g: Gauge) -> Gallery {
 fn part(g: &Gallery, p: &str) -> liquide_layout::geometry::Rect {
     let root = g.host.root_of("g").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    q.box_of_part(root, p).unwrap_or_else(|| panic!("part {p} box"))
+    q.box_of_part(root, p)
+        .unwrap_or_else(|| panic!("part {p} box"))
 }
 
 /// The gauge renders a real, CSS-sized dial that paints.
@@ -26,9 +27,18 @@ fn part(g: &Gallery, p: &str) -> liquide_layout::geometry::Rect {
 fn gauge_renders_dial() {
     let mut g = gallery_with(Gauge::new(0.0, 100.0, 50.0));
     let dial = part(&g, "dial");
-    assert!(dial.width > 80.0 && dial.height > 80.0, "dial sized from CSS (got {}x{})", dial.width, dial.height);
+    assert!(
+        dial.width > 80.0 && dial.height > 80.0,
+        "dial sized from CSS (got {}x{})",
+        dial.width,
+        dial.height
+    );
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (dial.x + dial.width / 2.0) as u32, (dial.y + dial.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (dial.x + dial.width / 2.0) as u32,
+        (dial.y + dial.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "dial paints");
 }
 
@@ -116,7 +126,10 @@ fn different_values_render_differently() {
             }
         }
     }
-    assert!(diffs > 20, "low vs high gauge must differ across the dial (diffs={diffs})");
+    assert!(
+        diffs > 20,
+        "low vs high gauge must differ across the dial (diffs={diffs})"
+    );
 }
 
 /// The gauge is display-only: clicking it emits nothing.
@@ -143,13 +156,30 @@ fn arc_fill_and_rest_paint_distinct_colors() {
     let mut g = gallery_with(Gauge::new(0.0, 100.0, 50.0));
     let fill = part(&g, "arc-fill");
     let rest = part(&g, "arc-rest");
-    assert!(fill.width > 2.0 && rest.width > 2.0, "both segments lay out");
+    assert!(
+        fill.width > 2.0 && rest.width > 2.0,
+        "both segments lay out"
+    );
     let fb = g.rasterize();
-    let fpx = Gallery::pixel(&fb, (fill.x + fill.width / 2.0) as u32, (fill.y + fill.height / 2.0) as u32);
-    let rpx = Gallery::pixel(&fb, (rest.x + rest.width / 2.0) as u32, (rest.y + rest.height / 2.0) as u32);
+    let fpx = Gallery::pixel(
+        &fb,
+        (fill.x + fill.width / 2.0) as u32,
+        (fill.y + fill.height / 2.0) as u32,
+    );
+    let rpx = Gallery::pixel(
+        &fb,
+        (rest.x + rest.width / 2.0) as u32,
+        (rest.y + rest.height / 2.0) as u32,
+    );
     assert!(fpx.a > 0 && rpx.a > 0, "both arc segments paint");
-    assert!(fpx != rpx, "arc-fill and arc-rest paint different colors ({fpx:?} vs {rpx:?})");
-    assert!(Gallery::is_graphite_accent(fpx), "arc-fill is the graphite accent (got {fpx:?})");
+    assert!(
+        fpx != rpx,
+        "arc-fill and arc-rest paint different colors ({fpx:?} vs {rpx:?})"
+    );
+    assert!(
+        Gallery::is_graphite_accent(fpx),
+        "arc-fill is the graphite accent (got {fpx:?})"
+    );
 }
 
 /// The needle paints a near-white bar (CSS `lq-gauge-needle` background: fg) —
@@ -160,7 +190,10 @@ fn arc_fill_and_rest_paint_distinct_colors() {
 fn needle_paints() {
     let mut g = gallery_with(Gauge::new(0.0, 100.0, 50.0));
     let needle = part(&g, "needle");
-    assert!(needle.width > 0.0 && needle.height > 0.0, "needle box lays out");
+    assert!(
+        needle.width > 0.0 && needle.height > 0.0,
+        "needle box lays out"
+    );
     let dial = part(&g, "dial");
     let fb = g.rasterize();
     // The needle pivots at its bottom; at value 50 it points straight up from the
@@ -168,13 +201,23 @@ fn needle_paints() {
     // for a bright near-white needle pixel.
     let cx = (dial.x + dial.width / 2.0) as u32;
     // The dial background (sampled away from the needle/arc, upper area off-center).
-    let bg = Gallery::pixel(&fb, (dial.x + dial.width * 0.20) as u32, (dial.y + dial.height * 0.25) as u32);
+    let bg = Gallery::pixel(
+        &fb,
+        (dial.x + dial.width * 0.20) as u32,
+        (dial.y + dial.height * 0.25) as u32,
+    );
     let mut found = false;
     for y in (dial.y as u32)..((dial.y + dial.height / 2.0) as u32) {
         for x in cx.saturating_sub(6)..(cx + 6) {
             let p = Gallery::pixel(&fb, x, y);
             // The needle (light fg bar) paints a pixel distinct from the dial bg.
-            if p.a > 0 && p != bg && (p.r as i32 - bg.r as i32).abs() + (p.g as i32 - bg.g as i32).abs() + (p.b as i32 - bg.b as i32).abs() > 30 {
+            if p.a > 0
+                && p != bg
+                && (p.r as i32 - bg.r as i32).abs()
+                    + (p.g as i32 - bg.g as i32).abs()
+                    + (p.b as i32 - bg.b as i32).abs()
+                    > 30
+            {
                 found = true;
                 break;
             }
@@ -183,7 +226,10 @@ fn needle_paints() {
             break;
         }
     }
-    assert!(found, "the value needle must paint a bar (distinct from dial bg) above center");
+    assert!(
+        found,
+        "the value needle must paint a bar (distinct from dial bg) above center"
+    );
 }
 
 /// The needle ROTATION is value-driven in pixels: at the gauge minimum the needle
@@ -215,5 +261,8 @@ fn needle_rotation_differs_left_vs_right() {
             }
         }
     }
-    assert!(left > 5 && right > 5, "needle rotation must change both dial halves (left={left} right={right})");
+    assert!(
+        left > 5 && right > 5,
+        "needle rotation must change both dial halves (left={left} right={right})"
+    );
 }

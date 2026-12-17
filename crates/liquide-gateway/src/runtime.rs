@@ -25,8 +25,8 @@ use crate::server::{ServerCapabilities, ServerHealth, ServerRegistry};
 use crate::{GatewayError, Result};
 
 use liquide_protocol::messages::control::{
-    parse_resume_token, CapabilitiesMsg, ClientHello, LoginFailure, LoginPrompt, LoginResponse,
-    LoginSuccess, ServerHello,
+    CapabilitiesMsg, ClientHello, LoginFailure, LoginPrompt, LoginResponse, LoginSuccess,
+    ServerHello, parse_resume_token,
 };
 use liquide_protocol::version;
 
@@ -773,10 +773,8 @@ impl GatewayRuntime {
                     .get(&decision.target_server_id)
                     .map(|s| s.address().to_string());
 
-                self.cluster_state.register_session_route(
-                    conn_id.clone(),
-                    decision.target_server_id.clone(),
-                );
+                self.cluster_state
+                    .register_session_route(conn_id.clone(), decision.target_server_id.clone());
 
                 // 8. Establish the post-login data path: connect to the backend
                 //    and splice the authenticated client stream to it so desktop

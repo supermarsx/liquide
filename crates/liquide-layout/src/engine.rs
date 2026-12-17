@@ -1353,7 +1353,9 @@ mod tests {
         let mut layout = LayoutEngine::new(Size::new(1280.0, 720.0), 16.0);
         let tree = layout.layout(&doc, &styles, &DefaultTextMeasurer, &DefaultImageMeasurer);
 
-        let id = tree.find_box_id_by_node(bg).expect("desktop-background box");
+        let id = tree
+            .find_box_id_by_node(bg)
+            .expect("desktop-background box");
         let r = tree.absolute_border_rect(id);
         assert!(
             r.x.abs() < 0.01 && r.y.abs() < 0.01,
@@ -1428,10 +1430,7 @@ mod tests {
         );
 
         // `find_by_node(root)` must agree with the viewport-sized root box.
-        let cb = tree
-            .find_by_node(root)
-            .expect("root box")
-            .padding_rect;
+        let cb = tree.find_by_node(root).expect("root box").padding_rect;
         assert_eq!(
             (cb.width, cb.height),
             (200.0, 100.0),
@@ -1815,11 +1814,7 @@ mod tests {
             "abs x = {} (expected 100, parent padding must not double-count)",
             r.x
         );
-        assert!(
-            (r.y - 100.0).abs() < 1.0,
-            "abs y = {} (expected 100)",
-            r.y
-        );
+        assert!((r.y - 100.0).abs() < 1.0, "abs y = {} (expected 100)", r.y);
     }
 
     #[test]
@@ -1833,7 +1828,10 @@ mod tests {
         doc.append_child(hidden, nested);
         doc.append_child(root, visible);
 
-        let viewport = ViewportSize { width: 800.0, height: 600.0 };
+        let viewport = ViewportSize {
+            width: 800.0,
+            height: 600.0,
+        };
         let mut style_engine = StyleEngine::new(viewport, 16.0);
         style_engine.add_stylesheet(
             "hidden-panel, nested-fixed, visible-fixed { position: fixed; width: 80px; height: 40px; }
@@ -1859,25 +1857,39 @@ mod tests {
         doc.append_child(popup, tall);
         doc.append_child(popup, next);
 
-        let viewport = ViewportSize { width: 800.0, height: 600.0 };
+        let viewport = ViewportSize {
+            width: 800.0,
+            height: 600.0,
+        };
         let mut style_engine = StyleEngine::new(viewport, 16.0);
-        style_engine.add_stylesheet(r#"
+        style_engine.add_stylesheet(
+            r#"
             context-menu {
                 position: fixed; top: 50px; left: 40px; width: 180px;
                 display: flex; flex-direction: column; gap: 12px;
             }
             tall-row { display: block; height: 40px; }
             next-row { display: block; height: 24px; }
-        "#);
+        "#,
+        );
         let styles = style_engine.restyle_all(&doc);
         let mut layout = LayoutEngine::new(Size::new(800.0, 600.0), 16.0);
         let tree = layout.layout(&doc, &styles, &DefaultTextMeasurer, &DefaultImageMeasurer);
         let bounds = |node| tree.absolute_border_rect(tree.find_box_id_by_node(node).unwrap());
         let panel = bounds(popup);
-        assert!(panel.height >= 76.0, "panel must contain both rows and the gap: {panel:?}");
-        assert!(bounds(next).y >= bounds(tall).bottom() + 12.0, "flex gap must be laid out");
+        assert!(
+            panel.height >= 76.0,
+            "panel must contain both rows and the gap: {panel:?}"
+        );
+        assert!(
+            bounds(next).y >= bounds(tall).bottom() + 12.0,
+            "flex gap must be laid out"
+        );
         assert!(panel.bottom() >= bounds(next).bottom());
-        assert_eq!(tree.boxes.iter().filter(|box_| box_.node == popup).count(), 1);
+        assert_eq!(
+            tree.boxes.iter().filter(|box_| box_.node == popup).count(),
+            1
+        );
     }
 
     /// Regression (t71): a `position: fixed` flex element with NO explicit
@@ -1936,8 +1948,7 @@ mod tests {
         let tree = layout.layout(&doc, &styles, &DefaultTextMeasurer, &DefaultImageMeasurer);
 
         // EXACTLY ONE box in the flat list references the menu node.
-        let menu_boxes: Vec<&LayoutBox> =
-            tree.boxes.iter().filter(|b| b.node == menu).collect();
+        let menu_boxes: Vec<&LayoutBox> = tree.boxes.iter().filter(|b| b.node == menu).collect();
         assert_eq!(
             menu_boxes.len(),
             1,

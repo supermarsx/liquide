@@ -150,7 +150,8 @@ pub(crate) fn shaped_run_width(
         // fallback face covers is reshaped, which can change its advance, so the
         // measured width must account for the fallback glyph's advance too.
         if g.glyph_id == 0 && !g.codepoint.is_whitespace() && g.codepoint != '\0' {
-            if let Some(fb_face) = fallback_face_for(db, primary, g.codepoint, font_weight, italic) {
+            if let Some(fb_face) = fallback_face_for(db, primary, g.codepoint, font_weight, italic)
+            {
                 let mut buf = [0u8; 4];
                 let cluster_str = g.codepoint.encode_utf8(&mut buf);
                 let (fb_glyphs, _) = shaper.shape_with_features(
@@ -165,7 +166,11 @@ pub(crate) fn shaped_run_width(
                 }
             }
         }
-        let extra = if g.codepoint == ' ' { word_spacing } else { 0.0 };
+        let extra = if g.codepoint == ' ' {
+            word_spacing
+        } else {
+            0.0
+        };
         width += advance + extra;
     }
     width
@@ -276,7 +281,11 @@ pub(crate) fn shape_line(
 
             // Apply word-spacing to space glyphs (letter-spacing is already folded
             // into the shaped advance by the shaper).
-            let extra = if g.codepoint == ' ' { word_spacing } else { 0.0 };
+            let extra = if g.codepoint == ' ' {
+                word_spacing
+            } else {
+                0.0
+            };
 
             out.push(ShapedRunGlyph {
                 face_id,

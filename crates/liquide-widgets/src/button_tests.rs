@@ -51,9 +51,17 @@ fn button_renders_paint_box_from_css() {
         "button width must come from CSS (got {})",
         r.width
     );
-    assert!(r.height > 0.0 && r.height < 120.0, "button height sane (got {})", r.height);
+    assert!(
+        r.height > 0.0 && r.height < 120.0,
+        "button height sane (got {})",
+        r.height
+    );
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (r.x + r.width / 2.0) as u32,
+        (r.y + r.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "button must paint (alpha {})", px.a);
 }
 
@@ -87,18 +95,30 @@ fn click_outside_box_does_not_fire() {
 /// would reject — proving the hit-test reads the laid-out box.
 #[test]
 fn hit_geometry_comes_from_layout_not_constant() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 20px; } lq-button { width: 197px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 20px; } lq-button { width: 197px; }",
+    );
     g.mount("btn", Box::new(Button::new("Wide", "go")));
     g.relayout();
     let node = g.host.root_of("btn").unwrap();
     let r = g.box_of(node).unwrap();
-    assert!((r.width - 197.0).abs() < 2.0, "precondition: 197px (got {})", r.width);
+    assert!(
+        (r.width - 197.0).abs() < 2.0,
+        "precondition: 197px (got {})",
+        r.width
+    );
 
     // x inside the real 197px box but outside a 120px assumption (20..140).
     let x = r.x + 170.0;
     g.left_click(x, r.y + r.height / 2.0);
     let actions = g.process();
-    assert_eq!(actions.len(), 1, "click in the REAL wide box must fire (x={x})");
+    assert_eq!(
+        actions.len(),
+        1,
+        "click in the REAL wide box must fire (x={x})"
+    );
 }
 
 /// Disabled buttons swallow the click and emit nothing.
@@ -146,7 +166,10 @@ fn hover_restyles_pixels() {
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
 
-    assert!(before != after, "hover must restyle (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "hover must restyle (before {before:?} after {after:?})"
+    );
     assert!(as_button(&g).is_hovered());
 }
 
@@ -169,7 +192,10 @@ fn active_restyles_pixels() {
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
 
-    assert!(as_button(&g).is_pressed(), "mouse-down must set pressed/:active");
+    assert!(
+        as_button(&g).is_pressed(),
+        "mouse-down must set pressed/:active"
+    );
     assert!(
         before != after,
         ":active must restyle the fill (before {before:?} after {after:?})"
@@ -207,14 +233,22 @@ fn primary_variant_paints_accent_fill() {
     let def_px = {
         let node = g_def.host.root_of("btn").unwrap();
         let r = g_def.box_of(node).unwrap();
-        Gallery::pixel(&g_def.rasterize(), (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32)
+        Gallery::pixel(
+            &g_def.rasterize(),
+            (r.x + r.width / 2.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        )
     };
 
     let mut g_pri = gallery_with(Button::new("OK", "go").variant("primary"));
     let pri_px = {
         let node = g_pri.host.root_of("btn").unwrap();
         let r = g_pri.box_of(node).unwrap();
-        Gallery::pixel(&g_pri.rasterize(), (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32)
+        Gallery::pixel(
+            &g_pri.rasterize(),
+            (r.x + r.width / 2.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        )
     };
 
     assert!(
@@ -344,14 +378,22 @@ fn danger_variant_paints_red_fill() {
     let def_px = {
         let node = g_def.host.root_of("btn").unwrap();
         let r = g_def.box_of(node).unwrap();
-        Gallery::pixel(&g_def.rasterize(), (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32)
+        Gallery::pixel(
+            &g_def.rasterize(),
+            (r.x + r.width / 2.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        )
     };
 
     let mut g_dgr = gallery_with(Button::new("OK", "go").variant("danger"));
     let dgr_px = {
         let node = g_dgr.host.root_of("btn").unwrap();
         let r = g_dgr.box_of(node).unwrap();
-        Gallery::pixel(&g_dgr.rasterize(), (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32)
+        Gallery::pixel(
+            &g_dgr.rasterize(),
+            (r.x + r.width / 2.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        )
     };
 
     assert!(def_px != dgr_px, ".danger must restyle the fill");

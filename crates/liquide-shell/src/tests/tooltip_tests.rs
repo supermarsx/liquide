@@ -312,11 +312,19 @@ fn tooltip_overlay_rendered_in_dom() {
     shell.sync_dom();
 
     // Keep the DOM state, but paint exactly one tooltip in the manual overlay.
-    let tooltip_node = shell.desktop_dom.doc.get_element_by_id("shell-tooltip")
+    let tooltip_node = shell
+        .desktop_dom
+        .doc
+        .get_element_by_id("shell-tooltip")
         .expect("tooltip should be present after sync");
     let _ = shell.build_scene();
     assert!(
-        shell.hit_test_engine.as_ref().expect("hit-test layout").bounds_for_node(tooltip_node).is_none(),
+        shell
+            .hit_test_engine
+            .as_ref()
+            .expect("hit-test layout")
+            .bounds_for_node(tooltip_node)
+            .is_none(),
         "the same tooltip may not lay out and paint a second CSS copy",
     );
 }
@@ -658,12 +666,7 @@ fn tooltip_overlay_is_stable_across_frame_deltas() {
             // The tooltip overlay nodes live at z >= 60_000.
             if node.properties.z_order >= 60_000 {
                 let b = &node.properties.bounds;
-                out.push((
-                    b.x as u32,
-                    b.y as u32,
-                    b.width as u32,
-                    b.height as u32,
-                ));
+                out.push((b.x as u32, b.y as u32, b.width as u32, b.height as u32));
             }
             for c in &node.children {
                 walk(c, out);

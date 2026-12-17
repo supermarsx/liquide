@@ -77,7 +77,12 @@ pub(crate) fn compose_transform_matrix_ext(
 
     if has_3d {
         let m4 = compose_transform_matrix_3d(
-            transforms, origin_x, origin_y, box_width, box_height, perspective,
+            transforms,
+            origin_x,
+            origin_y,
+            box_width,
+            box_height,
+            perspective,
         );
 
         // Backface visibility: if hidden, check if the element is facing away.
@@ -486,26 +491,30 @@ mod tests {
             200.0,
             80.0,
         );
-        assert!((m.tx - 100.0).abs() < 1e-3, "x=50% of 200 -> 100, got {}", m.tx);
-        assert!((m.ty - 40.0).abs() < 1e-3, "y=50% of 80 -> 40, got {}", m.ty);
+        assert!(
+            (m.tx - 100.0).abs() < 1e-3,
+            "x=50% of 200 -> 100, got {}",
+            m.tx
+        );
+        assert!(
+            (m.ty - 40.0).abs() < 1e-3,
+            "y=50% of 80 -> 40, got {}",
+            m.ty
+        );
     }
 
     /// au2 Gap 2: matrix(a,b,c,d,e,f) maps a known point correctly.
     /// matrix(2,0,0,3,10,20): x' = 2x+10, y' = 3y+20.
     #[test]
     fn matrix_2d_maps_point() {
-        let m = apply(&[Transform::Matrix(2.0, 0.0, 0.0, 3.0, 10.0, 20.0)], 0.0, 0.0);
+        let m = apply(
+            &[Transform::Matrix(2.0, 0.0, 0.0, 3.0, 10.0, 20.0)],
+            0.0,
+            0.0,
+        );
         let p = m.transform_point(Point::new(5.0, 7.0));
-        assert!(
-            (p.x - 20.0).abs() < 1e-3,
-            "x' = 2*5+10 = 20, got {}",
-            p.x
-        );
-        assert!(
-            (p.y - 41.0).abs() < 1e-3,
-            "y' = 3*7+20 = 41, got {}",
-            p.y
-        );
+        assert!((p.x - 20.0).abs() < 1e-3, "x' = 2*5+10 = 20, got {}", p.x);
+        assert!((p.y - 41.0).abs() < 1e-3, "y' = 3*7+20 = 41, got {}", p.y);
     }
 
     /// matrix() with a shear (b,c != 0) must map off-axis correctly so the

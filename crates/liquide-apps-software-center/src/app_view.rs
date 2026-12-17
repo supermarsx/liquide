@@ -105,10 +105,7 @@ impl SoftwareCenterRuntime {
         let mut children = vec![search, list];
 
         // Per-selection action button: "Open" when installed, otherwise "Install".
-        if let Some(pkg) = self
-            .selected_id()
-            .and_then(|id| self.catalog().find(id))
-        {
+        if let Some(pkg) = self.selected_id().and_then(|id| self.catalog().find(id)) {
             let (label, kind) = if pkg.installed {
                 ("Open".to_string(), ButtonKind::Normal)
             } else {
@@ -152,11 +149,7 @@ impl SoftwareCenterRuntime {
                 let Ok(idx) = action.payload.parse::<usize>() else {
                     return false;
                 };
-                let Some(id) = self
-                    .visible_packages()
-                    .get(idx)
-                    .map(|p| p.id.clone())
-                else {
+                let Some(id) = self.visible_packages().get(idx).map(|p| p.id.clone()) else {
                     return false;
                 };
                 if self.selected_id() == Some(id.as_str()) {
@@ -230,7 +223,10 @@ mod tests {
         assert_eq!(rt.search_query(), "fire");
         let view = rt.content_view(80, 24);
         let joined: String = view.rows.iter().map(|r| r.text.as_str()).collect();
-        assert!(joined.contains("Search: fire"), "search row missing: {joined:?}");
+        assert!(
+            joined.contains("Search: fire"),
+            "search row missing: {joined:?}"
+        );
     }
 
     #[test]
@@ -255,7 +251,10 @@ mod tests {
         assert_eq!(view.kind, ContentKind::List);
         assert_eq!(view.title.as_deref(), Some("Software Center"));
         let joined: String = view.rows.iter().map(|r| r.text.as_str()).collect();
-        assert!(joined.contains("Alpha — first tool"), "package row missing: {joined:?}");
+        assert!(
+            joined.contains("Alpha — first tool"),
+            "package row missing: {joined:?}"
+        );
     }
 
     #[test]
@@ -301,14 +300,18 @@ mod tests {
     #[test]
     fn widget_model_lists_packages_and_search_field() {
         let rt = loaded_runtime();
-        let model = rt.widget_model().expect("software center exposes a widget model");
+        let model = rt
+            .widget_model()
+            .expect("software center exposes a widget model");
 
         assert!(matches!(
             find(&model, SEARCH_KEY),
             Some(AppWidget::TextInput { value, .. }) if value.is_empty()
         ));
         match find(&model, APP_LIST_KEY) {
-            Some(AppWidget::List { items, selected, .. }) => {
+            Some(AppWidget::List {
+                items, selected, ..
+            }) => {
                 assert_eq!(items.len(), 3, "all packages listed");
                 assert!(items.iter().any(|i| i.contains("GIMP")));
                 assert!(selected.is_empty(), "nothing selected initially");
@@ -333,7 +336,10 @@ mod tests {
         // A primary install button appears for the (uninstalled) selection.
         match find(&model, ACTION_BUTTON_ID) {
             Some(AppWidget::Button { label, kind, .. }) => {
-                assert!(label.contains("Install"), "expected install label, got {label:?}");
+                assert!(
+                    label.contains("Install"),
+                    "expected install label, got {label:?}"
+                );
                 assert_eq!(*kind, ButtonKind::Primary);
             }
             other => panic!("expected a Button, got {other:?}"),

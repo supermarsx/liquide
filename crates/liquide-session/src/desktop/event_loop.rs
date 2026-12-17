@@ -508,7 +508,6 @@ impl DesktopCompositor {
             #[cfg(target_os = "linux")]
             self.poll_nested_wayland();
 
-
             // Drain all pending events (non-blocking) so a burst of input is
             // processed in one iteration before we decide whether to park.
             while let Some(event) = platform.poll_event() {
@@ -719,8 +718,9 @@ mod watchdog_tests {
         // does not spin at 100% CPU forever.
         let mut desktop = DesktopCompositor::new(64, 64);
         desktop.render_in_flight = true;
-        desktop.render_inflight_since =
-            Some(Instant::now() - DesktopCompositor::RENDER_WATCHDOG_TIMEOUT - Duration::from_millis(50));
+        desktop.render_inflight_since = Some(
+            Instant::now() - DesktopCompositor::RENDER_WATCHDOG_TIMEOUT - Duration::from_millis(50),
+        );
         desktop.dirty = false;
 
         assert!(desktop.check_render_watchdog(), "watchdog should fire");
@@ -735,7 +735,10 @@ mod watchdog_tests {
         desktop.render_in_flight = true;
         desktop.render_inflight_since = Some(Instant::now());
 
-        assert!(!desktop.check_render_watchdog(), "watchdog must not fire early");
+        assert!(
+            !desktop.check_render_watchdog(),
+            "watchdog must not fire early"
+        );
         assert!(desktop.render_in_flight, "in-flight flag must be preserved");
     }
 
@@ -833,7 +836,9 @@ mod watchdog_tests {
 
         // Baseline: counter registered, starts at zero.
         assert_eq!(
-            desktop.viewer_metrics.get(DesktopCompositor::SLOW_FRAME_METRIC),
+            desktop
+                .viewer_metrics
+                .get(DesktopCompositor::SLOW_FRAME_METRIC),
             Some(0),
             "slow-frame counter must be registered and start at zero"
         );
@@ -845,7 +850,9 @@ mod watchdog_tests {
             "a fast frame must not be counted slow"
         );
         assert_eq!(
-            desktop.viewer_metrics.get(DesktopCompositor::SLOW_FRAME_METRIC),
+            desktop
+                .viewer_metrics
+                .get(DesktopCompositor::SLOW_FRAME_METRIC),
             Some(0),
             "fast frame must leave the counter at zero"
         );
@@ -857,7 +864,9 @@ mod watchdog_tests {
             "a frame over budget must be counted slow"
         );
         assert_eq!(
-            desktop.viewer_metrics.get(DesktopCompositor::SLOW_FRAME_METRIC),
+            desktop
+                .viewer_metrics
+                .get(DesktopCompositor::SLOW_FRAME_METRIC),
             Some(1),
             "slow frame must increment the counter to 1"
         );
@@ -865,7 +874,9 @@ mod watchdog_tests {
         // A second slow frame accumulates.
         assert!(desktop.record_frame_telemetry(slow));
         assert_eq!(
-            desktop.viewer_metrics.get(DesktopCompositor::SLOW_FRAME_METRIC),
+            desktop
+                .viewer_metrics
+                .get(DesktopCompositor::SLOW_FRAME_METRIC),
             Some(2),
             "slow frames must accumulate"
         );
@@ -931,8 +942,7 @@ mod watchdog_tests {
         // (CPU ~0%) instead of busy-spinning. Fails if idle collapses to ZERO
         // (which would spin the loop) — true for both a finite and uncapped
         // frame interval.
-        let idle_uncapped =
-            DesktopCompositor::wait_budget(false, Duration::ZERO, Duration::ZERO);
+        let idle_uncapped = DesktopCompositor::wait_budget(false, Duration::ZERO, Duration::ZERO);
         assert!(
             idle_uncapped >= Duration::from_millis(1),
             "idle (uncapped) must park, not spin: got {idle_uncapped:?}"
@@ -974,7 +984,10 @@ mod watchdog_tests {
         // A finite frame interval SHORTER than the cap bounds the idle park to
         // one frame (so a capped desktop still produces timer updates promptly).
         let s = DesktopCompositor::wait_budget(false, FI_60, Duration::ZERO);
-        assert_eq!(s, FI_60, "idle park must clamp to a sub-cap finite interval");
+        assert_eq!(
+            s, FI_60,
+            "idle park must clamp to a sub-cap finite interval"
+        );
     }
 
     #[test]
@@ -1026,7 +1039,9 @@ mod drag_damage_tests {
     fn desktop_mid_move_drag() -> (DesktopCompositor, liquide_shell::WindowId, Point) {
         let mut desktop = DesktopCompositor::new(SCREEN_W, SCREEN_H);
         desktop.loading = false;
-        desktop.shell.resize_screen(SCREEN_W as f32, SCREEN_H as f32);
+        desktop
+            .shell
+            .resize_screen(SCREEN_W as f32, SCREEN_H as f32);
 
         let bounds = Rect::new(300.0, 200.0, 400.0, 300.0);
         let wid = desktop.shell.open_window("drag", bounds);
@@ -1056,11 +1071,7 @@ mod drag_damage_tests {
         damage.is_full() || damage.tiles.iter().any(|t| t.x == tx && t.y == ty)
     }
 
-    fn assert_superset_of(
-        damage: &liquide_compositor::damage::DamageSet,
-        rect: Rect,
-        label: &str,
-    ) {
+    fn assert_superset_of(damage: &liquide_compositor::damage::DamageSet, rect: Rect, label: &str) {
         let (x0, y0, x1, y1) = tile_range(rect, damage.tile_size);
         for ty in y0..=y1 {
             for tx in x0..=x1 {
@@ -1098,7 +1109,10 @@ mod drag_damage_tests {
             .and_then(|id| desktop.shell.window(id).ok())
             .map(|w| w.bounds);
         let mv = move_event(900.0, 700.0);
-        assert!(desktop.handle_event(&mv), "a drag-move must request a redraw");
+        assert!(
+            desktop.handle_event(&mv),
+            "a drag-move must request a redraw"
+        );
         desktop.mark_dirty_for_event_with_drag(&mv, Vec::new(), drag_before);
 
         let new_bounds = desktop.shell.window(wid).unwrap().bounds;
@@ -1181,8 +1195,12 @@ mod drag_damage_tests {
     fn non_drag_move_without_menu_still_goes_full() {
         let mut desktop = DesktopCompositor::new(SCREEN_W, SCREEN_H);
         desktop.loading = false;
-        desktop.shell.resize_screen(SCREEN_W as f32, SCREEN_H as f32);
-        let _ = desktop.shell.open_window("hover", Rect::new(300.0, 200.0, 400.0, 300.0));
+        desktop
+            .shell
+            .resize_screen(SCREEN_W as f32, SCREEN_H as f32);
+        let _ = desktop
+            .shell
+            .open_window("hover", Rect::new(300.0, 200.0, 400.0, 300.0));
         assert!(!desktop.shell.is_dragging());
 
         // Seed a stale targeted hint to prove the full path CLEARS it.
@@ -1232,7 +1250,9 @@ mod drag_damage_tests {
     ) -> (DesktopCompositor, liquide_shell::WindowId, Rect) {
         let mut desktop = DesktopCompositor::new(SCREEN_W, SCREEN_H);
         desktop.loading = false;
-        desktop.shell.resize_screen(SCREEN_W as f32, SCREEN_H as f32);
+        desktop
+            .shell
+            .resize_screen(SCREEN_W as f32, SCREEN_H as f32);
 
         let bounds = Rect::new(400.0, 300.0, 300.0, 200.0);
         let wid = desktop.shell.open_window("resize", bounds);
@@ -1263,7 +1283,10 @@ mod drag_damage_tests {
             .map(|w| w.bounds);
         // Grow the right edge by +200px.
         let mv = move_event(grab.x + 200.0, grab.y);
-        assert!(desktop.handle_event(&mv), "a resize-move must request a redraw");
+        assert!(
+            desktop.handle_event(&mv),
+            "a resize-move must request a redraw"
+        );
         desktop.mark_dirty_for_event_with_drag(&mv, Vec::new(), drag_before);
 
         let new_bounds = desktop.shell.window(wid).unwrap().bounds;
@@ -1338,8 +1361,7 @@ mod drag_damage_tests {
         let margin = liquide_shell::Shell::DRAG_FOOTPRINT_MARGIN;
         let new_margined = new_bounds.expand(margin);
         let (nx0, ny0, nx1, ny1) = tile_range(new_margined, damage.tile_size);
-        let covered_by_new =
-            rx0 >= nx0 && rx0 <= nx1 && ry0 >= ny0 && ry0 <= ny1;
+        let covered_by_new = rx0 >= nx0 && rx0 <= nx1 && ry0 >= ny0 && ry0 <= ny1;
         assert!(
             !covered_by_new,
             "test integrity: the revealed tile ({rx0},{ry0}) must lie OUTSIDE the \

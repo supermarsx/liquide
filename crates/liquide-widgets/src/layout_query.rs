@@ -91,12 +91,7 @@ impl<'a> LayoutQuery<'a> {
     }
 
     fn find_part_rec(&self, node: NodeId, part: &str) -> Option<NodeId> {
-        if self
-            .doc
-            .get_attribute(node, "data-part")
-            .as_deref()
-            == Some(part)
-        {
+        if self.doc.get_attribute(node, "data-part").as_deref() == Some(part) {
             return Some(node);
         }
         for &child in self.doc.children(node) {
@@ -221,8 +216,14 @@ mod tests {
         // 50% point.
         assert!((LayoutQuery::fraction_along_x(track, Point::new(200.0, 5.0)) - 0.5).abs() < 1e-4);
         // Clamps below/above.
-        assert_eq!(LayoutQuery::fraction_along_x(track, Point::new(0.0, 5.0)), 0.0);
-        assert_eq!(LayoutQuery::fraction_along_x(track, Point::new(999.0, 5.0)), 1.0);
+        assert_eq!(
+            LayoutQuery::fraction_along_x(track, Point::new(0.0, 5.0)),
+            0.0
+        );
+        assert_eq!(
+            LayoutQuery::fraction_along_x(track, Point::new(999.0, 5.0)),
+            1.0
+        );
         // Degenerate.
         assert_eq!(
             LayoutQuery::fraction_along_x(Rect::new(0.0, 0.0, 0.0, 0.0), Point::new(5.0, 5.0)),

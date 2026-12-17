@@ -651,9 +651,7 @@ impl Shell {
                 // single-monitor layout is an acknowledged no-op.
                 self.move_focused_window_to_adjacent_monitor(-1)
             }
-            ShellAction::MoveToMonitorRight => {
-                self.move_focused_window_to_adjacent_monitor(1)
-            }
+            ShellAction::MoveToMonitorRight => self.move_focused_window_to_adjacent_monitor(1),
             ShellAction::ScreenshotFull => {
                 self.request_screenshot(crate::shell::ScreenshotRequest::Full)
             }

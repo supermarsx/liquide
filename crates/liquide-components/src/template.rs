@@ -1206,7 +1206,10 @@ mod tests {
         TemplateRenderer::patch_node(&mut doc, parent, &template);
 
         let item = doc.children(parent)[0];
-        assert_eq!(doc.get_attribute(item, "data-key").as_deref(), Some("clock"));
+        assert_eq!(
+            doc.get_attribute(item, "data-key").as_deref(),
+            Some("clock")
+        );
 
         // Clear dirty after the initial mount.
         doc.dirty.clear_all();

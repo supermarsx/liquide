@@ -396,7 +396,10 @@ fn no_partial_or_blank_frame_on_capture_path() {
     let opts = scenario_options(THEME);
     let frame = capture_desktop(&opts).expect("desktop capture");
 
-    assert!(!frame.is_uniform(), "captured frame is entirely blank/uniform");
+    assert!(
+        !frame.is_uniform(),
+        "captured frame is entirely blank/uniform"
+    );
 
     // The status-bar band spans the full width and is painted edge-to-edge with
     // the (translucent) bar fill; if a present were torn/partial, some rows of
@@ -424,13 +427,11 @@ fn no_partial_or_blank_frame_on_capture_path() {
 /// the final present is complete + non-blank and the boot advanced past loading.
 #[test]
 fn threaded_run_final_present_is_complete_not_blank() {
-    let opts = CaptureOptions::default()
-        .theme(THEME)
-        .assets_dir(
-            scenario_options(THEME)
-                .assets_dir
-                .expect("scenario assets dir"),
-        );
+    let opts = CaptureOptions::default().theme(THEME).assets_dir(
+        scenario_options(THEME)
+            .assets_dir
+            .expect("scenario assets dir"),
+    );
 
     // A no-op script: just the trailing Quit appended by the harness. The
     // prologue still presents the loading overlay + first desktop frame.

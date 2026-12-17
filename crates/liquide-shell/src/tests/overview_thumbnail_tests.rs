@@ -35,11 +35,7 @@ fn painted_framebuffer() -> FrameBuffer {
     let mut fb = FrameBuffer::new(W as u32, H as u32, PixelFormat::Bgra8);
     for y in 0..fb.height {
         for x in 0..fb.width {
-            fb.set_pixel(
-                x,
-                y,
-                Color::new((x % 256) as u8, (y % 256) as u8, 128, 255),
-            );
+            fb.set_pixel(x, y, Color::new((x % 256) as u8, (y % 256) as u8, 128, 255));
         }
     }
     fb
@@ -144,7 +140,10 @@ fn overview_thumbnail_buffer_matches_captured_window_content() {
 
     // Bounded to tile_max on the longer edge (400 -> 256), aspect-preserving.
     assert!(thumb.width <= 256 && thumb.height <= 256);
-    assert!(thumb.width > 1 && thumb.height > 1, "real, non-degenerate thumbnail");
+    assert!(
+        thumb.width > 1 && thumb.height > 1,
+        "real, non-degenerate thumbnail"
+    );
 
     // Non-uniform: the source under the window rect is a gradient, so at least
     // two distinct pixels must exist (proves it is not a uniform placeholder).
@@ -159,7 +158,10 @@ fn overview_thumbnail_buffer_matches_captured_window_content() {
     };
     let a = px(0, 0);
     let b = px(thumb.width - 1, thumb.height - 1);
-    assert_ne!(a, b, "captured thumbnail must carry the real (non-uniform) window content");
+    assert_ne!(
+        a, b,
+        "captured thumbnail must carry the real (non-uniform) window content"
+    );
 }
 
 #[test]

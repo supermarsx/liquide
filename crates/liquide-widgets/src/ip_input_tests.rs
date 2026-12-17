@@ -3,7 +3,7 @@
 
 use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
-use crate::ip_input::{IpInput, CHANGED_ACTION};
+use crate::ip_input::{CHANGED_ACTION, IpInput};
 use crate::keys;
 use crate::layout_query::LayoutQuery;
 
@@ -21,7 +21,8 @@ fn as_ip<'a>(g: &'a Gallery, id: &str) -> &'a IpInput {
 
 fn octet_box(g: &Gallery, root: liquide_dom::NodeId, i: usize) -> liquide_layout::geometry::Rect {
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    q.box_of_part(root, &format!("octet-{i}")).expect("octet box")
+    q.box_of_part(root, &format!("octet-{i}"))
+        .expect("octet box")
 }
 
 /// Typing digits fills the active octet; 3 digits auto-advance to the next octet.
@@ -36,7 +37,11 @@ fn digits_fill_and_auto_advance() {
         g.key(KeyInput::new(c as u32, 0));
     }
     assert_eq!(as_ip(&g, "ip").octet(0), 192);
-    assert_eq!(as_ip(&g, "ip").active_octet(), 1, "3 digits auto-advance to octet 1");
+    assert_eq!(
+        as_ip(&g, "ip").active_octet(),
+        1,
+        "3 digits auto-advance to octet 1"
+    );
 
     for c in ['1', '6', '8'] {
         g.key(KeyInput::new(c as u32, 0));
@@ -110,7 +115,10 @@ fn click_focuses_octet_from_layout() {
     let root = g.host.root_of("ip").unwrap();
     let o0 = octet_box(&g, root, 0);
     let o2 = octet_box(&g, root, 2);
-    assert!(o0.width > o2.width + 30.0, "precondition: octet-0 is much wider");
+    assert!(
+        o0.width > o2.width + 30.0,
+        "precondition: octet-0 is much wider"
+    );
     g.left_click(o2.x + o2.width / 2.0, o2.y + o2.height / 2.0);
     let _ = g.process();
     assert_eq!(
@@ -133,7 +141,11 @@ fn backspace_deletes_then_hops() {
     assert_eq!(as_ip(&g, "ip").active_octet(), 1);
     // Octet 1 is empty: Backspace hops back to octet 0.
     g.key(KeyInput::new(keys::BACKSPACE, 0));
-    assert_eq!(as_ip(&g, "ip").active_octet(), 0, "backspace at empty octet hops back");
+    assert_eq!(
+        as_ip(&g, "ip").active_octet(),
+        0,
+        "backspace at empty octet hops back"
+    );
     // Now Backspace deletes the '5'.
     g.key(KeyInput::new(keys::BACKSPACE, 0));
     assert_eq!(as_ip(&g, "ip").octet_text(0), "", "the digit is deleted");
@@ -147,7 +159,10 @@ fn active_octet_restyles_pixels() {
     g.relayout();
     let root = g.host.root_of("ip").unwrap();
     let o2 = octet_box(&g, root, 2);
-    let (sx, sy) = ((o2.x + o2.width / 2.0) as u32, (o2.y + o2.height / 2.0) as u32);
+    let (sx, sy) = (
+        (o2.x + o2.width / 2.0) as u32,
+        (o2.y + o2.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
     g.left_click(o2.x + o2.width / 2.0, o2.y + o2.height / 2.0);
     let _ = g.process();
@@ -198,8 +213,12 @@ fn dot_separators_render_between_octets() {
     let gap_y = (o0.y + o0.height / 2.0) as u32;
     // Scan the gap column for any ink (the dot glyph / box).
     let fb = g.rasterize();
-    let painted = ((gap_y.saturating_sub(6))..(gap_y + 6)).any(|y| Gallery::pixel(&fb, gap_x, y).a > 0);
-    assert!(painted, "a dot separator must paint between octet 0 and octet 1");
+    let painted =
+        ((gap_y.saturating_sub(6))..(gap_y + 6)).any(|y| Gallery::pixel(&fb, gap_x, y).a > 0);
+    assert!(
+        painted,
+        "a dot separator must paint between octet 0 and octet 1"
+    );
 }
 
 /// ACTIVE MOVES: focusing octet 3 after octet 1 clears octet 1's active fill (the
@@ -212,7 +231,10 @@ fn active_fill_moves_off_previous_octet() {
     let root = g.host.root_of("ip").unwrap();
     let o1 = octet_box(&g, root, 1);
     let o3 = octet_box(&g, root, 3);
-    let (x1, y1) = ((o1.x + o1.width / 2.0) as u32, (o1.y + o1.height / 2.0) as u32);
+    let (x1, y1) = (
+        (o1.x + o1.width / 2.0) as u32,
+        (o1.y + o1.height / 2.0) as u32,
+    );
     let baseline_o1 = Gallery::pixel(&g.rasterize(), x1, y1);
 
     // Focus octet 1.
@@ -221,7 +243,10 @@ fn active_fill_moves_off_previous_octet() {
     g.relayout();
     assert_eq!(as_ip(&g, "ip").active_octet(), 1);
     let active_o1 = Gallery::pixel(&g.rasterize(), x1, y1);
-    assert!(active_o1 != baseline_o1, "octet 1 active fill differs from baseline");
+    assert!(
+        active_o1 != baseline_o1,
+        "octet 1 active fill differs from baseline"
+    );
 
     // Focus octet 3 — octet 1 must return to its unfocused pixels.
     g.left_click(o3.x + o3.width / 2.0, o3.y + o3.height / 2.0);
@@ -229,7 +254,10 @@ fn active_fill_moves_off_previous_octet() {
     g.relayout();
     assert_eq!(as_ip(&g, "ip").active_octet(), 3);
     let after_o1 = Gallery::pixel(&g.rasterize(), x1, y1);
-    assert_eq!(after_o1, baseline_o1, "the active fill must leave octet 1 when focus moves");
+    assert_eq!(
+        after_o1, baseline_o1,
+        "the active fill must leave octet 1 when focus moves"
+    );
 }
 
 /// DISABLED: a disabled IP input swallows an octet click — no focus, no action.
@@ -243,5 +271,8 @@ fn disabled_ip_swallows_click() {
     g.left_click(o2.x + o2.width / 2.0, o2.y + o2.height / 2.0);
     let acts = g.process();
     assert!(acts.is_empty(), "disabled IP input must emit nothing");
-    assert!(!as_ip(&g, "ip").is_focused(), "disabled IP input does not focus on click");
+    assert!(
+        !as_ip(&g, "ip").is_focused(),
+        "disabled IP input does not focus on click"
+    );
 }

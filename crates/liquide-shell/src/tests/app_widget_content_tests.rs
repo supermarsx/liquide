@@ -231,7 +231,11 @@ fn click_on_checkbox_toggles_the_app_model() {
     let _ = shell.build_scene();
 
     // (a) the action reached apply_action and mutated the model.
-    assert_eq!(*applied.lock().unwrap(), 1, "apply_action must have fired once");
+    assert_eq!(
+        *applied.lock().unwrap(),
+        1,
+        "apply_action must have fired once"
+    );
     assert!(
         matches!(
             shared.lock().unwrap().find_mut("wifi"),
@@ -244,7 +248,10 @@ fn click_on_checkbox_toggles_the_app_model() {
 #[test]
 fn live_label_updates_after_button_click_without_remounting() {
     let model = AppWidgetModel::with_root(vec![
-        AppWidget::LiveLabel { key: "readout".into(), text: "0".into() },
+        AppWidget::LiveLabel {
+            key: "readout".into(),
+            text: "0".into(),
+        },
         AppWidget::Button {
             id: "calculate".into(),
             label: "Calculate".into(),
@@ -255,18 +262,30 @@ fn live_label_updates_after_button_click_without_remounting() {
     let (mut shell, wid, _, applied) = widget_shell(model);
     let readout_id = crate::app_widgets::widget_id(wid.0, "readout");
     let button_id = crate::app_widgets::widget_id(wid.0, "calculate");
-    let readout = shell.desktop_dom.doc.get_element_by_id(&readout_id).unwrap();
+    let readout = shell
+        .desktop_dom
+        .doc
+        .get_element_by_id(&readout_id)
+        .unwrap();
     let button = shell.desktop_dom.doc.get_element_by_id(&button_id).unwrap();
     let bounds = widget_box(&shell, wid, "calculate").expect("laid-out calculate button");
 
-    click(&mut shell, bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
+    click(
+        &mut shell,
+        bounds.x + bounds.width / 2.0,
+        bounds.y + bounds.height / 2.0,
+    );
     let _ = shell.build_scene();
 
     assert_eq!(*applied.lock().unwrap(), 1);
     let doc = &shell.desktop_dom.doc;
     assert_eq!(doc.get_element_by_id(&readout_id), Some(readout));
     assert_eq!(doc.get_element_by_id(&button_id), Some(button));
-    let text = doc.children(readout).first().and_then(|id| doc.get(*id)).unwrap();
+    let text = doc
+        .children(readout)
+        .first()
+        .and_then(|id| doc.get(*id))
+        .unwrap();
     assert_eq!(text.text_content(), Some("42"));
 }
 
@@ -285,7 +304,11 @@ fn click_outside_the_box_does_not_toggle() {
     click(&mut shell, b.x + b.width / 2.0, b.y + b.height + 200.0);
     let _ = shell.build_scene();
 
-    assert_eq!(*applied.lock().unwrap(), 0, "a miss must not apply an action");
+    assert_eq!(
+        *applied.lock().unwrap(),
+        0,
+        "a miss must not apply an action"
+    );
     assert!(matches!(
         shared.lock().unwrap().find_mut("wifi"),
         Some(AppWidget::Checkbox { checked: false, .. })
@@ -481,9 +504,24 @@ fn text_only_window_gets_no_content_host() {
 fn toolbar_lays_buttons_out_horizontally() {
     let model = AppWidgetModel::with_root(vec![AppWidget::Toolbar {
         children: vec![
-            AppWidget::Button { id: "back".into(), label: "Back".into(), kind: ButtonKind::Normal, icon: None },
-            AppWidget::Button { id: "fwd".into(), label: "Forward".into(), kind: ButtonKind::Normal, icon: None },
-            AppWidget::Button { id: "up".into(), label: "Up".into(), kind: ButtonKind::Normal, icon: None },
+            AppWidget::Button {
+                id: "back".into(),
+                label: "Back".into(),
+                kind: ButtonKind::Normal,
+                icon: None,
+            },
+            AppWidget::Button {
+                id: "fwd".into(),
+                label: "Forward".into(),
+                kind: ButtonKind::Normal,
+                icon: None,
+            },
+            AppWidget::Button {
+                id: "up".into(),
+                label: "Up".into(),
+                kind: ButtonKind::Normal,
+                icon: None,
+            },
         ],
     }]);
     let (shell, wid, _s, _a) = widget_shell(model);
@@ -497,13 +535,17 @@ fn toolbar_lays_buttons_out_horizontally() {
         back.x < fwd.x && fwd.x < up.x,
         "toolbar buttons must be laid out left-to-right (a horizontal row), \
          got back.x={}, fwd.x={}, up.x={} (equal x ⇒ vertical stack = the bug)",
-        back.x, fwd.x, up.x
+        back.x,
+        fwd.x,
+        up.x
     );
     // Same row: their tops match (within a hairline) — they are NOT stacked.
     assert!(
         (back.y - fwd.y).abs() < 1.0 && (fwd.y - up.y).abs() < 1.0,
         "toolbar buttons in a row must share a top (y), got back.y={}, fwd.y={}, up.y={}",
-        back.y, fwd.y, up.y
+        back.y,
+        fwd.y,
+        up.y
     );
     // Compact: the toolbar's height is on the order of a single button row, not
     // the sum of three stacked buttons.
@@ -739,11 +781,26 @@ fn widget_content_stays_within_its_window_rect() {
     let model = AppWidgetModel::with_root(vec![
         AppWidget::Toolbar {
             children: vec![
-                AppWidget::Button { id: "a".into(), label: "A".into(), kind: ButtonKind::Normal, icon: None },
-                AppWidget::Button { id: "b".into(), label: "B".into(), kind: ButtonKind::Normal, icon: None },
+                AppWidget::Button {
+                    id: "a".into(),
+                    label: "A".into(),
+                    kind: ButtonKind::Normal,
+                    icon: None,
+                },
+                AppWidget::Button {
+                    id: "b".into(),
+                    label: "B".into(),
+                    kind: ButtonKind::Normal,
+                    icon: None,
+                },
             ],
         },
-        AppWidget::Button { id: "c".into(), label: "C".into(), kind: ButtonKind::Normal, icon: None },
+        AppWidget::Button {
+            id: "c".into(),
+            label: "C".into(),
+            kind: ButtonKind::Normal,
+            icon: None,
+        },
     ]);
     // A generously sized window so the (clipped) content rect is unambiguous.
     let mut shell = Shell::new(W, H);
@@ -784,8 +841,7 @@ fn widget_content_stays_within_its_window_rect() {
     for k in ["a", "b", "c"] {
         let b = widget_box(&shell, wid, k).unwrap_or_else(|| panic!("widget {k} box"));
         assert!(
-            b.x >= host_box.x - 1.0
-                && b.x + b.width <= host_box.x + host_box.width + 1.0,
+            b.x >= host_box.x - 1.0 && b.x + b.width <= host_box.x + host_box.width + 1.0,
             "widget {k} box {b:?} must stay within the content host {host_box:?}"
         );
     }

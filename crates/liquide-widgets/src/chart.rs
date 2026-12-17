@@ -157,7 +157,13 @@ pub fn cell_row_transform(r: usize, rows: usize) -> (String, String) {
 ///
 /// Returns `(left_pct, width_pct, clip_path)`. A degenerate zero-width gap (a
 /// single point) yields a zero width and is skipped by the caller.
-pub fn polyline_band(x0: f32, y0: f32, x1: f32, y1: f32, half_thick_pct: f32) -> (f32, f32, String) {
+pub fn polyline_band(
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+    half_thick_pct: f32,
+) -> (f32, f32, String) {
     let left = x0 * 100.0;
     let width = (x1 - x0) * 100.0;
     let t = half_thick_pct;
@@ -182,13 +188,25 @@ mod tests {
         // Points 0->1 of a 5-point series: x0=0, x1=0.25; values map to y tops.
         let (left, width, clip) = polyline_band(0.0, 0.8, 0.25, 0.2, 2.0);
         assert!((left - 0.0).abs() < 1e-3, "left at x0 (got {left})");
-        assert!((width - 25.0).abs() < 1e-3, "width spans the gap (got {width})");
+        assert!(
+            (width - 25.0).abs() < 1e-3,
+            "width spans the gap (got {width})"
+        );
         // The clip band's left edge centers on y0 (80%), right edge on y1 (20%).
-        assert!(clip.contains("0% 78.000%") && clip.contains("0% 82.000%"), "left edge ~80% +/- t: {clip}");
-        assert!(clip.contains("100% 22.000%") && clip.contains("100% 18.000%"), "right edge ~20% +/- t: {clip}");
+        assert!(
+            clip.contains("0% 78.000%") && clip.contains("0% 82.000%"),
+            "left edge ~80% +/- t: {clip}"
+        );
+        assert!(
+            clip.contains("100% 22.000%") && clip.contains("100% 18.000%"),
+            "right edge ~20% +/- t: {clip}"
+        );
         // A flat segment is a horizontal band.
         let (_, _, flat) = polyline_band(0.5, 0.5, 0.75, 0.5, 1.0);
-        assert!(flat.contains("0% 49.000%") && flat.contains("100% 51.000%"), "flat band: {flat}");
+        assert!(
+            flat.contains("0% 49.000%") && flat.contains("100% 51.000%"),
+            "flat band: {flat}"
+        );
     }
 
     #[test]

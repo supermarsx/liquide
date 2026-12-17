@@ -282,11 +282,13 @@ impl WidgetBehavior for FileEmbed {
         );
 
         // Meta column: name + (size | error message).
-        let mut meta = TemplateNode::el("lq-file-meta").attr("data-part", "meta").child(
-            TemplateNode::el("lq-file-name")
-                .attr("data-part", "name")
-                .child(TemplateNode::text(&self.display_name())),
-        );
+        let mut meta = TemplateNode::el("lq-file-meta")
+            .attr("data-part", "meta")
+            .child(
+                TemplateNode::el("lq-file-name")
+                    .attr("data-part", "name")
+                    .child(TemplateNode::text(&self.display_name())),
+            );
         let sub_text = match &self.state {
             FileState::Present { size } => Self::human_size(*size),
             FileState::Error { message } => message.clone(),
@@ -348,8 +350,15 @@ mod icon_tests {
     #[test]
     fn every_kind_icon_name_resolves_to_a_glyph() {
         for path in [
-            "pic.png", "clip.mp4", "song.mp3", "report.pdf", "bundle.zip", "main.rs",
-            "notes.txt", "data.bin", "noext",
+            "pic.png",
+            "clip.mp4",
+            "song.mp3",
+            "report.pdf",
+            "bundle.zip",
+            "main.rs",
+            "notes.txt",
+            "data.bin",
+            "noext",
         ] {
             let fe = FileEmbed::new(path);
             let name = fe.icon_name();

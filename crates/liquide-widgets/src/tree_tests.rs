@@ -11,13 +11,18 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::tree::{Tree, TreeNode, CHANGED_ACTION, TOGGLED_ACTION};
+use crate::tree::{CHANGED_ACTION, TOGGLED_ACTION, Tree, TreeNode};
 
 const W: u32 = 320;
 const H: u32 = 360;
 
 fn as_tree<'a>(g: &'a Gallery, id: &str) -> &'a Tree {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<Tree>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<Tree>()
+        .unwrap()
 }
 
 /// A two-level tree: one collapsed branch (2 children) + one leaf root.
@@ -42,7 +47,8 @@ fn row_box(g: &Gallery, id: &str, pos: usize) -> liquide_layout::geometry::Rect 
 fn twisty_box(g: &Gallery, id: &str, pos: usize) -> liquide_layout::geometry::Rect {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    q.box_of_part(root, &format!("twisty-{pos}")).expect("twisty box")
+    q.box_of_part(root, &format!("twisty-{pos}"))
+        .expect("twisty box")
 }
 
 /// Collapsed initially: only the 2 roots are visible.
@@ -51,7 +57,11 @@ fn collapsed_shows_only_roots() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 8px; }");
     g.mount("tr", Box::new(sample()));
     g.relayout();
-    assert_eq!(as_tree(&g, "tr").visible_len(), 2, "branch collapsed → 2 rows");
+    assert_eq!(
+        as_tree(&g, "tr").visible_len(),
+        2,
+        "branch collapsed → 2 rows"
+    );
 }
 
 /// Clicking the branch's LAID-OUT twisty expands it; the children appear.
@@ -114,7 +124,11 @@ fn row_body_click_selects() {
 /// shifts, so a hardcoded indent would not move with --tree-indent.
 #[test]
 fn depth_indent_comes_from_layout() {
-    let mut g = Gallery::new(W, H, "lq-gallery { padding: 8px; } lq-tree { --tree-indent: 24px; }");
+    let mut g = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 8px; } lq-tree { --tree-indent: 24px; }",
+    );
     g.mount("tr", Box::new(sample()));
     g.relayout();
 
@@ -200,7 +214,9 @@ fn part_region_differs(
 ) -> bool {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    let Some(r) = q.box_of_part(root, part) else { return false };
+    let Some(r) = q.box_of_part(root, part) else {
+        return false;
+    };
     let x0 = r.x.max(0.0) as u32;
     let y0 = r.y.max(0.0) as u32;
     let x1 = ((r.x + r.width).min(W as f32)) as u32;
@@ -225,7 +241,11 @@ fn normal_render_paints_rows_and_twisty() {
     let fb = g.rasterize();
     for pos in 0..2 {
         let r = row_box(&g, "tr", pos);
-        let px = Gallery::pixel(&fb, (r.x + r.width - 8.0) as u32, (r.y + r.height / 2.0) as u32);
+        let px = Gallery::pixel(
+            &fb,
+            (r.x + r.width - 8.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        );
         assert!(px.a > 0, "row {pos} must paint (alpha {})", px.a);
     }
 }

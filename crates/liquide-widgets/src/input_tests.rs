@@ -3,7 +3,7 @@
 
 use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
-use crate::input::{TextInput, CHANGED_ACTION};
+use crate::input::{CHANGED_ACTION, TextInput};
 use crate::keys;
 use crate::layout_query::LayoutQuery;
 
@@ -18,7 +18,12 @@ fn gallery_with(input: TextInput) -> Gallery {
 }
 
 fn as_input(g: &Gallery) -> &TextInput {
-    g.host.behavior("inp").unwrap().as_any().downcast_ref::<TextInput>().unwrap()
+    g.host
+        .behavior("inp")
+        .unwrap()
+        .as_any()
+        .downcast_ref::<TextInput>()
+        .unwrap()
 }
 
 fn focus(g: &mut Gallery) {
@@ -37,7 +42,11 @@ fn input_renders_field_box() {
     let mut g = gallery_with(TextInput::new("type here"));
     let node = g.host.root_of("inp").unwrap();
     let r = g.box_of(node).expect("input lays out");
-    assert!((r.width - 200.0).abs() < 2.0, "width from CSS (got {})", r.width);
+    assert!(
+        (r.width - 200.0).abs() < 2.0,
+        "width from CSS (got {})",
+        r.width
+    );
     let fb = g.rasterize();
     let px = Gallery::pixel(&fb, (r.x + 10.0) as u32, (r.y + r.height / 2.0) as u32);
     assert!(px.a > 0, "field must paint");
@@ -78,7 +87,11 @@ fn backspace_and_caret_navigation() {
     // focus() clicks near the left edge → click-to-position lands the caret near
     // the start; jump to the end for the deletion/navigation assertions below.
     g.key(KeyInput::new(keys::END, 0));
-    assert_eq!(as_input(&g).caret(), 3, "End puts the caret at the buffer end");
+    assert_eq!(
+        as_input(&g).caret(),
+        3,
+        "End puts the caret at the buffer end"
+    );
 
     g.key(KeyInput::new(keys::BACKSPACE, 0));
     assert_eq!(as_input(&g).text(), "ab");
@@ -191,8 +204,8 @@ fn focus_reveals_caret_pixels() {
 
 // ── Click-to-position + selection + navigation (geometry-from-layout teeth) ──
 
-use liquide_hit_test::event::{DomEvent, DomEventKind, MouseButton};
 use liquide_hit_test::HitTestEngine;
+use liquide_hit_test::event::{DomEvent, DomEventKind, MouseButton};
 use liquide_layout::geometry::Rect;
 use std::sync::Arc;
 
@@ -234,12 +247,20 @@ fn send_mouse(g: &mut Gallery, kind: DomEventKind, modifiers: u32) {
 fn shift_click(g: &mut Gallery, x: f32, y: f32) {
     send_mouse(
         g,
-        DomEventKind::MouseDown { button: MouseButton::Left, x, y },
+        DomEventKind::MouseDown {
+            button: MouseButton::Left,
+            x,
+            y,
+        },
         keys::modifiers::SHIFT,
     );
     send_mouse(
         g,
-        DomEventKind::MouseUp { button: MouseButton::Left, x, y },
+        DomEventKind::MouseUp {
+            button: MouseButton::Left,
+            x,
+            y,
+        },
         keys::modifiers::SHIFT,
     );
 }
@@ -299,7 +320,10 @@ fn click_past_end_places_caret_at_len() {
     g.left_click(r.x + r.width - 4.0, r.y + r.height / 2.0);
     let _ = g.process();
     assert_eq!(as_input(&g).caret(), 3, "click past the end → caret at len");
-    assert!(as_input(&g).selection().is_none(), "a plain click leaves no selection");
+    assert!(
+        as_input(&g).selection().is_none(),
+        "a plain click leaves no selection"
+    );
     assert!(as_input(&g).is_focused(), "the click focuses the field");
 }
 
@@ -318,7 +342,11 @@ fn click_before_start_places_caret_at_zero() {
     let g0 = glyph_box(&g, 0);
     g.left_click(g0.x - 3.0, mid_y(&g));
     let _ = g.process();
-    assert_eq!(as_input(&g).caret(), 0, "click before the first glyph → caret 0");
+    assert_eq!(
+        as_input(&g).caret(),
+        0,
+        "click before the first glyph → caret 0"
+    );
 }
 
 /// Click-drag selects the covered range (anchor at press, caret at release),
@@ -392,7 +420,11 @@ fn shift_arrow_extends_selection() {
     // A plain right-arrow collapses the selection to its right edge.
     g.key(KeyInput::new(keys::ARROW_RIGHT, 0));
     assert!(as_input(&g).selection().is_none());
-    assert_eq!(as_input(&g).caret(), 2, "plain arrow collapses to selection edge");
+    assert_eq!(
+        as_input(&g).caret(),
+        2,
+        "plain arrow collapses to selection edge"
+    );
 }
 
 /// Ctrl+arrow moves the caret word-wise.
@@ -446,11 +478,19 @@ fn backspace_deletes_selection() {
     assert_eq!(as_input(&g).selection(), Some((1, 4)));
 
     let actions = g.key(KeyInput::new(keys::BACKSPACE, 0));
-    assert_eq!(as_input(&g).text(), "ae", "backspace deletes the whole selection");
+    assert_eq!(
+        as_input(&g).text(),
+        "ae",
+        "backspace deletes the whole selection"
+    );
     assert_eq!(actions.len(), 1, "the deletion emits a Changed action");
     assert_eq!(actions[0].name, CHANGED_ACTION);
     assert!(as_input(&g).selection().is_none());
-    assert_eq!(as_input(&g).caret(), 1, "caret collapses to the deletion point");
+    assert_eq!(
+        as_input(&g).caret(),
+        1,
+        "caret collapses to the deletion point"
+    );
 
     // Delete on a fresh selection also removes the range.
     g.key(KeyInput::new(keys::HOME, 0));
@@ -482,7 +522,10 @@ fn click_maps_to_utf8_char_boundaries() {
         as_input(&g).text().is_char_boundary(c),
         "caret {c} must be on a UTF-8 char boundary"
     );
-    assert_eq!(c, 3, "click on 'b' lands the caret at its byte boundary (3)");
+    assert_eq!(
+        c, 3,
+        "click on 'b' lands the caret at its byte boundary (3)"
+    );
 
     // Click on the wide '中' glyph (byte offset 4) — its right half → boundary 7.
     let gz = glyph_box(&g, 4);
@@ -493,5 +536,8 @@ fn click_maps_to_utf8_char_boundaries() {
         as_input(&g).text().is_char_boundary(c2),
         "caret {c2} must be on a UTF-8 char boundary (not mid-codepoint)"
     );
-    assert_eq!(c2, 7, "click on the right half of '中' lands after it (byte 7)");
+    assert_eq!(
+        c2, 7,
+        "click on the right half of '中' lands after it (byte 7)"
+    );
 }

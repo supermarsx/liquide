@@ -189,8 +189,8 @@ impl WidgetBehavior for Card {
     }
 
     fn render(&self) -> TemplateNode {
-        let mut card = TemplateNode::el("lq-card")
-            .class_if(&self.variant, !self.variant.is_empty());
+        let mut card =
+            TemplateNode::el("lq-card").class_if(&self.variant, !self.variant.is_empty());
 
         if let Some(header) = &self.header {
             card = card.child(

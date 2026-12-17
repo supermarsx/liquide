@@ -43,8 +43,7 @@ use liquide_platform::{NativeWindowHandle, PlatformEvent};
 use liquide_visual_test::diff::{DiffOptions, diff_frames};
 use liquide_visual_test::scenarios::{SCENARIO_HEIGHT, SCENARIO_WIDTH, scenario_options};
 use liquide_visual_test::{
-    CaptureOptions, Frame, capture_desktop, capture_desktop_scripted,
-    capture_desktop_scripted_sync,
+    CaptureOptions, Frame, capture_desktop, capture_desktop_scripted, capture_desktop_scripted_sync,
 };
 
 const THEME: &str = "liquid-glass";
@@ -246,11 +245,7 @@ fn cursor_only_path_no_residue_threaded_run() {
     let frame = capture_desktop_scripted(&scenario_options(THEME), |h: NativeWindowHandle| {
         // Several discrete moves across the open wallpaper, each of which (on the
         // threaded loop) triggers a cursor-only render against the prior position.
-        vec![
-            mv(h, A.0, A.1),
-            mv(h, B.0, B.1),
-            mv(h, C.0, C.1),
-        ]
+        vec![mv(h, A.0, A.1), mv(h, B.0, B.1), mv(h, C.0, C.1)]
     })
     .expect("threaded scripted cursor-move capture");
 
@@ -327,10 +322,9 @@ fn cursor_over_content_leaves_no_corruption() {
 
     // Reference: open the menu and leave the cursor on the menu's spawn point
     // (where the right-click landed). This is the canonical menu appearance.
-    let menu_ref = capture_desktop_scripted_sync(&scenario_options(THEME), |h| {
-        right_click(h, menu_x, menu_y)
-    })
-    .expect("menu reference capture");
+    let menu_ref =
+        capture_desktop_scripted_sync(&scenario_options(THEME), |h| right_click(h, menu_x, menu_y))
+            .expect("menu reference capture");
 
     // Hover the cursor across the menu body, then move it far away. After the
     // cursor leaves, the menu content underneath must be intact.
@@ -348,12 +342,7 @@ fn cursor_over_content_leaves_no_corruption() {
     // cursor sitting in this sub-region (the ref's cursor is at the spawn point /
     // top of the menu; the hovered frame's cursor is parked at the far corner).
     // Any difference here is content corruption left behind by the cursor.
-    let interior = (
-        menu_x as u32 + 4,
-        menu_y as u32 + 110,
-        140u32,
-        60u32,
-    );
+    let interior = (menu_x as u32 + 4, menu_y as u32 + 110, 140u32, 60u32);
     let (ix, iy, iw, ih) = interior;
     let a = menu_ref.crop(ix, iy, iw, ih);
     let b = menu_after_hover.crop(ix, iy, iw, ih);
@@ -430,7 +419,10 @@ fn probe_positions_are_on_surface_and_disjoint() {
         let py_top = py;
         let py_bottom = py + CURSOR_BOX as f32 + PAD as f32;
         let dock_top = SCENARIO_HEIGHT as f32 - 96.0;
-        assert!(py_top > 36.0 + PAD as f32, "probe {name} overlaps the status bar");
+        assert!(
+            py_top > 36.0 + PAD as f32,
+            "probe {name} overlaps the status bar"
+        );
         assert!(py_bottom < dock_top, "probe {name} overlaps the dock band");
     }
 }

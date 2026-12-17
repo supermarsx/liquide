@@ -208,7 +208,9 @@ fn titlebar_buttons_are_contained_within_the_titlebar() {
         let mut max_above = 0f32;
         for y in scan_y0..scan_y1 {
             for x in scan_x0..scan_x1 {
-                let Some(px) = frame.pixel(x, y) else { continue };
+                let Some(px) = frame.pixel(x, y) else {
+                    continue;
+                };
                 let Some(base) = baseline.pixel(x, y) else {
                     continue;
                 };
@@ -243,7 +245,8 @@ fn titlebar_buttons_are_contained_within_the_titlebar() {
     }
 
     assert_eq!(
-        total_overflow, 0,
+        total_overflow,
+        0,
         "TITLEBAR BUTTON OVERFLOW: {total_overflow} painted button pixels land \
          OUTSIDE the laid-out titlebar rectangle {tb:?} (right edge {:.1}). \
          The capability buttons must be fully contained within the titlebar.\n{report}",

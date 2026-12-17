@@ -319,8 +319,16 @@ impl DataGrid {
         self.sort = Some((col, dir));
         let rows = &self.rows;
         self.order.sort_by(|&a, &b| {
-            let av = rows.get(a).and_then(|r| r.get(col)).map(|s| s.as_str()).unwrap_or("");
-            let bv = rows.get(b).and_then(|r| r.get(col)).map(|s| s.as_str()).unwrap_or("");
+            let av = rows
+                .get(a)
+                .and_then(|r| r.get(col))
+                .map(|s| s.as_str())
+                .unwrap_or("");
+            let bv = rows
+                .get(b)
+                .and_then(|r| r.get(col))
+                .map(|s| s.as_str())
+                .unwrap_or("");
             let ord = match (av.parse::<f64>(), bv.parse::<f64>()) {
                 (Ok(x), Ok(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
                 _ => av.cmp(bv),
@@ -545,12 +553,7 @@ impl WidgetBehavior for DataGrid {
         outcome
     }
 
-    fn on_keyboard(
-        &mut self,
-        root: NodeId,
-        key: KeyInput,
-        layout: &LayoutQuery,
-    ) -> WidgetOutcome {
+    fn on_keyboard(&mut self, root: NodeId, key: KeyInput, layout: &LayoutQuery) -> WidgetOutcome {
         if self.disabled {
             return WidgetOutcome::Ignored;
         }
@@ -594,7 +597,8 @@ impl WidgetBehavior for DataGrid {
                     SortDir::Desc => "sorted-desc",
                 });
             }
-            cell = cell.child(TemplateNode::el("lq-grid-th-label").child(TemplateNode::text(&col.label)));
+            cell = cell
+                .child(TemplateNode::el("lq-grid-th-label").child(TemplateNode::text(&col.label)));
             // A resize grip on the column's trailing edge.
             cell = cell.child(
                 TemplateNode::el("lq-grid-sep")

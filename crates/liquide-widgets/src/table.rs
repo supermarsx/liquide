@@ -208,8 +208,16 @@ impl Table {
         self.sort = Some((col, dir));
         let rows = &self.rows;
         self.order.sort_by(|&a, &b| {
-            let av = rows.get(a).and_then(|r| r.get(col)).map(|s| s.as_str()).unwrap_or("");
-            let bv = rows.get(b).and_then(|r| r.get(col)).map(|s| s.as_str()).unwrap_or("");
+            let av = rows
+                .get(a)
+                .and_then(|r| r.get(col))
+                .map(|s| s.as_str())
+                .unwrap_or("");
+            let bv = rows
+                .get(b)
+                .and_then(|r| r.get(col))
+                .map(|s| s.as_str())
+                .unwrap_or("");
             // Numeric-aware: compare as f64 when both parse, else lexicographic.
             let ord = match (av.parse::<f64>(), bv.parse::<f64>()) {
                 (Ok(x), Ok(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
@@ -247,7 +255,11 @@ impl Table {
 
     fn select_range(&mut self, pos: usize) -> WidgetOutcome {
         let anchor = self.anchor.unwrap_or(pos);
-        let (lo, hi) = if anchor <= pos { (anchor, pos) } else { (pos, anchor) };
+        let (lo, hi) = if anchor <= pos {
+            (anchor, pos)
+        } else {
+            (pos, anchor)
+        };
         self.selected.clear();
         for p in lo..=hi {
             self.selected.insert(p);
@@ -415,12 +427,10 @@ impl WidgetBehavior for Table {
                 .class_if("sortable", self.sortable)
                 .child(TemplateNode::text(&col.label));
             if let Some(d) = sorted {
-                cell = cell
-                    .attr("aria-sort", d.aria())
-                    .class(match d {
-                        SortDir::Asc => "sorted-asc",
-                        SortDir::Desc => "sorted-desc",
-                    });
+                cell = cell.attr("aria-sort", d.aria()).class(match d {
+                    SortDir::Asc => "sorted-asc",
+                    SortDir::Desc => "sorted-desc",
+                });
             }
             head = head.child(cell);
         }

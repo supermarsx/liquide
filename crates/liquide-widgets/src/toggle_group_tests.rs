@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::toggle_group::{ToggleGroup, CHANGED_ACTION};
+use crate::toggle_group::{CHANGED_ACTION, ToggleGroup};
 
 const W: u32 = 420;
 const H: u32 = 120;
@@ -63,9 +63,15 @@ fn multi_toggles_independently() {
             q.box_of_part(root, "opt-2").unwrap(),
         )
     };
-    g.left_click(boxes.0.x + boxes.0.width / 2.0, boxes.0.y + boxes.0.height / 2.0);
+    g.left_click(
+        boxes.0.x + boxes.0.width / 2.0,
+        boxes.0.y + boxes.0.height / 2.0,
+    );
     let _ = g.process();
-    g.left_click(boxes.1.x + boxes.1.width / 2.0, boxes.1.y + boxes.1.height / 2.0);
+    g.left_click(
+        boxes.1.x + boxes.1.width / 2.0,
+        boxes.1.y + boxes.1.height / 2.0,
+    );
     let a = g.process();
     assert_eq!(a[0].payload.as_deref(), Some("bold,underline"));
     assert!(as_grp(&g, "tg").is_active(0));
@@ -73,7 +79,10 @@ fn multi_toggles_independently() {
     assert!(as_grp(&g, "tg").is_active(2));
 
     // Re-click opt-0 to toggle it OFF.
-    g.left_click(boxes.0.x + boxes.0.width / 2.0, boxes.0.y + boxes.0.height / 2.0);
+    g.left_click(
+        boxes.0.x + boxes.0.width / 2.0,
+        boxes.0.y + boxes.0.height / 2.0,
+    );
     let a = g.process();
     assert_eq!(a[0].payload.as_deref(), Some("underline"));
     assert!(!as_grp(&g, "tg").is_active(0));
@@ -100,7 +109,11 @@ fn option_hit_from_layout_not_constant() {
     // still think opt-1 lives).
     g.left_click(opt2.x + 4.0, opt2.y + opt2.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("underline"), "REAL box selects opt-2");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("underline"),
+        "REAL box selects opt-2"
+    );
 }
 
 /// Arrow keys move a roving cursor; Space/Enter toggles the cursor option.
@@ -159,7 +172,10 @@ fn active_restyles_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "opt-1").unwrap()
     };
-    let (cx, cy) = ((opt1.x + opt1.width / 2.0) as u32, (opt1.y + opt1.height / 2.0) as u32);
+    let (cx, cy) = (
+        (opt1.x + opt1.width / 2.0) as u32,
+        (opt1.y + opt1.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
     g.left_click(opt1.x + opt1.width / 2.0, opt1.y + opt1.height / 2.0);
     let _ = g.process();
@@ -194,7 +210,11 @@ fn opt_px(g: &mut Gallery, id: &str, idx: usize) -> liquide_compositor::pixel::C
         q.box_of_part(root, &format!("opt-{idx}")).unwrap()
     };
     let fb = g.rasterize();
-    Gallery::pixel(&fb, (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32)
+    Gallery::pixel(
+        &fb,
+        (r.x + r.width / 2.0) as u32,
+        (r.y + r.height / 2.0) as u32,
+    )
 }
 
 /// :hover restyles a (non-selected) option's background (CSS
@@ -215,7 +235,10 @@ fn hover_restyles_option_pixels() {
     let _ = g.process();
     g.relayout();
     let after = opt_px(&mut g, "tg", 1);
-    assert!(before != after, ":hover must restyle opt-1 bg ({before:?} -> {after:?})");
+    assert!(
+        before != after,
+        ":hover must restyle opt-1 bg ({before:?} -> {after:?})"
+    );
 }
 
 /// A selected (:checked) option paints the accent (blue-dominant) bg; the
@@ -245,7 +268,10 @@ fn checked_selection_moves_in_pixels() {
     let sel2_after = opt_px(&mut g, "tg", 2); // now accent
     assert!(sel0_after != sel0_before, "opt-0 lost the accent fill");
     assert!(sel2_after != sel2_before, "opt-2 gained the accent fill");
-    assert!(Gallery::is_graphite_accent(sel2_after), "opt-2 now the graphite accent (got {sel2_after:?})");
+    assert!(
+        Gallery::is_graphite_accent(sel2_after),
+        "opt-2 now the graphite accent (got {sel2_after:?})"
+    );
 }
 
 /// Multi mode: TWO options can be :checked at once, both painting the accent bg
@@ -258,7 +284,10 @@ fn multi_two_checked_both_paint_accent() {
     let root = g.host.root_of("tg").unwrap();
     let (b0, b2) = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        (q.box_of_part(root, "opt-0").unwrap(), q.box_of_part(root, "opt-2").unwrap())
+        (
+            q.box_of_part(root, "opt-0").unwrap(),
+            q.box_of_part(root, "opt-2").unwrap(),
+        )
     };
     g.left_click(b0.x + b0.width / 2.0, b0.y + b0.height / 2.0);
     let _ = g.process();
@@ -269,8 +298,14 @@ fn multi_two_checked_both_paint_accent() {
     let p0 = opt_px(&mut g, "tg", 0);
     let p1 = opt_px(&mut g, "tg", 1); // not active
     let p2 = opt_px(&mut g, "tg", 2);
-    assert!(Gallery::is_graphite_accent(p0), "opt-0 graphite accent (got {p0:?})");
-    assert!(Gallery::is_graphite_accent(p2), "opt-2 graphite accent (got {p2:?})");
+    assert!(
+        Gallery::is_graphite_accent(p0),
+        "opt-0 graphite accent (got {p0:?})"
+    );
+    assert!(
+        Gallery::is_graphite_accent(p2),
+        "opt-2 graphite accent (got {p2:?})"
+    );
     assert!(p1 != p0, "the inactive opt-1 differs from an active option");
 }
 

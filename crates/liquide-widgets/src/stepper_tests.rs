@@ -5,7 +5,7 @@ use crate::behavior::{KeyInput, WidgetBehavior};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::stepper::{Stepper, CHANGED_ACTION};
+use crate::stepper::{CHANGED_ACTION, Stepper};
 
 const W: u32 = 640;
 const H: u32 = 240;
@@ -117,7 +117,11 @@ fn click_reachable_step_jumps_unreachable_inert() {
     };
     g.left_click(s0.x + s0.width / 2.0, s0.y + s0.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("0"), "completed step is reachable");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("0"),
+        "completed step is reachable"
+    );
 }
 
 /// NO-FAKE-GREEN tooth: the step hit reads each marker's REAL laid-out box. Widen
@@ -151,7 +155,11 @@ fn step_hit_comes_from_layout_not_constant() {
     );
     g.left_click(s1.x + s1.width / 2.0, s1.y + s1.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("1"), "click in step-1's REAL box selects 1");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("1"),
+        "click in step-1's REAL box selects 1"
+    );
 }
 
 /// Keyboard: Right advances, Left retreats.
@@ -180,13 +188,19 @@ fn advance_changes_pixels() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "step-1").unwrap()
     };
-    let (sx, sy) = ((s1.x + s1.width * 0.15) as u32, (s1.y + s1.height / 2.0) as u32);
+    let (sx, sy) = (
+        (s1.x + s1.width * 0.15) as u32,
+        (s1.y + s1.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
 
     g.mount("st", Box::new(Stepper::new(steps()).start_at(1)));
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(before != after, "the current-step marker fill must move to step 1");
+    assert!(
+        before != after,
+        "the current-step marker fill must move to step 1"
+    );
 }
 
 // ── Added: deep visual-STATE / styling coverage (no fake-green) ──────────────
@@ -197,9 +211,14 @@ fn advance_changes_pixels() {
 fn marker_box(g: &Gallery, id: &str, step_idx: usize) -> liquide_layout::geometry::Rect {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    let step = q.find_part(root, &format!("step-{step_idx}")).expect("step node");
+    let step = q
+        .find_part(root, &format!("step-{step_idx}"))
+        .expect("step node");
     // The marker is the first descendant with data-part="marker".
-    fn find_marker(doc: &liquide_dom::Document, node: liquide_dom::NodeId) -> Option<liquide_dom::NodeId> {
+    fn find_marker(
+        doc: &liquide_dom::Document,
+        node: liquide_dom::NodeId,
+    ) -> Option<liquide_dom::NodeId> {
         if doc.get_attribute(node, "data-part").as_deref() == Some("marker") {
             return Some(node);
         }
@@ -224,14 +243,25 @@ fn current_marker_differs_from_upcoming_marker() {
     let m0 = marker_box(&g, "st", 0); // current
     let m2 = marker_box(&g, "st", 2); // upcoming
     let fb = g.rasterize();
-    let cur = Gallery::pixel(&fb, (m0.x + m0.width / 2.0) as u32, (m0.y + m0.height / 2.0) as u32);
-    let upc = Gallery::pixel(&fb, (m2.x + m2.width / 2.0) as u32, (m2.y + m2.height / 2.0) as u32);
+    let cur = Gallery::pixel(
+        &fb,
+        (m0.x + m0.width / 2.0) as u32,
+        (m0.y + m0.height / 2.0) as u32,
+    );
+    let upc = Gallery::pixel(
+        &fb,
+        (m2.x + m2.width / 2.0) as u32,
+        (m2.y + m2.height / 2.0) as u32,
+    );
     assert!(
         cur != upc,
         "the current marker (accent fill) must differ from an upcoming marker (cur {cur:?} upc {upc:?})"
     );
     // The current marker is the macOS-dark graphite accent (bright + neutral).
-    assert!(Gallery::is_graphite_accent(cur), "current marker fill is the graphite accent (got {cur:?})");
+    assert!(
+        Gallery::is_graphite_accent(cur),
+        "current marker fill is the graphite accent (got {cur:?})"
+    );
 }
 
 /// A COMPLETED step's marker (`:checked`, accent-active fill) paints distinctly
@@ -245,10 +275,25 @@ fn completed_marker_differs_from_current_and_upcoming() {
     let current = marker_box(&g, "st", 2); // current
     let upcoming = marker_box(&g, "st", 3); // upcoming
     let fb = g.rasterize();
-    let comp = Gallery::pixel(&fb, (completed.x + completed.width / 2.0) as u32, (completed.y + completed.height / 2.0) as u32);
-    let cur = Gallery::pixel(&fb, (current.x + current.width / 2.0) as u32, (current.y + current.height / 2.0) as u32);
-    let upc = Gallery::pixel(&fb, (upcoming.x + upcoming.width / 2.0) as u32, (upcoming.y + upcoming.height / 2.0) as u32);
-    assert!(comp != upc, "completed marker differs from upcoming (comp {comp:?} upc {upc:?})");
+    let comp = Gallery::pixel(
+        &fb,
+        (completed.x + completed.width / 2.0) as u32,
+        (completed.y + completed.height / 2.0) as u32,
+    );
+    let cur = Gallery::pixel(
+        &fb,
+        (current.x + current.width / 2.0) as u32,
+        (current.y + current.height / 2.0) as u32,
+    );
+    let upc = Gallery::pixel(
+        &fb,
+        (upcoming.x + upcoming.width / 2.0) as u32,
+        (upcoming.y + upcoming.height / 2.0) as u32,
+    );
+    assert!(
+        comp != upc,
+        "completed marker differs from upcoming (comp {comp:?} upc {upc:?})"
+    );
     assert!(
         comp != cur,
         "completed (accent-active) marker differs from current (accent) marker (comp {comp:?} cur {cur:?})"
@@ -274,7 +319,12 @@ fn step_connector_fills_with_progress() {
         let s0 = marker_box(g, "st", 0);
         let s1 = marker_box(g, "st", 1);
         let fb = g.rasterize();
-        let mut best = liquide_compositor::pixel::Color { r: 0, g: 0, b: 0, a: 0 };
+        let mut best = liquide_compositor::pixel::Color {
+            r: 0,
+            g: 0,
+            b: 0,
+            a: 0,
+        };
         let cy = (s0.y + s0.height / 2.0) as u32;
         for y in cy.saturating_sub(2)..=(cy + 2) {
             for x in (s0.right() as u32 + 1)..(s1.x as u32) {
@@ -316,10 +366,23 @@ fn step_marker_badge_paints() {
     let mut g = Gallery::new(W, H, "lq-gallery { padding: 16px; }");
     mount(&mut g, "st");
     let m0 = marker_box(&g, "st", 0);
-    let px = Gallery::pixel(&g.rasterize(), (m0.x + m0.width / 2.0) as u32, (m0.y + m0.height / 2.0) as u32);
-    assert!(px.a > 0, "the step marker badge must paint (alpha {})", px.a);
+    let px = Gallery::pixel(
+        &g.rasterize(),
+        (m0.x + m0.width / 2.0) as u32,
+        (m0.y + m0.height / 2.0) as u32,
+    );
+    assert!(
+        px.a > 0,
+        "the step marker badge must paint (alpha {})",
+        px.a
+    );
     // The badge is round/sized from CSS (28px), not zero.
-    assert!(m0.width >= 24.0 && m0.height >= 24.0, "marker badge is CSS-sized (got {}x{})", m0.width, m0.height);
+    assert!(
+        m0.width >= 24.0 && m0.height >= 24.0,
+        "marker badge is CSS-sized (got {}x{})",
+        m0.width,
+        m0.height
+    );
 }
 
 /// The Next control is disabled (dimmed, opacity 0.4) on the LAST step and the
@@ -366,7 +429,10 @@ fn disabled_next_renders_dimmed() {
         q.box_of_part(root, "next").unwrap()
     };
     let fb_dis = g_dis.rasterize();
-    assert!((en.x - dis.x).abs() < 1.0 && (en.width - dis.width).abs() < 1.0, "same Next geometry");
+    assert!(
+        (en.x - dis.x).abs() < 1.0 && (en.width - dis.width).abs() < 1.0,
+        "same Next geometry"
+    );
     // Scan the control band; the dimmed (opacity) Next must differ somewhere.
     let y = (en.y + en.height / 2.0) as u32;
     let mut differs = false;
@@ -376,7 +442,10 @@ fn disabled_next_renders_dimmed() {
             break;
         }
     }
-    assert!(differs, "the disabled Next control must render dimmed vs the enabled one");
+    assert!(
+        differs,
+        "the disabled Next control must render dimmed vs the enabled one"
+    );
 }
 
 /// A fully disabled stepper swallows every click and drops out of the focus ring.
@@ -395,5 +464,8 @@ fn disabled_stepper_swallows_clicks() {
     assert!(a.is_empty(), "a disabled stepper emits nothing");
     g.relayout();
     assert_eq!(as_st(&g, "st").current(), 0, "no advance");
-    assert!(!as_st(&g, "st").focusable(), "a disabled stepper is not focusable");
+    assert!(
+        !as_st(&g, "st").focusable(),
+        "a disabled stepper is not focusable"
+    );
 }

@@ -169,7 +169,10 @@ impl MaskedInput {
     }
 
     fn changed(&self) -> WidgetOutcome {
-        WidgetOutcome::action_with(CHANGED_ACTION, format!("{}|{}", self.raw(), self.formatted()))
+        WidgetOutcome::action_with(
+            CHANGED_ACTION,
+            format!("{}|{}", self.raw(), self.formatted()),
+        )
     }
 
     fn insert(&mut self, c: char) -> WidgetOutcome {

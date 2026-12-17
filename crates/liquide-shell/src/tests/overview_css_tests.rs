@@ -207,7 +207,10 @@ fn click_on_css_tile_focuses_its_window() {
 
     shell.handle_platform_event(&press(cx, cy));
 
-    assert!(!shell.overview_visible, "clicking a tile closes the overview");
+    assert!(
+        !shell.overview_visible,
+        "clicking a tile closes the overview"
+    );
     assert_eq!(
         shell.focus.focused(),
         Some(target),
@@ -310,7 +313,9 @@ fn thumbnails_paint_into_css_tiles_with_placeholder_fallback() {
 /// touching) the given tile box — the thumbnail is centred & fitted inside it.
 fn scene_has_surface_within(node: &SceneNode, tile: liquide_layout::geometry::Rect) -> bool {
     let here = match &node.kind {
-        SceneNodeKind::Surface { buffer: Some(_), .. } => {
+        SceneNodeKind::Surface {
+            buffer: Some(_), ..
+        } => {
             let b = node.properties.bounds;
             b.x >= tile.x - 1.0
                 && b.y >= tile.y - 1.0

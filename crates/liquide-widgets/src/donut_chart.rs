@@ -151,7 +151,9 @@ impl DonutChart {
     /// disc box: the pointer's angle about the real disc center, rejected when
     /// outside the radius or inside the donut hole.
     fn segment_at(&self, root: NodeId, x: f32, y: f32, layout: &LayoutQuery) -> Option<usize> {
-        let disc = layout.box_of_part(root, "disc").or_else(|| layout.box_of(root))?;
+        let disc = layout
+            .box_of_part(root, "disc")
+            .or_else(|| layout.box_of(root))?;
         let cx = disc.x + disc.width / 2.0;
         let cy = disc.y + disc.height / 2.0;
         let r = (disc.width.min(disc.height)) / 2.0;
@@ -168,9 +170,7 @@ impl DonutChart {
         // Angle clockwise from 12 o'clock (screen +y down), in 0..360.
         let mut deg = (dx).atan2(-dy) * 180.0 / PI;
         deg = deg.rem_euclid(360.0);
-        self.spans()
-            .iter()
-            .position(|&(a, b)| deg >= a && deg < b)
+        self.spans().iter().position(|&(a, b)| deg >= a && deg < b)
     }
 
     fn hover_payload(&self, i: usize) -> Option<String> {

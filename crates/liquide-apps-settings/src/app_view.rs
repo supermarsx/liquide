@@ -42,8 +42,7 @@ impl AppContentProvider for SettingsRuntime {
         if query.is_empty() {
             // No active search: list every category by its display label.
             for info in self.category_infos() {
-                view.rows
-                    .push(ContentRow::plain(info.category.label()));
+                view.rows.push(ContentRow::plain(info.category.label()));
             }
         } else {
             // Active search: show the query line followed by one row per hit.
@@ -73,15 +72,20 @@ fn entry_to_widget(entry: &SettingEntry) -> AppWidget {
             // A switch (pill) reads better than a checkbox for an on/off setting,
             // matching the macOS settings look. Actions are keyed off the entry's
             // `SettingKind::Toggle`, so the control choice does not affect routing.
-            AppWidget::Switch { key, checked: *checked }
+            AppWidget::Switch {
+                key,
+                checked: *checked,
+            }
         }
-        (SettingKind::Slider { min, max, step }, SettingValue::Number(value)) => AppWidget::Slider {
-            key,
-            min: *min,
-            max: *max,
-            step: *step,
-            value: *value,
-        },
+        (SettingKind::Slider { min, max, step }, SettingValue::Number(value)) => {
+            AppWidget::Slider {
+                key,
+                min: *min,
+                max: *max,
+                step: *step,
+                value: *value,
+            }
+        }
         (SettingKind::Percentage, SettingValue::Number(value)) => AppWidget::Slider {
             key,
             min: 0.0,
@@ -132,7 +136,10 @@ impl SettingsRuntime {
         let active = self.active_category();
 
         // ── Left column: category sidebar ───────────────────────────────────
-        let items: Vec<String> = Category::ALL.iter().map(|c| c.label().to_string()).collect();
+        let items: Vec<String> = Category::ALL
+            .iter()
+            .map(|c| c.label().to_string())
+            .collect();
         let selected_idx = Category::ALL
             .iter()
             .position(|c| *c == active)
@@ -168,7 +175,10 @@ impl SettingsRuntime {
         entries.sort_by(|a, b| a.key.cmp(&b.key));
         let mut sections: BTreeMap<String, Vec<&SettingEntry>> = BTreeMap::new();
         for entry in entries {
-            sections.entry(entry.section.clone()).or_default().push(entry);
+            sections
+                .entry(entry.section.clone())
+                .or_default()
+                .push(entry);
         }
 
         // The content column: a search row, then one titled Card per section
@@ -373,9 +383,7 @@ mod tests {
                 AppWidget::Panel { children }
                 | AppWidget::Card { children, .. }
                 | AppWidget::GroupBox { children, .. }
-                | AppWidget::Toolbar { children } => {
-                    children.iter().find_map(|c| walk(c, key))
-                }
+                | AppWidget::Toolbar { children } => children.iter().find_map(|c| walk(c, key)),
                 _ => None,
             }
         }
@@ -396,7 +404,9 @@ mod tests {
         // Category sidebar selects the active category (Display = index 0).
         let sidebar = find(&model, CATEGORY_LIST_KEY).expect("category list present");
         match sidebar {
-            AppWidget::List { items, selected, .. } => {
+            AppWidget::List {
+                items, selected, ..
+            } => {
                 assert_eq!(items.len(), Category::ALL.len());
                 assert_eq!(selected, &vec![0u32]);
             }
@@ -454,7 +464,10 @@ mod tests {
     fn apply_action_toggle_flips_the_setting() {
         let mut rt = runtime();
         rt.set_category(Category::Display);
-        assert_eq!(rt.value("display.night_light"), Some(&SettingValue::Bool(false)));
+        assert_eq!(
+            rt.value("display.night_light"),
+            Some(&SettingValue::Bool(false))
+        );
 
         let changed = rt.apply_action(&AppWidgetAction::new("display.night_light", "toggle", ""));
         assert!(changed, "toggle action must report a change");
@@ -495,8 +508,11 @@ mod tests {
     fn apply_action_dropdown_select_sets_choice() {
         let mut rt = runtime();
         rt.set_category(Category::Display);
-        let changed =
-            rt.apply_action(&AppWidgetAction::new("display.resolution", "select", "2560x1440"));
+        let changed = rt.apply_action(&AppWidgetAction::new(
+            "display.resolution",
+            "select",
+            "2560x1440",
+        ));
         assert!(changed);
         assert_eq!(
             rt.value("display.resolution"),
@@ -605,7 +621,10 @@ mod tests {
             model.root.len()
         );
         let AppWidget::Toolbar { children } = &model.root[0] else {
-            panic!("root must be a horizontal Toolbar (the two columns), got {:?}", model.root[0]);
+            panic!(
+                "root must be a horizontal Toolbar (the two columns), got {:?}",
+                model.root[0]
+            );
         };
         assert_eq!(children.len(), 2, "two columns: sidebar + content");
         // First column: the category sidebar list.
@@ -670,7 +689,9 @@ mod tests {
         fn check_rows(w: &AppWidget, control_count: &mut usize, labelled: &mut usize) {
             match w {
                 AppWidget::Toolbar { children } => {
-                    let has_label = children.iter().any(|c| matches!(c, AppWidget::Label { text } if !text.is_empty()));
+                    let has_label = children
+                        .iter()
+                        .any(|c| matches!(c, AppWidget::Label { text } if !text.is_empty()));
                     let row_controls: Vec<&AppWidget> =
                         children.iter().filter(|c| is_control(c)).collect();
                     for ctrl in &row_controls {
@@ -744,10 +765,16 @@ mod tests {
         let bare: Vec<AppWidget> = entries.iter().map(|e| entry_to_widget(e)).collect();
 
         let old = AppWidgetModel::with_root(vec![
-            AppWidget::TextInput { key: SEARCH_KEY.to_string(), value: String::new() },
+            AppWidget::TextInput {
+                key: SEARCH_KEY.to_string(),
+                value: String::new(),
+            },
             AppWidget::List {
                 key: CATEGORY_LIST_KEY.to_string(),
-                items: Category::ALL.iter().map(|c| c.label().to_string()).collect(),
+                items: Category::ALL
+                    .iter()
+                    .map(|c| c.label().to_string())
+                    .collect(),
                 selection_mode: SelectionMode::Single,
                 selected: vec![0],
                 icons: Vec::new(),
@@ -756,7 +783,11 @@ mod tests {
         ]);
 
         // (1) NOT a single two-column root.
-        assert_ne!(old.root.len(), 1, "old model was a 3-sibling vertical stack");
+        assert_ne!(
+            old.root.len(),
+            1,
+            "old model was a 3-sibling vertical stack"
+        );
 
         // (2) NO titled section Cards anywhere.
         fn has_card(w: &AppWidget) -> bool {
@@ -768,7 +799,10 @@ mod tests {
                 _ => false,
             }
         }
-        assert!(!old.root.iter().any(has_card), "old model had no grouping cards");
+        assert!(
+            !old.root.iter().any(has_card),
+            "old model had no grouping cards"
+        );
 
         // (3) The controls are BARE — they sit directly under a Panel with no
         // label row. Mirror the production test's accounting to show it would

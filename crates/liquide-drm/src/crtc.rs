@@ -29,8 +29,7 @@ pub struct CrtcInfo {
 const DRM_IOCTL_MODE_GETRESOURCES: libc::c_ulong =
     drm_iowr(0xA0, std::mem::size_of::<DrmModeCardRes>());
 #[cfg(target_os = "linux")]
-const DRM_IOCTL_MODE_GETCRTC: libc::c_ulong =
-    drm_iowr(0xA1, std::mem::size_of::<DrmModeCrtc>());
+const DRM_IOCTL_MODE_GETCRTC: libc::c_ulong = drm_iowr(0xA1, std::mem::size_of::<DrmModeCrtc>());
 
 #[cfg(target_os = "linux")]
 const ENUMERATION_RETRY_LIMIT: usize = 3;

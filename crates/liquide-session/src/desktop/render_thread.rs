@@ -415,12 +415,12 @@ fn strip_css_url(raw: &str) -> Option<String> {
     }
 
     // Unwrap `url( ... )` if present (case-insensitive function name).
-    let inner = if first.len() >= 5 && first[..4].eq_ignore_ascii_case("url(") && first.ends_with(')')
-    {
-        first[4..first.len() - 1].trim()
-    } else {
-        first
-    };
+    let inner =
+        if first.len() >= 5 && first[..4].eq_ignore_ascii_case("url(") && first.ends_with(')') {
+            first[4..first.len() - 1].trim()
+        } else {
+            first
+        };
 
     // Remove matching surrounding quotes.
     let unquoted = if (inner.starts_with('"') && inner.ends_with('"') && inner.len() >= 2)
@@ -599,7 +599,11 @@ fn copy_damage_tiles(
     let bpp = format.bytes_per_pixel();
     let stride_us = stride as usize;
     // Surface dimensions derived from buffer length + stride (square-safe).
-    let height = if stride_us == 0 { 0 } else { src.len() / stride_us };
+    let height = if stride_us == 0 {
+        0
+    } else {
+        src.len() / stride_us
+    };
     let width_px = if bpp == 0 { 0 } else { stride / bpp };
 
     let mut copy_tile = |tx: u32, ty: u32| {
@@ -1068,8 +1072,7 @@ fn scene_diff_damage(
 
     // Collect changed paint rects: added / changed (old ∪ new), and removed.
     let mut changed_rects: Vec<Rect> = Vec::new();
-    let mut seen: HashSet<liquide_compositor::scene::NodeId> =
-        HashSet::with_capacity(curr.len());
+    let mut seen: HashSet<liquide_compositor::scene::NodeId> = HashSet::with_capacity(curr.len());
     for node in curr {
         if node.id == CURSOR_FLAT_NODE_ID {
             continue;
@@ -1341,8 +1344,11 @@ fn replace_window_with_drag_outline(nodes: &mut Vec<FlatNode>, window_id: u64, b
     // scene. The caller only mutates the worker's render copy.
     nodes.splice(
         index..index,
-        edges.into_iter().enumerate().filter(|(_, rect)| rect.height > 0.0).map(
-            |(edge, rect)| FlatNode {
+        edges
+            .into_iter()
+            .enumerate()
+            .filter(|(_, rect)| rect.height > 0.0)
+            .map(|(edge, rect)| FlatNode {
                 id: u64::MAX - 15 + edge as u64,
                 kind: SceneNodeKind::Background {
                     color: Color::new(77, 192, 255, 255),
@@ -1355,8 +1361,7 @@ fn replace_window_with_drag_outline(nodes: &mut Vec<FlatNode>, window_id: u64, b
                 z_order,
                 corner_radius: (0.0, 0.0, 0.0, 0.0),
                 clip_radius: (0.0, 0.0, 0.0, 0.0),
-            },
-        ),
+            }),
     );
 }
 
@@ -1386,8 +1391,7 @@ fn flat_node_opaque_fill_rect(node: &FlatNode) -> Option<Rect> {
     let opaque = match node.kind_ref() {
         SceneNodeKind::Background { color } => color.a == 255,
         SceneNodeKind::BackgroundFill { background } => {
-            background.image.is_none()
-                && matches!(background.color, Some(Color { a: 255, .. }))
+            background.image.is_none() && matches!(background.color, Some(Color { a: 255, .. }))
         }
         _ => false,
     };
@@ -1886,8 +1890,9 @@ fn resolve_owner_nodes(
             if node.opacity < 1.0 || matches!(node.kind_ref(), SceneNodeKind::RenderLayer { .. }) {
                 has_group_opacity = true;
             }
-            blur_radius = blur_radius
-                .max(liquide_renderer_cpu::SoftwareRenderer::glass_blur_radius(node));
+            blur_radius = blur_radius.max(
+                liquide_renderer_cpu::SoftwareRenderer::glass_blur_radius(node),
+            );
             let b = node.absolute_bounds;
             footprint = Some(match footprint {
                 Some(f) => f.union(&b),
@@ -1922,7 +1927,11 @@ fn resolve_owner_nodes(
 /// Does the cache hold a surface for `owner` whose `(content_sig, size, dpi)`
 /// matches `key` (the backdrop signature is checked separately for glass via the
 /// damage-ring test, so it is ignored here)?
-fn cache_content_hit(cache: &SurfaceCache, owner: CacheSurfaceOwner, key: &CacheSurfaceKey) -> bool {
+fn cache_content_hit(
+    cache: &SurfaceCache,
+    owner: CacheSurfaceOwner,
+    key: &CacheSurfaceKey,
+) -> bool {
     cache.entry(owner).is_some_and(|c| {
         c.key.content_sig == key.content_sig
             && c.key.size == key.size
@@ -1957,8 +1966,9 @@ fn parse_surface_cache_flag(val: Option<&std::ffi::OsStr>) -> bool {
 /// per-frame gate is a single load, never a repeated env lookup. DEFAULT OFF.
 fn surface_cache_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED
-        .get_or_init(|| parse_surface_cache_flag(std::env::var_os("LIQUIDE_SURFACE_CACHE").as_deref()))
+    *ENABLED.get_or_init(|| {
+        parse_surface_cache_flag(std::env::var_os("LIQUIDE_SURFACE_CACHE").as_deref())
+    })
 }
 
 /// The per-frame decision to run the surface-cache pre-pass, kept as a pure
@@ -2072,7 +2082,11 @@ fn surface_cache_pre_pass(
 
         if safe_to_blit {
             if let Some(buf) = cache.entry(o.owner).map(|c| c.buffer.clone()) {
-                substitutions.push((o.start, o.end, surface_blit_node(rep_id, rep_z, o.footprint, buf)));
+                substitutions.push((
+                    o.start,
+                    o.end,
+                    surface_blit_node(rep_id, rep_z, o.footprint, buf),
+                ));
                 cache.mark_composited(o.owner);
                 outcome.blitted += 1;
                 continue;
@@ -2096,7 +2110,11 @@ fn surface_cache_pre_pass(
                 mode,
             );
             cache.insert(o.owner, key, surface.clone());
-            substitutions.push((o.start, o.end, surface_blit_node(rep_id, rep_z, o.footprint, surface)));
+            substitutions.push((
+                o.start,
+                o.end,
+                surface_blit_node(rep_id, rep_z, o.footprint, surface),
+            ));
             continue;
         }
 
@@ -2159,7 +2177,12 @@ fn surface_cache_post_pass(
                 job.footprint,
                 job.blur_radius,
             );
-            CacheSurfaceKey::glass(job.key.content_sig, job.key.size, f32::from_bits(job.key.dpi_scale), sig as u64)
+            CacheSurfaceKey::glass(
+                job.key.content_sig,
+                job.key.size,
+                f32::from_bits(job.key.dpi_scale),
+                sig as u64,
+            )
         } else {
             job.key
         };
@@ -2263,14 +2286,12 @@ impl DesktopCompositor {
         // (no scrim). This reuses the single-framebuffer pipeline: a read-only
         // sub-rect memcpy, no write / damage / scissor interaction. Refreshed on
         // each open; cleared when the overview closes.
-        if !self.loading
-            && self.shell.overview_visible()
-            && !self.shell.has_overview_thumbnails()
-        {
+        if !self.loading && self.shell.overview_visible() && !self.shell.has_overview_thumbnails() {
             if let Some(compositor) = self.compositor.as_ref() {
                 let fb = compositor.frame_buffer();
                 if !fb.pixels().is_empty() {
-                    self.shell.capture_overview_thumbnails(fb, OVERVIEW_THUMBNAIL_MAX_EDGE);
+                    self.shell
+                        .capture_overview_thumbnails(fb, OVERVIEW_THUMBNAIL_MAX_EDGE);
                 }
             }
         } else if !self.loading
@@ -2324,11 +2345,7 @@ impl DesktopCompositor {
             let images = self.drain_new_images();
             let cursor_theme = self.shell.cursor_theme();
             if let Some(renderer) = self.renderer.as_mut() {
-                Self::apply_images_and_cursor_to_renderer(
-                    renderer.as_mut(),
-                    images,
-                    cursor_theme,
-                );
+                Self::apply_images_and_cursor_to_renderer(renderer.as_mut(), images, cursor_theme);
             }
         }
 
@@ -2473,22 +2490,20 @@ impl DesktopCompositor {
             let mut loaded = false;
             for path in Self::image_path_candidates(&asset_root, &rel) {
                 match std::fs::read(&path) {
-                    Ok(bytes) => {
-                        match liquide_renderer_cpu::image_decode::decode_image(&bytes) {
-                            Ok(img) => {
-                                info!(
-                                    %url, ?path, w = img.width, h = img.height,
-                                    "loaded background-image wallpaper"
-                                );
-                                decoded.push((image_id, img.pixels, img.width, img.height));
-                                loaded = true;
-                                break;
-                            }
-                            Err(err) => {
-                                warn!(%url, ?path, %err, "failed to decode background image")
-                            }
+                    Ok(bytes) => match liquide_renderer_cpu::image_decode::decode_image(&bytes) {
+                        Ok(img) => {
+                            info!(
+                                %url, ?path, w = img.width, h = img.height,
+                                "loaded background-image wallpaper"
+                            );
+                            decoded.push((image_id, img.pixels, img.width, img.height));
+                            loaded = true;
+                            break;
                         }
-                    }
+                        Err(err) => {
+                            warn!(%url, ?path, %err, "failed to decode background image")
+                        }
+                    },
                     // A missing candidate is expected (we try several roots);
                     // only the final failure below is worth a warning.
                     Err(_) => continue,
@@ -3094,7 +3109,9 @@ impl DesktopCompositor {
                     if let RenderMsg::Job(job) = err.0 {
                         self.dirty_damage = job.damage;
                     }
-                    warn!("render worker send failed (worker dead); recovery pending via try_present");
+                    warn!(
+                        "render worker send failed (worker dead); recovery pending via try_present"
+                    );
                     self.dirty = true;
                 }
             }
@@ -3317,8 +3334,7 @@ impl DesktopCompositor {
                     let _ = self.refresh_present_pacing(platform);
                 }
                 let present_returned_at = Instant::now();
-                let present_ms =
-                    present_returned_at.duration_since(t4).as_secs_f64() * 1000.0;
+                let present_ms = present_returned_at.duration_since(t4).as_secs_f64() * 1000.0;
 
                 self.frame_count += 1;
 
@@ -3743,8 +3759,12 @@ impl DesktopCompositor {
                     // LIVE cursor-only fast path (de-choppy #1): pure non-blocking
                     // poll — a pointer move must NEVER stall on text glyphs from an
                     // earlier full frame. The cached scene already has its glyphs.
-                    let render_result =
-                        renderer.render_live(&flat_nodes, framebuf, &damage, RenderMode::LiveCursor);
+                    let render_result = renderer.render_live(
+                        &flat_nodes,
+                        framebuf,
+                        &damage,
+                        RenderMode::LiveCursor,
+                    );
                     compositor.end_frame();
                     compositor.present_frame();
                     let mut damage =
@@ -4360,7 +4380,11 @@ impl DesktopCompositor {
         // LRU-evict to the 256 MB budget. Pairs with the `begin_frame` the
         // pre-pass issued; runs IFF the pre-pass ran.
         if surface_pass_ran {
-            surface_cache_post_pass(std::mem::take(&mut surface_captures), framebuf, surface_cache);
+            surface_cache_post_pass(
+                std::mem::take(&mut surface_captures),
+                framebuf,
+                surface_cache,
+            );
         }
 
         // Capture whether glyphs were still rasterising so the main loop can
@@ -4640,7 +4664,10 @@ mod snapshot_recycler_tests {
         let bpp = 4usize;
         let off_in = 5usize * src.stride as usize + 5 * bpp;
         let off_out = 100usize * src.stride as usize + 100 * bpp;
-        assert_eq!(&dst[off_in..off_in + bpp], &src.pixels()[off_in..off_in + bpp]);
+        assert_eq!(
+            &dst[off_in..off_in + bpp],
+            &src.pixels()[off_in..off_in + bpp]
+        );
         assert_eq!(&dst[off_out..off_out + bpp], &[0, 0, 0, 0]);
     }
 }
@@ -4683,10 +4710,7 @@ mod tests {
             strip_css_url("url(\"../wallpapers/aurora.png\")").as_deref(),
             Some("../wallpapers/aurora.png")
         );
-        assert_eq!(
-            strip_css_url("url('foo.png')").as_deref(),
-            Some("foo.png")
-        );
+        assert_eq!(strip_css_url("url('foo.png')").as_deref(), Some("foo.png"));
         assert_eq!(strip_css_url("url(bare.png)").as_deref(), Some("bare.png"));
         // A bare quoted string (the `background-image: "..."` longhand path).
         assert_eq!(
@@ -4745,7 +4769,11 @@ mod tests {
     fn expand_damage_covers_touched_group_layer_full_bounds() {
         // 256x64, tile 64 → 4x1 grid. Damage only the FIRST tile (0,0).
         let mut damage = DamageSet::new(64);
-        damage.add(DamageTile { x: 0, y: 0, class: DamageClass::UiPrimitive });
+        damage.add(DamageTile {
+            x: 0,
+            y: 0,
+            class: DamageClass::UiPrimitive,
+        });
 
         // A translucent group spanning tiles 0..4 (the whole row).
         let nodes = vec![group_layer(900, Rect::new(0.0, 0.0, 256.0, 64.0), 0.5)];
@@ -4768,11 +4796,7 @@ mod tests {
             y: 0,
             class: DamageClass::UiPrimitive,
         });
-        let nodes = [group_layer(
-            900,
-            Rect::new(63.75, 63.75, 64.5, 64.5),
-            0.5,
-        )];
+        let nodes = [group_layer(900, Rect::new(63.75, 63.75, 64.5, 64.5), 0.5)];
 
         expand_damage_for_group_layers(&mut damage, &nodes, 64, 256, 256);
 
@@ -4790,7 +4814,11 @@ mod tests {
     #[test]
     fn expand_damage_ignores_untouched_and_opaque_layers() {
         let mut damage = DamageSet::new(64);
-        damage.add(DamageTile { x: 0, y: 0, class: DamageClass::UiPrimitive });
+        damage.add(DamageTile {
+            x: 0,
+            y: 0,
+            class: DamageClass::UiPrimitive,
+        });
         let before = damage.tiles.len();
 
         let nodes = vec![
@@ -4807,8 +4835,14 @@ mod tests {
             before,
             "neither an untouched group nor a fully-opaque layer may expand the damage"
         );
-        assert!(!has_tile(&damage, 2, 0), "untouched group tile must stay undamaged");
-        assert!(!has_tile(&damage, 3, 0), "untouched group tile must stay undamaged");
+        assert!(
+            !has_tile(&damage, 2, 0),
+            "untouched group tile must stay undamaged"
+        );
+        assert!(
+            !has_tile(&damage, 3, 0),
+            "untouched group tile must stay undamaged"
+        );
     }
 
     /// A FULL damage set is returned unchanged (already a wholesale repaint), and
@@ -4896,19 +4930,14 @@ mod tests {
             );
             let scene = shell.build_scene();
 
-            fn collect_icons(
-                n: &liquide_compositor::scene::SceneNode,
-                out: &mut Vec<(f32, f32)>,
-            ) {
+            fn collect_icons(n: &liquide_compositor::scene::SceneNode, out: &mut Vec<(f32, f32)>) {
                 if let liquide_compositor::scene::SceneNodeKind::Icon { .. } = n.kind {
                     let b = n.properties.bounds;
                     // The launcher results band: below the search bar (~y>50) and
                     // inside the centred card column (x in ~[360, 920]). The status
                     // bar / dock icons live outside this band.
-                    let in_results_band = b.y > 50.0
-                        && b.y < 600.0
-                        && b.x > 360.0
-                        && b.x + b.width < 920.0;
+                    let in_results_band =
+                        b.y > 50.0 && b.y < 600.0 && b.x > 360.0 && b.x + b.width < 920.0;
                     if in_results_band {
                         out.push((b.width, b.height));
                     }
@@ -4968,7 +4997,9 @@ mod tests {
 
         let decoded = desktop.drain_new_images();
         assert!(
-            decoded.iter().any(|(_, px, w, h)| *w > 0 && *h > 0 && !px.is_empty()),
+            decoded
+                .iter()
+                .any(|(_, px, w, h)| *w > 0 && *h > 0 && !px.is_empty()),
             "the referenced wallpaper must decode to non-empty RGBA pixels"
         );
         // Second drain: ids are cached, so nothing is re-decoded.
@@ -5060,7 +5091,10 @@ mod tests {
             }
             thread::sleep(Duration::from_millis(5));
         }
-        assert!(uploaded, "the tick must push a decoded frame within the deadline");
+        assert!(
+            uploaded,
+            "the tick must push a decoded frame within the deadline"
+        );
 
         // The renderer now holds the video texture under the surface's image id,
         // so the surface's Image scene node will blit it.
@@ -5166,12 +5200,8 @@ mod tests {
             next: RefCell::new(0),
             ready: RefCell::new(VecDeque::new()),
         };
-        let mut map = liquide_map::MapState::new(
-            liquide_map::LatLon::new(0.0, 0.0),
-            2,
-            256.0,
-            256.0,
-        );
+        let mut map =
+            liquide_map::MapState::new(liquide_map::LatLon::new(0.0, 0.0), 2, 256.0, 256.0);
         map.tick(&client); // request the visible tiles
         let changed = map.tick(&client); // drain → cache the fetched tiles
         assert!(!changed.is_empty(), "tiles must have completed");
@@ -6145,7 +6175,11 @@ mod tests {
 
         // IDENTITY: the worker buffer (hardware_cursor=true, no drag → no extra
         // nodes) equals a from-scratch flatten of frame 2's tree.
-        assert_eq!(buf.len(), reference.len(), "node count must match reflatten");
+        assert_eq!(
+            buf.len(),
+            reference.len(),
+            "node count must match reflatten"
+        );
         for (i, (got, want)) in buf.iter().zip(reference.iter()).enumerate() {
             assert_eq!(got.id, want.id, "node {i} id");
             assert_eq!(got.absolute_bounds, want.absolute_bounds, "node {i} bounds");
@@ -6286,7 +6320,8 @@ mod tests {
         );
 
         let fed = renderer.damages.last().expect("frame 2 rendered");
-        let covers = |tx: u32, ty: u32| fed.is_full() || fed.tiles.iter().any(|t| t.x == tx && t.y == ty);
+        let covers =
+            |tx: u32, ty: u32| fed.is_full() || fed.tiles.iter().any(|t| t.x == tx && t.y == ty);
         assert!(
             covers(0, 0),
             "authoritative tile (0,0) must be rendered (no stale pixel)"
@@ -6305,7 +6340,10 @@ mod tests {
         let rects = [Rect::new(10.0, 10.0, 60.0, 60.0)];
         let damage = precomputed_damage_to_tiles(&rects, 64, 256, 256)
             .expect("a small contained rect yields a bounded, non-full damage set");
-        assert!(!damage.is_full(), "a small rect must not produce full-frame damage");
+        assert!(
+            !damage.is_full(),
+            "a small rect must not produce full-frame damage"
+        );
         assert!(
             damage.tiles.iter().any(|t| t.x == 0 && t.y == 0),
             "the rect's tile (0,0) must be marked (superset of the rect)"
@@ -6372,8 +6410,10 @@ mod tests {
         // present the whole surface, identical to the legacy whole-surface path.
         let mut desktop = DesktopCompositor::new(64, 64);
         let (tx, rx) = mpsc::channel();
-        tx.send(RenderReply::Frame(test_rendered_frame(11, 0x1111))).unwrap();
-        tx.send(RenderReply::Frame(test_rendered_frame(29, 0x2222))).unwrap();
+        tx.send(RenderReply::Frame(test_rendered_frame(11, 0x1111)))
+            .unwrap();
+        tx.send(RenderReply::Frame(test_rendered_frame(29, 0x2222)))
+            .unwrap();
 
         desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
         desktop.frame_rx = Some(rx);
@@ -6393,8 +6433,7 @@ mod tests {
         );
         assert_eq!(platform.presents[1].damage, None);
         assert_ne!(
-            platform.presents[0].first_pixel,
-            platform.presents[1].first_pixel,
+            platform.presents[0].first_pixel, platform.presents[1].first_pixel,
             "each present must carry its own (distinct) pixel snapshot"
         );
     }
@@ -6487,7 +6526,11 @@ mod tests {
         // Two tiles that together cover the whole 128x128 grid still collapse to
         // a full present (damage_covers_frame).
         assert_eq!(
-            damage_present_rects(Some(&cursor_damage(64, &[(0, 0), (1, 0), (0, 1), (1, 1)])), 128, 128),
+            damage_present_rects(
+                Some(&cursor_damage(64, &[(0, 0), (1, 0), (0, 1), (1, 1)])),
+                128,
+                128
+            ),
             None,
             "frame-covering tile set must present the whole surface"
         );
@@ -6521,7 +6564,10 @@ mod tests {
         let mut platform = RecordingPresentPlatform::default();
         assert!(desktop.try_present(&mut platform));
 
-        assert!(desktop.dirty, "pending-glyph frame must schedule a follow-up");
+        assert!(
+            desktop.dirty,
+            "pending-glyph frame must schedule a follow-up"
+        );
         assert!(
             desktop.dirty_damage.is_some(),
             "follow-up must be damage-only (reusing the frame's tile damage)"
@@ -6849,7 +6895,9 @@ mod tests {
             &mut SurfaceCache::new(),
             &tx,
         );
-        let cache_a = cached_flat_nodes.clone().expect("frame A publishes a cache");
+        let cache_a = cached_flat_nodes
+            .clone()
+            .expect("frame A publishes a cache");
         assert!(
             cache_a.iter().any(|n| n.id == dragged_content_node_id(3)),
             "cache must hold frame A's content node"
@@ -6874,7 +6922,9 @@ mod tests {
             &mut SurfaceCache::new(),
             &tx,
         );
-        let cache_b = cached_flat_nodes.as_ref().expect("frame B publishes a cache");
+        let cache_b = cached_flat_nodes
+            .as_ref()
+            .expect("frame B publishes a cache");
         assert!(
             cache_b.iter().any(|n| n.id == dragged_content_node_id(5)),
             "cache must track the CURRENT (frame B) scene"
@@ -7296,7 +7346,11 @@ mod retained_flatten_tests {
     fn contained_change_patches_only_affected_node_and_equals_full() {
         let prev = vec![node(1, 0.0, 0.0), node(2, 50.0, 0.0), node(3, 100.0, 0.0)];
         // Frame 2: node 2 moved; nodes 1 and 3 reuse their kind Arcs unchanged.
-        let fresh = vec![reused(&prev[0]), moved(&prev[1], 5.0, 0.0), reused(&prev[2])];
+        let fresh = vec![
+            reused(&prev[0]),
+            moved(&prev[1], 5.0, 0.0),
+            reused(&prev[2]),
+        ];
 
         let mut retained = prev.clone();
         let was_incremental = retained_flatten_into(&mut retained, &fresh, true);
@@ -7708,8 +7762,16 @@ mod scene_diff_tests {
         // children are unchanged must NOT damage the container footprint.
         let bg = glass_node(1, 0.0, 0.0, 256.0, 256.0);
         let child = glass_node(5, 10.0, 10.0, 20.0, 20.0);
-        let prev = vec![reused(&bg), container_node(2, 0.0, 0.0, 128.0, 128.0), child.clone()];
-        let curr = vec![reused(&bg), container_node(7, 0.0, 0.0, 128.0, 128.0), reused(&child)];
+        let prev = vec![
+            reused(&bg),
+            container_node(2, 0.0, 0.0, 128.0, 128.0),
+            child.clone(),
+        ];
+        let curr = vec![
+            reused(&bg),
+            container_node(7, 0.0, 0.0, 128.0, 128.0),
+            reused(&child),
+        ];
         let damage = scene_diff_damage(&prev, &curr, TILE, W, H).expect("diff");
         assert!(
             damage.is_empty(),
@@ -7850,7 +7912,16 @@ mod blit_move_tests {
     ) -> Arc<Vec<u8>> {
         let (tx, rx) = mpsc::channel();
         DesktopCompositor::render_full_job(
-            job, renderer, compositor, fb, tracker, recycler, cache, buf, retained, prev_blit,
+            job,
+            renderer,
+            compositor,
+            fb,
+            tracker,
+            recycler,
+            cache,
+            buf,
+            retained,
+            prev_blit,
             &mut SurfaceCache::new(),
             &tx,
         );
@@ -7945,8 +8016,18 @@ mod blit_move_tests {
 
         let (tx, rx) = mpsc::channel();
         DesktopCompositor::render_full_job(
-            job, &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut node_cache, &mut buf, &mut retained, &mut prev_blit, &mut surface_cache, &tx,
+            job,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut node_cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
+            &mut surface_cache,
+            &tx,
         );
         let pixels = rx.recv().expect("frame produced").expect_frame().pixels;
 
@@ -7982,8 +8063,15 @@ mod blit_move_tests {
 
         run_frame(
             drag_job(scene_with_window(old, wid, None), wid, Some(old)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             prev_blit,
@@ -7993,8 +8081,15 @@ mod blit_move_tests {
 
         let blit_pixels = run_frame(
             drag_job(scene_with_window(new, wid, None), wid, Some(new)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             prev_blit,
@@ -8041,8 +8136,15 @@ mod blit_move_tests {
 
         let pixels = run_frame(
             drag_job(scene_with_window(old, wid, None), wid, Some(old)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         let reference = full_reraster(scene_with_window(old, wid, None));
         assert_eq!(
@@ -8073,15 +8175,29 @@ mod blit_move_tests {
 
         run_frame(
             drag_job(scene_with_window(old, wid, None), wid, Some(old)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(prev_blit, Some((wid, old)));
 
         run_frame(
             drag_job(scene_with_window(new, wid, Some(foreign)), wid, Some(new)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             prev_blit, None,
@@ -8128,8 +8244,15 @@ mod blit_move_tests {
 
         run_frame(
             drag_job(glass_scene(old), wid, Some(old)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             prev_blit, None,
@@ -8138,8 +8261,15 @@ mod blit_move_tests {
 
         run_frame(
             drag_job(glass_scene(new), wid, Some(new)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             prev_blit, None,
@@ -8166,8 +8296,15 @@ mod blit_move_tests {
 
         run_frame(
             drag_job(scene_with_window(old, wid, None), wid, None),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             prev_blit, None,
@@ -8196,15 +8333,29 @@ mod blit_move_tests {
 
         run_frame(
             drag_job(scene_with_window(old, wid, None), wid, Some(old)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(prev_blit, Some((wid, old)));
 
         let pixels = run_frame(
             drag_job(scene_with_window(resized, wid, None), wid, Some(resized)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(prev_blit, Some((wid, resized)));
         let reference = full_reraster(scene_with_window(resized, wid, None));
@@ -8242,13 +8393,8 @@ mod blit_move_tests {
             root.add_child(SceneNode::new(
                 window_base(wid),
                 opaque_fill(Color::new(200, 120, 40, 255)),
-                NodeProperties::new(Rect::new(
-                    win.x,
-                    win.y,
-                    win.width / 2.0,
-                    win.height,
-                ))
-                .with_z_order(10),
+                NodeProperties::new(Rect::new(win.x, win.y, win.width / 2.0, win.height))
+                    .with_z_order(10),
             ));
             root
         };
@@ -8267,8 +8413,15 @@ mod blit_move_tests {
         // its bounds, so no frame is blit-eligible.
         run_frame(
             drag_job(partial_scene(old), wid, Some(old)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             prev_blit, None,
@@ -8276,13 +8429,17 @@ mod blit_move_tests {
         );
         run_frame(
             drag_job(partial_scene(new), wid, Some(new)),
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
-        assert_eq!(
-            prev_blit, None,
-            "a partially-opaque window must never blit"
-        );
+        assert_eq!(prev_blit, None, "a partially-opaque window must never blit");
     }
 
     // (d) A non-drag / capture-style render never blits: it equals a full
@@ -8307,8 +8464,15 @@ mod blit_move_tests {
         job.dragged_window = None;
         let pixels = run_frame(
             job,
-            &mut *renderer, &mut compositor, &mut fb, &mut tracker, &mut recycler,
-            &mut cache, &mut buf, &mut retained, &mut prev_blit,
+            &mut *renderer,
+            &mut compositor,
+            &mut fb,
+            &mut tracker,
+            &mut recycler,
+            &mut cache,
+            &mut buf,
+            &mut retained,
+            &mut prev_blit,
         );
         assert_eq!(
             pixels.as_slice(),
@@ -8404,12 +8568,22 @@ mod surface_cache_loop_tests {
         let y0 = r.y.max(0.0).floor() as u32;
         let x1 = (r.x + r.width).min(W as f32).ceil() as u32;
         let y1 = (r.y + r.height).min(H as f32).ceil() as u32;
-        d.mark_rect(x0, y0, x1.saturating_sub(x0), y1.saturating_sub(y0), grid_w, grid_h);
+        d.mark_rect(
+            x0,
+            y0,
+            x1.saturating_sub(x0),
+            y1.saturating_sub(y0),
+            grid_w,
+            grid_h,
+        );
         d.dedup();
         d
     }
 
-    fn full_render(r: &mut liquide_renderer_cpu::SoftwareRenderer, nodes: &[FlatNode]) -> FrameBuffer {
+    fn full_render(
+        r: &mut liquide_renderer_cpu::SoftwareRenderer,
+        nodes: &[FlatNode],
+    ) -> FrameBuffer {
         let mut fb = FrameBuffer::new(W, H, PixelFormat::Bgra8);
         let dmg = full_damage(TILE, W, H);
         clear_damage_tiles(&mut fb, &dmg);
@@ -8461,9 +8635,24 @@ mod surface_cache_loop_tests {
     fn opaque_scene() -> (Vec<FlatNode>, Vec<liquide_shell::SurfaceKey>) {
         use liquide_shell::SurfaceOwner as O;
         let nodes = vec![
-            bg(1, 0, Rect::new(0.0, 0.0, W as f32, H as f32), Color::new(30, 40, 50, 255)),
-            bg(10_010, 200, Rect::new(10.0, 20.0, 60.0, 40.0), Color::new(200, 60, 60, 255)),
-            bg(10_020, 210, Rect::new(120.0, 90.0, 50.0, 40.0), Color::new(60, 200, 60, 255)),
+            bg(
+                1,
+                0,
+                Rect::new(0.0, 0.0, W as f32, H as f32),
+                Color::new(30, 40, 50, 255),
+            ),
+            bg(
+                10_010,
+                200,
+                Rect::new(10.0, 20.0, 60.0, 40.0),
+                Color::new(200, 60, 60, 255),
+            ),
+            bg(
+                10_020,
+                210,
+                Rect::new(120.0, 90.0, 50.0, 40.0),
+                Color::new(60, 200, 60, 255),
+            ),
         ];
         let keys = vec![
             shell_key(O::Wallpaper, 0x1001, (W, H), false),
@@ -8495,7 +8684,10 @@ mod surface_cache_loop_tests {
 
         // Frame 2 (warm cache → owners blit from cache): still pixel-identical.
         let (blit, _) = composite_cached(&mut r, &mut fb, &nodes, &keys, &full, &mut cache);
-        assert!(blit >= 3, "warm frame must blit the cached owners (got {blit})");
+        assert!(
+            blit >= 3,
+            "warm frame must blit the cached owners (got {blit})"
+        );
         assert_eq!(
             diff_pixels(&fb, &ground),
             0,
@@ -8503,7 +8695,10 @@ mod surface_cache_loop_tests {
         );
         // Non-vacuous: the windows actually painted over the wallpaper.
         let blank = FrameBuffer::new(W, H, PixelFormat::Bgra8);
-        assert!(diff_pixels(&ground, &blank) > 1000, "scene must actually paint");
+        assert!(
+            diff_pixels(&ground, &blank) > 1000,
+            "scene must actually paint"
+        );
     }
 
     // ── (b) IDLE frame composites from cache with ZERO re-raster ──────────────
@@ -8523,7 +8718,10 @@ mod surface_cache_loop_tests {
         let empty = DamageSet::new(TILE);
         let (blit, reraster) = composite_cached(&mut r, &mut fb, &nodes, &keys, &empty, &mut cache);
         assert_eq!(reraster, 0, "an idle frame must RE-RASTER NOTHING");
-        assert_eq!(blit, 3, "every owner composites from cache on an idle frame");
+        assert_eq!(
+            blit, 3,
+            "every owner composites from cache on an idle frame"
+        );
     }
 
     // ── (c) a content change re-rasters ONLY the changed owner ────────────────
@@ -8540,13 +8738,21 @@ mod surface_cache_loop_tests {
         // Window 1's content changes: new colour + bumped content_sig; damage is
         // confined to its footprint.
         let mut nodes2 = nodes.clone();
-        nodes2[1] = bg(10_010, 200, Rect::new(10.0, 20.0, 60.0, 40.0), Color::new(20, 20, 220, 255));
+        nodes2[1] = bg(
+            10_010,
+            200,
+            Rect::new(10.0, 20.0, 60.0, 40.0),
+            Color::new(20, 20, 220, 255),
+        );
         let mut keys2 = keys.clone();
         keys2[1].content_sig = 0x2002;
         let dmg = damage_rect(Rect::new(10.0, 20.0, 60.0, 40.0));
 
         let (_, reraster) = composite_cached(&mut r, &mut fb, &nodes2, &keys2, &dmg, &mut cache);
-        assert_eq!(reraster, 1, "ONLY the changed window re-rasters (others are cache hits)");
+        assert_eq!(
+            reraster, 1,
+            "ONLY the changed window re-rasters (others are cache hits)"
+        );
 
         // ...and the result is correct (equals a full repaint of the new state).
         let ground = full_render(&mut r, &nodes2);
@@ -8582,8 +8788,14 @@ mod surface_cache_loop_tests {
         let dmg = damage_rect(old.union(&new));
 
         let (blit, reraster) = composite_cached(&mut r, &mut fb, &nodes2, &keys, &dmg, &mut cache);
-        assert_eq!(reraster, 0, "an integer-aligned MOVE re-rasters nothing — the surface is blitted");
-        assert_eq!(blit, 3, "the moved window + wallpaper + other window all blit from cache");
+        assert_eq!(
+            reraster, 0,
+            "an integer-aligned MOVE re-rasters nothing — the surface is blitted"
+        );
+        assert_eq!(
+            blit, 3,
+            "the moved window + wallpaper + other window all blit from cache"
+        );
 
         let ground = full_render(&mut r, &nodes2);
         assert_eq!(
@@ -8598,7 +8810,12 @@ mod surface_cache_loop_tests {
     fn glass_scene() -> (Vec<FlatNode>, Vec<liquide_shell::SurfaceKey>) {
         use liquide_shell::SurfaceOwner as O;
         let nodes = vec![
-            bg(1, 0, Rect::new(0.0, 0.0, W as f32, H as f32), Color::new(30, 40, 50, 255)),
+            bg(
+                1,
+                0,
+                Rect::new(0.0, 0.0, W as f32, H as f32),
+                Color::new(30, 40, 50, 255),
+            ),
             glass(5000, 10_000, Rect::new(10.0, 120.0, 70.0, 25.0)),
         ];
         let keys = vec![
@@ -8620,13 +8837,18 @@ mod surface_cache_loop_tests {
         // Damage FAR from the glass footprint+blur ring → backdrop unchanged →
         // glass BLITS (re-raster excludes it; only the cheap blit runs).
         let far = damage_rect(Rect::new(180.0, 0.0, 20.0, 20.0));
-        let (blit_far, reraster_far) = composite_cached(&mut r, &mut fb, &nodes, &keys, &far, &mut cache);
-        assert_eq!(reraster_far, 0, "glass must BLIT when its backdrop is unchanged");
+        let (blit_far, reraster_far) =
+            composite_cached(&mut r, &mut fb, &nodes, &keys, &far, &mut cache);
+        assert_eq!(
+            reraster_far, 0,
+            "glass must BLIT when its backdrop is unchanged"
+        );
         assert_eq!(blit_far, 2, "wallpaper + glass both composite from cache");
 
         // Damage INSIDE the glass footprint → backdrop changed → glass RE-BLURS.
         let under = damage_rect(Rect::new(10.0, 120.0, 70.0, 25.0));
-        let (_, reraster_under) = composite_cached(&mut r, &mut fb, &nodes, &keys, &under, &mut cache);
+        let (_, reraster_under) =
+            composite_cached(&mut r, &mut fb, &nodes, &keys, &under, &mut cache);
         assert_eq!(
             reraster_under, 1,
             "glass must RE-BLUR (re-raster) when its backdrop region is damaged"
@@ -8646,16 +8868,18 @@ mod surface_cache_loop_tests {
 
         // Prime: a clean cached frame equals the full repaint.
         let _ = composite_cached(&mut r, &mut fb, &nodes, &keys, &full, &mut cache);
-        assert_eq!(diff_pixels(&fb, &ground), 0, "clean cached frame must match");
+        assert_eq!(
+            diff_pixels(&fb, &ground),
+            0,
+            "clean cached frame must match"
+        );
 
         // POISON Window 1's cached surface with solid magenta (same key/dims).
         let owner = CacheSurfaceOwner::Window(1);
         let entry = cache.entry(owner).expect("window 1 cached after prime");
         let (cw, ch, key) = (entry.buffer.width, entry.buffer.height, entry.key);
         let poison = liquide_compositor::scene::SurfaceBuffer {
-            pixels: std::sync::Arc::new(
-                [255u8, 0, 255, 255].repeat((cw * ch) as usize),
-            ),
+            pixels: std::sync::Arc::new([255u8, 0, 255, 255].repeat((cw * ch) as usize)),
             width: cw,
             height: ch,
             stride: cw * 4,
@@ -8667,8 +8891,14 @@ mod surface_cache_loop_tests {
         // the full repaint. If it matched, the blit would not be reading the
         // cache (the test would be fake-green).
         let (blit, reraster) = composite_cached(&mut r, &mut fb, &nodes, &keys, &full, &mut cache);
-        assert_eq!(reraster, 0, "all opaque owners HIT — the poisoned window still blits (no re-raster)");
-        assert_eq!(blit, 3, "all three owners composite from cache (the poisoned one included)");
+        assert_eq!(
+            reraster, 0,
+            "all opaque owners HIT — the poisoned window still blits (no re-raster)"
+        );
+        assert_eq!(
+            blit, 3,
+            "all three owners composite from cache (the poisoned one included)"
+        );
         assert!(
             diff_pixels(&fb, &ground) > 100,
             "a poisoned cached blit MUST diverge from the full repaint (cache is load-bearing)"
@@ -8707,10 +8937,30 @@ mod surface_cache_loop_tests {
         };
         use liquide_shell::SurfaceOwner as O;
         let nodes = vec![
-            flat(1, SceneNodeKind::GradientFill { gradient: grad }, Rect::new(0.0, 0.0, PW as f32, PH as f32), 0),
-            bg(10_010, 200, Rect::new(120.0, 140.0, 520.0, 360.0), Color::new(210, 70, 70, 255)),
-            bg(10_020, 210, Rect::new(800.0, 200.0, 600.0, 420.0), Color::new(70, 200, 90, 255)),
-            bg(10_030, 220, Rect::new(1450.0, 120.0, 360.0, 700.0), Color::new(80, 120, 220, 255)),
+            flat(
+                1,
+                SceneNodeKind::GradientFill { gradient: grad },
+                Rect::new(0.0, 0.0, PW as f32, PH as f32),
+                0,
+            ),
+            bg(
+                10_010,
+                200,
+                Rect::new(120.0, 140.0, 520.0, 360.0),
+                Color::new(210, 70, 70, 255),
+            ),
+            bg(
+                10_020,
+                210,
+                Rect::new(800.0, 200.0, 600.0, 420.0),
+                Color::new(70, 200, 90, 255),
+            ),
+            bg(
+                10_030,
+                220,
+                Rect::new(1450.0, 120.0, 360.0, 700.0),
+                Color::new(80, 120, 220, 255),
+            ),
             glass(5000, 10_000, Rect::new(0.0, 0.0, PW as f32, 40.0)), // status band
         ];
         let keys = vec![
@@ -8748,7 +8998,12 @@ mod surface_cache_loop_tests {
 
         // Typing in window 1: bump its sig, damage its footprint only.
         let mut nodes2 = nodes.clone();
-        nodes2[1] = bg(10_010, 200, Rect::new(120.0, 140.0, 520.0, 360.0), Color::new(30, 30, 230, 255));
+        nodes2[1] = bg(
+            10_010,
+            200,
+            Rect::new(120.0, 140.0, 520.0, 360.0),
+            Color::new(30, 30, 230, 255),
+        );
         let mut keys2 = keys.clone();
         keys2[1].content_sig = 0x2002;
         let typ_dmg = damage_rect_dim(Rect::new(120.0, 140.0, 520.0, 360.0), PW, PH, PT);
@@ -8759,18 +9014,35 @@ mod surface_cache_loop_tests {
 
         eprintln!("── surface-cache frame work (1920x1080, 5 owners) ──");
         eprintln!("FULL re-raster (today):  {full_ms:8.3} ms");
-        eprintln!("IDLE cached frame:       {idle_ms:8.3} ms  (blit {idle_blit}, reraster {idle_reraster})");
-        eprintln!("TYPING 1-window frame:   {typ_ms:8.3} ms  (blit {typ_blit}, reraster {typ_reraster})");
+        eprintln!(
+            "IDLE cached frame:       {idle_ms:8.3} ms  (blit {idle_blit}, reraster {idle_reraster})"
+        );
+        eprintln!(
+            "TYPING 1-window frame:   {typ_ms:8.3} ms  (blit {typ_blit}, reraster {typ_reraster})"
+        );
         assert_eq!(idle_reraster, 0, "idle must re-raster nothing");
-        assert_eq!(typ_reraster, 1, "typing must re-raster only the typed window");
+        assert_eq!(
+            typ_reraster, 1,
+            "typing must re-raster only the typed window"
+        );
 
         // PNG verification: full repaint vs a warm cached composite (full damage
         // so every owner blits) — must look identical.
         let mut cached_full = FrameBuffer::new(PW, PH, PixelFormat::Bgra8);
-        let _ = composite_cached(&mut r, &mut cached_full, &nodes, &keys, &pdmg_full, &mut cache);
+        let _ = composite_cached(
+            &mut r,
+            &mut cached_full,
+            &nodes,
+            &keys,
+            &pdmg_full,
+            &mut cache,
+        );
         let dir = std::path::Path::new(r"F:\Projects\liquide\.orchestration\shots");
         let _ = std::fs::create_dir_all(dir);
-        for (name, frame) in [("t2-full-reraster", &full_fb), ("t2-cached-composite", &cached_full)] {
+        for (name, frame) in [
+            ("t2-full-reraster", &full_fb),
+            ("t2-cached-composite", &cached_full),
+        ] {
             let sf = crate::desktop::screenshot::ScreenshotFrame {
                 width: frame.width,
                 height: frame.height,
@@ -8807,11 +9079,30 @@ mod surface_cache_loop_tests {
         let full = full_damage(TILE, W, H);
         let mut buf = nodes.clone();
         let out = surface_cache_pre_pass(
-            &mut buf, &[], 1.0, &full, W, H, &mut r, &fb, &mut cache, RenderMode::Capture,
+            &mut buf,
+            &[],
+            1.0,
+            &full,
+            W,
+            H,
+            &mut r,
+            &fb,
+            &mut cache,
+            RenderMode::Capture,
         );
-        assert!(out.is_none(), "no surface keys → pass is skipped (capture path bypass)");
-        assert_eq!(buf.len(), nodes.len(), "buffer is untouched when the pass is skipped");
-        assert!(cache.is_empty(), "no begin_frame / inserts happen on a skipped pass");
+        assert!(
+            out.is_none(),
+            "no surface keys → pass is skipped (capture path bypass)"
+        );
+        assert_eq!(
+            buf.len(),
+            nodes.len(),
+            "buffer is untouched when the pass is skipped"
+        );
+        assert!(
+            cache.is_empty(),
+            "no begin_frame / inserts happen on a skipped pass"
+        );
         let _ = &mut fb;
     }
 
@@ -8868,13 +9159,24 @@ mod surface_cache_loop_tests {
         let mut fb = FrameBuffer::new(W, H, PixelFormat::Bgra8);
         let pos = |rng: &mut SeqRng| {
             let (x, y) = (rng.frac(0.0, 130.0), rng.frac(0.0, 110.0));
-            if integer { Rect::new(x.round(), y.round(), 56.0, 38.0) } else { Rect::new(x, y, 56.0, 38.0) }
+            if integer {
+                Rect::new(x.round(), y.round(), 56.0, 38.0)
+            } else {
+                Rect::new(x, y, 56.0, 38.0)
+            }
         };
         let mut total_blit = 0usize;
 
         // Establishing frame: full repaint primes the cache.
         let mut prev = pos(&mut rng);
-        let _ = composite_cached(&mut r, &mut fb, &make(prev), keys, &full_damage(TILE, W, H), &mut cache);
+        let _ = composite_cached(
+            &mut r,
+            &mut fb,
+            &make(prev),
+            keys,
+            &full_damage(TILE, W, H),
+            &mut cache,
+        );
 
         for f in 0..frames {
             let np = pos(&mut rng);
@@ -8884,7 +9186,8 @@ mod surface_cache_loop_tests {
             // Snapshot for the containment check (pixels outside damage must not move).
             let before = fb.pixels().to_vec();
 
-            let (blit, _reraster) = composite_cached(&mut r, &mut fb, &nodes, keys, &dmg, &mut cache);
+            let (blit, _reraster) =
+                composite_cached(&mut r, &mut fb, &nodes, keys, &dmg, &mut cache);
             total_blit += blit;
 
             // (1) PIXEL-IDENTICAL to a full repaint of this frame's state.
@@ -8926,8 +9229,14 @@ mod surface_cache_loop_tests {
         use liquide_compositor::scene::GradientSpec;
         use liquide_shell::SurfaceOwner as O;
         let grad = GradientSpec::Linear {
-            start_x: 0.0, start_y: 0.0, end_x: 1.0, end_y: 1.0,
-            stops: vec![(0.0, Color::new(20, 30, 60, 255)), (1.0, Color::new(90, 40, 110, 255))],
+            start_x: 0.0,
+            start_y: 0.0,
+            end_x: 1.0,
+            end_y: 1.0,
+            stops: vec![
+                (0.0, Color::new(20, 30, 60, 255)),
+                (1.0, Color::new(90, 40, 110, 255)),
+            ],
             repeating: false,
         };
         let win_base = 10_000 + 7 * 10;
@@ -8944,8 +9253,14 @@ mod surface_cache_loop_tests {
             let grad = grad.clone();
             assert_move_sequence_identical(seed, 6, false, &keys, move |wb| {
                 vec![
-                    flat(1, SceneNodeKind::GradientFill { gradient: grad.clone() },
-                         Rect::new(0.0, 0.0, W as f32, H as f32), 0),
+                    flat(
+                        1,
+                        SceneNodeKind::GradientFill {
+                            gradient: grad.clone(),
+                        },
+                        Rect::new(0.0, 0.0, W as f32, H as f32),
+                        0,
+                    ),
                     bg(win_base, 200, wb, Color::new(210, 70, 70, 255)),
                 ]
             });
@@ -8961,8 +9276,14 @@ mod surface_cache_loop_tests {
         use liquide_compositor::scene::GradientSpec;
         use liquide_shell::SurfaceOwner as O;
         let grad = GradientSpec::Linear {
-            start_x: 0.0, start_y: 0.0, end_x: 1.0, end_y: 1.0,
-            stops: vec![(0.0, Color::new(20, 30, 60, 255)), (1.0, Color::new(90, 40, 110, 255))],
+            start_x: 0.0,
+            start_y: 0.0,
+            end_x: 1.0,
+            end_y: 1.0,
+            stops: vec![
+                (0.0, Color::new(20, 30, 60, 255)),
+                (1.0, Color::new(90, 40, 110, 255)),
+            ],
             repeating: false,
         };
         let win_base = 10_000 + 7 * 10;
@@ -8975,8 +9296,14 @@ mod surface_cache_loop_tests {
             let grad = grad.clone();
             blits += assert_move_sequence_identical(seed, 6, true, &keys, move |wb| {
                 vec![
-                    flat(1, SceneNodeKind::GradientFill { gradient: grad.clone() },
-                         Rect::new(0.0, 0.0, W as f32, H as f32), 0),
+                    flat(
+                        1,
+                        SceneNodeKind::GradientFill {
+                            gradient: grad.clone(),
+                        },
+                        Rect::new(0.0, 0.0, W as f32, H as f32),
+                        0,
+                    ),
                     bg(win_base, 200, wb, Color::new(210, 70, 70, 255)),
                 ]
             });
@@ -8996,8 +9323,14 @@ mod surface_cache_loop_tests {
         use liquide_compositor::scene::GradientSpec;
         use liquide_shell::SurfaceOwner as O;
         let grad = GradientSpec::Linear {
-            start_x: 0.0, start_y: 0.0, end_x: 1.0, end_y: 1.0,
-            stops: vec![(0.0, Color::new(20, 30, 60, 255)), (1.0, Color::new(90, 40, 110, 255))],
+            start_x: 0.0,
+            start_y: 0.0,
+            end_x: 1.0,
+            end_y: 1.0,
+            stops: vec![
+                (0.0, Color::new(20, 30, 60, 255)),
+                (1.0, Color::new(90, 40, 110, 255)),
+            ],
             repeating: false,
         };
         let win_base = 10_000 + 7 * 10;
@@ -9011,8 +9344,14 @@ mod surface_cache_loop_tests {
             let grad = grad.clone();
             assert_move_sequence_identical(seed, 6, false, &keys, move |wb| {
                 vec![
-                    flat(1, SceneNodeKind::GradientFill { gradient: grad.clone() },
-                         Rect::new(0.0, 0.0, W as f32, H as f32), 0),
+                    flat(
+                        1,
+                        SceneNodeKind::GradientFill {
+                            gradient: grad.clone(),
+                        },
+                        Rect::new(0.0, 0.0, W as f32, H as f32),
+                        0,
+                    ),
                     bg(win_base, 200, wb, Color::new(210, 70, 70, 255)),
                     glass(win_base + 1, 205, Rect::new(wb.x, wb.y, wb.width, 14.0)),
                 ]
@@ -9038,15 +9377,27 @@ mod surface_cache_loop_tests {
         const PH: u32 = 360;
         const PT: u32 = 64;
         let grad = GradientSpec::Linear {
-            start_x: 0.0, start_y: 0.0, end_x: 1.0, end_y: 1.0,
-            stops: vec![(0.0, Color::new(20, 30, 60, 255)), (1.0, Color::new(120, 50, 150, 255))],
+            start_x: 0.0,
+            start_y: 0.0,
+            end_x: 1.0,
+            end_y: 1.0,
+            stops: vec![
+                (0.0, Color::new(20, 30, 60, 255)),
+                (1.0, Color::new(120, 50, 150, 255)),
+            ],
             repeating: false,
         };
         let win_base = 10_000 + 7 * 10;
         let make = |wb: Rect| -> Vec<FlatNode> {
             vec![
-                flat(1, SceneNodeKind::GradientFill { gradient: grad.clone() },
-                     Rect::new(0.0, 0.0, PW as f32, PH as f32), 0),
+                flat(
+                    1,
+                    SceneNodeKind::GradientFill {
+                        gradient: grad.clone(),
+                    },
+                    Rect::new(0.0, 0.0, PW as f32, PH as f32),
+                    0,
+                ),
                 bg(win_base, 200, wb, Color::new(210, 80, 80, 255)),
                 glass(win_base + 1, 205, Rect::new(wb.x, wb.y, wb.width, 28.0)),
             ]
@@ -9061,8 +9412,12 @@ mod surface_cache_loop_tests {
             let gw = PW.div_ceil(PT);
             let gh = PH.div_ceil(PT);
             d.mark_rect(
-                r.x.max(0.0).floor() as u32, r.y.max(0.0).floor() as u32,
-                (r.width.ceil() as u32).min(PW), (r.height.ceil() as u32).min(PH), gw, gh,
+                r.x.max(0.0).floor() as u32,
+                r.y.max(0.0).floor() as u32,
+                (r.width.ceil() as u32).min(PW),
+                (r.height.ceil() as u32).min(PH),
+                gw,
+                gh,
             );
             d.dedup();
             d
@@ -9077,30 +9432,66 @@ mod surface_cache_loop_tests {
         // Prime at A, then drag to B (fractional) through the surface-cache path.
         let _ = composite_cached(&mut r, &mut fb, &make(pa), &keys, &full_dmg, &mut cache);
         let pa2 = Rect::new(60.4, 80.6, 160.0, 110.0);
-        let _ = composite_cached(&mut r, &mut fb, &make(pb), &keys, &mark(pa2.union(&pb)), &mut cache);
+        let _ = composite_cached(
+            &mut r,
+            &mut fb,
+            &make(pb),
+            &keys,
+            &mark(pa2.union(&pb)),
+            &mut cache,
+        );
         let cached_b = fb.capture_region(Rect::new(0.0, 0.0, PW as f32, PH as f32));
         let full_b = full_render_dim(&mut r, &make(pb), PW, PH, PT);
 
-        let diff = cached_b.pixels.iter().zip(full_b.pixels().iter()).filter(|(a, b)| a != b).count();
-        eprintln!("drag-to-B cached vs full repaint: {diff} differing bytes (must be 0 — no trails)");
+        let diff = cached_b
+            .pixels
+            .iter()
+            .zip(full_b.pixels().iter())
+            .filter(|(a, b)| a != b)
+            .count();
+        eprintln!(
+            "drag-to-B cached vs full repaint: {diff} differing bytes (must be 0 — no trails)"
+        );
 
         let dir = std::path::Path::new(r"F:\Projects\liquide\.orchestration\shots");
         let _ = std::fs::create_dir_all(dir);
         let save = |name: &str, w: u32, h: u32, stride: u32, px: &[u8]| {
-            let sf = crate::desktop::screenshot::ScreenshotFrame { width: w, height: h, stride, pixels: px };
+            let sf = crate::desktop::screenshot::ScreenshotFrame {
+                width: w,
+                height: h,
+                stride,
+                pixels: px,
+            };
             let path = dir.join(format!("{name}.png"));
             crate::desktop::screenshot::write_png(&sf, &path).expect("write png");
             eprintln!("wrote {}", path.display());
         };
-        save("drag-cached-to-B", cached_b.width, cached_b.height, cached_b.stride, &cached_b.pixels);
-        save("drag-full-to-B", full_b.width, full_b.height, full_b.stride, full_b.pixels());
-        assert_eq!(diff, 0, "cached drag frame must be pixel-identical to a full repaint (no trails)");
+        save(
+            "drag-cached-to-B",
+            cached_b.width,
+            cached_b.height,
+            cached_b.stride,
+            &cached_b.pixels,
+        );
+        save(
+            "drag-full-to-B",
+            full_b.width,
+            full_b.height,
+            full_b.stride,
+            full_b.pixels(),
+        );
+        assert_eq!(
+            diff, 0,
+            "cached drag frame must be pixel-identical to a full repaint (no trails)"
+        );
     }
 
     fn full_render_dim(
         r: &mut liquide_renderer_cpu::SoftwareRenderer,
         nodes: &[FlatNode],
-        w: u32, h: u32, tile: u32,
+        w: u32,
+        h: u32,
+        tile: u32,
     ) -> FrameBuffer {
         let mut fb = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         let dmg = full_damage(tile, w, h);
@@ -9121,15 +9512,27 @@ mod surface_cache_loop_tests {
         use liquide_compositor::scene::GradientSpec;
         use liquide_shell::SurfaceOwner as O;
         let grad = GradientSpec::Linear {
-            start_x: 0.0, start_y: 0.0, end_x: 1.0, end_y: 1.0,
-            stops: vec![(0.0, Color::new(20, 30, 60, 255)), (1.0, Color::new(90, 40, 110, 255))],
+            start_x: 0.0,
+            start_y: 0.0,
+            end_x: 1.0,
+            end_y: 1.0,
+            stops: vec![
+                (0.0, Color::new(20, 30, 60, 255)),
+                (1.0, Color::new(90, 40, 110, 255)),
+            ],
             repeating: false,
         };
         let win_base = 10_000 + 7 * 10;
         let make = |wb: Rect| -> Vec<FlatNode> {
             vec![
-                flat(1, SceneNodeKind::GradientFill { gradient: grad.clone() },
-                     Rect::new(0.0, 0.0, W as f32, H as f32), 0),
+                flat(
+                    1,
+                    SceneNodeKind::GradientFill {
+                        gradient: grad.clone(),
+                    },
+                    Rect::new(0.0, 0.0, W as f32, H as f32),
+                    0,
+                ),
                 bg(win_base, 200, wb, Color::new(210, 70, 70, 255)),
             ]
         };
@@ -9145,7 +9548,14 @@ mod surface_cache_loop_tests {
         // Prime the cache with the window at an INTEGER position (so it is
         // captured — fractional footprints are deliberately never cached).
         let pos_a = Rect::new(30.0, 40.0, 56.0, 38.0);
-        let _ = composite_cached(&mut r, &mut fb, &make(pos_a), &keys, &full_damage(TILE, W, H), &mut cache);
+        let _ = composite_cached(
+            &mut r,
+            &mut fb,
+            &make(pos_a),
+            &keys,
+            &full_damage(TILE, W, H),
+            &mut cache,
+        );
         let cached = cache
             .entry(CacheSurfaceOwner::Window(7))
             .expect("integer-aligned window cached after prime")
@@ -9191,8 +9601,14 @@ mod surface_cache_loop_tests {
         // DEFAULT OFF: unset / 0 / empty / arbitrary values all stay OFF.
         assert!(!parse_surface_cache_flag(None), "unset → OFF (default)");
         assert!(!parse_surface_cache_flag(Some(OsStr::new("0"))), "0 → OFF");
-        assert!(!parse_surface_cache_flag(Some(OsStr::new(""))), "empty → OFF");
-        assert!(!parse_surface_cache_flag(Some(OsStr::new("true"))), "non-1 → OFF");
+        assert!(
+            !parse_surface_cache_flag(Some(OsStr::new(""))),
+            "empty → OFF"
+        );
+        assert!(
+            !parse_surface_cache_flag(Some(OsStr::new("true"))),
+            "non-1 → OFF"
+        );
         // OPT-IN: only an explicit `1` enables.
         assert!(parse_surface_cache_flag(Some(OsStr::new("1"))), "1 → ON");
     }

@@ -290,10 +290,7 @@ impl WidgetBehavior for Pagination {
                             .class_if("current", cur)
                             .attr("aria-current", if cur { "page" } else { "false" })
                             .pseudo_if(PseudoStateFlags::CHECKED, cur)
-                            .pseudo_if(
-                                PseudoStateFlags::HOVER,
-                                self.hovered == Some(p) && !cur,
-                            )
+                            .pseudo_if(PseudoStateFlags::HOVER, self.hovered == Some(p) && !cur)
                             // 1-based label.
                             .child(TemplateNode::text(&(p + 1).to_string())),
                     );

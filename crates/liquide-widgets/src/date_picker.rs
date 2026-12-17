@@ -32,8 +32,18 @@ use crate::layout_query::LayoutQuery;
 pub const CHANGED_ACTION: &str = "changed";
 
 const MONTH_NAMES: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June", "July", "August",
-    "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
 /// Whether `year` is a leap year (proleptic Gregorian).

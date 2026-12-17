@@ -55,9 +55,7 @@ fn rect_to_window(s: Rect) -> (u32, u32, u32, u32) {
 /// [`scissor_allows`] helpers confine loop bounds / per-pixel writes.
 pub fn set_write_scissor(scissor: Option<Rect>) -> Option<Rect> {
     let prev = WRITE_SCISSOR.with(|c| c.replace(scissor.map(rect_to_window)));
-    prev.map(|(x0, y0, x1, y1)| {
-        Rect::new(x0 as f32, y0 as f32, (x1 - x0) as f32, (y1 - y0) as f32)
-    })
+    prev.map(|(x0, y0, x1, y1)| Rect::new(x0 as f32, y0 as f32, (x1 - x0) as f32, (y1 - y0) as f32))
 }
 
 /// The currently-installed write-scissor for this thread as an integer window,

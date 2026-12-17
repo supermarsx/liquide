@@ -152,9 +152,9 @@ impl WidgetBehavior for Toolbar {
                         .attr("data-part", "separator")
                         .attr("role", "separator"),
                 ),
-                Item::Spacer => bar.child(
-                    TemplateNode::el("lq-toolbar-spacer").attr("data-part", "spacer"),
-                ),
+                Item::Spacer => {
+                    bar.child(TemplateNode::el("lq-toolbar-spacer").attr("data-part", "spacer"))
+                }
             };
         }
         bar

@@ -204,7 +204,14 @@ impl WidgetBehavior for Breadcrumb {
 
     fn render(&self) -> TemplateNode {
         let mut nav = TemplateNode::el("lq-breadcrumb")
-            .attr(FOCUSABLE_ATTR, if self.crumbs.len() >= 2 { "true" } else { "false" })
+            .attr(
+                FOCUSABLE_ATTR,
+                if self.crumbs.len() >= 2 {
+                    "true"
+                } else {
+                    "false"
+                },
+            )
             .attr("role", "navigation");
 
         let last = self.crumbs.len().saturating_sub(1);
@@ -220,14 +227,8 @@ impl WidgetBehavior for Breadcrumb {
                 .class_if("link", is_link)
                 .class_if("current", is_current)
                 .attr("aria-current", if is_current { "page" } else { "false" })
-                .pseudo_if(
-                    PseudoStateFlags::HOVER,
-                    self.hovered == Some(i) && is_link,
-                )
-                .pseudo_if(
-                    PseudoStateFlags::FOCUS,
-                    is_link && self.cursor == i,
-                )
+                .pseudo_if(PseudoStateFlags::HOVER, self.hovered == Some(i) && is_link)
+                .pseudo_if(PseudoStateFlags::FOCUS, is_link && self.cursor == i)
                 .child(TemplateNode::text(label));
             nav = nav.child(crumb);
         }

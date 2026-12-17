@@ -5,7 +5,7 @@ use crate::behavior::{KeyInput, WidgetBehavior};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::month_calendar::{MonthCalendar, CHANGED_ACTION, MONTH_ACTION};
+use crate::month_calendar::{CHANGED_ACTION, MONTH_ACTION, MonthCalendar};
 
 const W: u32 = 320;
 const H: u32 = 360;
@@ -47,7 +47,10 @@ fn click_day_selects() {
     let d15 = day_box(&g, root, 15);
     g.left_click(d15.x + d15.width / 2.0, d15.y + d15.height / 2.0);
     let a = g.process();
-    let c = a.iter().find(|a| a.name == CHANGED_ACTION).expect("changed");
+    let c = a
+        .iter()
+        .find(|a| a.name == CHANGED_ACTION)
+        .expect("changed");
     assert_eq!(c.payload.as_deref(), Some("2026-06-15"));
     assert_eq!(as_cal(&g, "cal").selected(), Some((2026, 6, 15)));
 }
@@ -66,11 +69,19 @@ fn day_hit_comes_from_layout_not_constant() {
     g.relayout();
     let root = g.host.root_of("cal").unwrap();
     let d10 = day_box(&g, root, 10);
-    assert!(d10.width >= 48.0, "precondition: wide cell (got {})", d10.width);
+    assert!(
+        d10.width >= 48.0,
+        "precondition: wide cell (got {})",
+        d10.width
+    );
     g.left_click(d10.x + d10.width / 2.0, d10.y + d10.height / 2.0);
     let a = g.process();
     assert_eq!(
-        a.iter().find(|a| a.name == CHANGED_ACTION).unwrap().payload.as_deref(),
+        a.iter()
+            .find(|a| a.name == CHANGED_ACTION)
+            .unwrap()
+            .payload
+            .as_deref(),
         Some("2026-06-10"),
         "click in day-10's REAL box -> 10"
     );
@@ -97,7 +108,10 @@ fn nav_changes_month_and_rolls_year() {
 #[test]
 fn keyboard_moves_across_boundaries_and_selects() {
     let mut g = Gallery::new(W, H, "");
-    g.mount("cal", Box::new(MonthCalendar::new(2026, 6).select(2026, 6, 30)));
+    g.mount(
+        "cal",
+        Box::new(MonthCalendar::new(2026, 6).select(2026, 6, 30)),
+    );
     g.relayout();
     g.host.set_focus(Some("cal"), &mut g.doc, &mut g.dispatcher);
     assert_eq!(as_cal(&g, "cal").focus_day(), 30);
@@ -111,7 +125,11 @@ fn keyboard_moves_across_boundaries_and_selects() {
     // Enter selects July 7.
     let a = g.key(KeyInput::new(keys::ENTER, 0));
     assert_eq!(
-        a.iter().find(|a| a.name == CHANGED_ACTION).unwrap().payload.as_deref(),
+        a.iter()
+            .find(|a| a.name == CHANGED_ACTION)
+            .unwrap()
+            .payload
+            .as_deref(),
         Some("2026-07-07")
     );
 }
@@ -133,7 +151,10 @@ fn today_marker_is_present() {
         q.find_part(root, "day-18").expect("day-18 node")
     };
     assert!(
-        g.doc().get(node).map(|n| n.has_class("today")).unwrap_or(false),
+        g.doc()
+            .get(node)
+            .map(|n| n.has_class("today"))
+            .unwrap_or(false),
         "the today cell carries the .today class"
     );
 }
@@ -146,7 +167,10 @@ fn selection_restyles_pixels() {
     g.relayout();
     let root = g.host.root_of("cal").unwrap();
     let d12 = day_box(&g, root, 12);
-    let (sx, sy) = ((d12.x + d12.width / 2.0) as u32, (d12.y + d12.height / 2.0) as u32);
+    let (sx, sy) = (
+        (d12.x + d12.width / 2.0) as u32,
+        (d12.y + d12.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
     g.left_click(d12.x + d12.width / 2.0, d12.y + d12.height / 2.0);
     let _ = g.process();
@@ -165,8 +189,14 @@ fn hovered_day_restyles_pixels() {
     let root = g.host.root_of("cal").unwrap();
     // day-1 is the default focus cell; use days 15 & 16 (no selection/focus/today).
     let (d15, d16) = (day_box(&g, root, 15), day_box(&g, root, 16));
-    let (hx, hy) = ((d15.x + d15.width / 2.0) as u32, (d15.y + d15.height / 2.0) as u32);
-    let (nx, ny) = ((d16.x + d16.width / 2.0) as u32, (d16.y + d16.height / 2.0) as u32);
+    let (hx, hy) = (
+        (d15.x + d15.width / 2.0) as u32,
+        (d15.y + d15.height / 2.0) as u32,
+    );
+    let (nx, ny) = (
+        (d16.x + d16.width / 2.0) as u32,
+        (d16.y + d16.height / 2.0) as u32,
+    );
     let before_h = Gallery::pixel(&g.rasterize(), hx, hy);
     let before_n = Gallery::pixel(&g.rasterize(), nx, ny);
     g.pointer_move(d15.x + d15.width / 2.0, d15.y + d15.height / 2.0);
@@ -174,7 +204,10 @@ fn hovered_day_restyles_pixels() {
     g.relayout();
     let after_h = Gallery::pixel(&g.rasterize(), hx, hy);
     let after_n = Gallery::pixel(&g.rasterize(), nx, ny);
-    assert!(before_h != after_h, "hovered day must restyle (before {before_h:?} after {after_h:?})");
+    assert!(
+        before_h != after_h,
+        "hovered day must restyle (before {before_h:?} after {after_h:?})"
+    );
     assert_eq!(before_n, after_n, "a non-hovered day must not change");
 }
 
@@ -208,7 +241,10 @@ fn focus_border_moves_with_focused_day() {
     assert_eq!(as_cal(&g, "cal").focus_day(), 1);
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert_eq!(after, unfocused, "the focus border must leave day 2 when focus moves");
+    assert_eq!(
+        after, unfocused,
+        "the focus border must leave day 2 when focus moves"
+    );
 }
 
 /// PIXELS ::active/today — the today cell paints the today ring (an inset
@@ -220,7 +256,10 @@ fn today_ring_paints_pixels() {
     // Put "today" on a day that is NOT the default focus (1) and NOT selected, so
     // the today ring is the only restyle on that cell.
     let mut g = Gallery::new(W, H, "");
-    g.mount("cal", Box::new(MonthCalendar::new(2026, 6).today(2026, 6, 20)));
+    g.mount(
+        "cal",
+        Box::new(MonthCalendar::new(2026, 6).today(2026, 6, 20)),
+    );
     g.relayout();
     let root = g.host.root_of("cal").unwrap();
     let (today, plain) = (day_box(&g, root, 20), day_box(&g, root, 21));
@@ -272,7 +311,10 @@ fn selection_moves_off_previous_day() {
     g.relayout();
     let root = g.host.root_of("cal").unwrap();
     let (d10, d20) = (day_box(&g, root, 10), day_box(&g, root, 20));
-    let (ax, ay) = ((d10.x + d10.width / 2.0) as u32, (d10.y + d10.height / 2.0) as u32);
+    let (ax, ay) = (
+        (d10.x + d10.width / 2.0) as u32,
+        (d10.y + d10.height / 2.0) as u32,
+    );
     let baseline = Gallery::pixel(&g.rasterize(), ax, ay);
 
     g.left_click(d10.x + d10.width / 2.0, d10.y + d10.height / 2.0);
@@ -280,14 +322,20 @@ fn selection_moves_off_previous_day() {
     g.relayout();
     assert_eq!(as_cal(&g, "cal").selected(), Some((2026, 6, 10)));
     let selected = Gallery::pixel(&g.rasterize(), ax, ay);
-    assert!(selected != baseline, "day 10 selected differs from baseline");
+    assert!(
+        selected != baseline,
+        "day 10 selected differs from baseline"
+    );
 
     g.left_click(d20.x + d20.width / 2.0, d20.y + d20.height / 2.0);
     let _ = g.process();
     g.relayout();
     assert_eq!(as_cal(&g, "cal").selected(), Some((2026, 6, 20)));
     let after = Gallery::pixel(&g.rasterize(), ax, ay);
-    assert_eq!(after, baseline, "day 10 must lose the accent fill when selection moves");
+    assert_eq!(
+        after, baseline,
+        "day 10 must lose the accent fill when selection moves"
+    );
 }
 
 /// DISABLED: a disabled calendar swallows a day click — no selection, no action,
@@ -302,6 +350,13 @@ fn disabled_calendar_swallows_click() {
     g.left_click(d15.x + d15.width / 2.0, d15.y + d15.height / 2.0);
     let acts = g.process();
     assert!(acts.is_empty(), "disabled calendar must emit nothing");
-    assert_eq!(as_cal(&g, "cal").selected(), None, "disabled calendar selects nothing");
-    assert!(!as_cal(&g, "cal").focusable(), "disabled calendar is not focusable");
+    assert_eq!(
+        as_cal(&g, "cal").selected(),
+        None,
+        "disabled calendar selects nothing"
+    );
+    assert!(
+        !as_cal(&g, "cal").focusable(),
+        "disabled calendar is not focusable"
+    );
 }

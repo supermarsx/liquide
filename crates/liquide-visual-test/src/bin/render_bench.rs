@@ -357,7 +357,11 @@ fn main() {
     // status bar) does not. We measure BOTH to report the clip's real ceiling
     // and floor on the live scene.
     #[derive(Clone, Copy, PartialEq)]
-    enum Place { Center, Quiet, Span }
+    enum Place {
+        Center,
+        Quiet,
+        Span,
+    }
     struct DamageScenario {
         label: &'static str,
         w: u32,
@@ -369,17 +373,73 @@ fn main() {
     let scenarios = [
         // Quiet placement (top-left, away from launcher/windows) — the realistic
         // "cursor move / clock tick on the desktop or status bar" case.
-        DamageScenario { label: "cursor/caret 16x16 (quiet)", w: 16, h: 16, class: DamageClass::CursorOnly, place: Place::Quiet, full: false },
-        DamageScenario { label: "clock cell/icon 64x64 (quiet)", w: 64, h: 64, class: DamageClass::TextGlyph, place: Place::Quiet, full: false },
-        DamageScenario { label: "clock+date 128x32 (quiet)", w: 128, h: 32, class: DamageClass::TextGlyph, place: Place::Quiet, full: false },
+        DamageScenario {
+            label: "cursor/caret 16x16 (quiet)",
+            w: 16,
+            h: 16,
+            class: DamageClass::CursorOnly,
+            place: Place::Quiet,
+            full: false,
+        },
+        DamageScenario {
+            label: "clock cell/icon 64x64 (quiet)",
+            w: 64,
+            h: 64,
+            class: DamageClass::TextGlyph,
+            place: Place::Quiet,
+            full: false,
+        },
+        DamageScenario {
+            label: "clock+date 128x32 (quiet)",
+            w: 128,
+            h: 32,
+            class: DamageClass::TextGlyph,
+            place: Place::Quiet,
+            full: false,
+        },
         // Center placement (over the open launcher glass) — the worst-case
         // "hover a menu item on a glass surface" case.
-        DamageScenario { label: "cursor/caret 16x16 (on glass)", w: 16, h: 16, class: DamageClass::CursorOnly, place: Place::Center, full: false },
-        DamageScenario { label: "menu/popup 240x320 (on glass)", w: 240, h: 320, class: DamageClass::UiPrimitive, place: Place::Center, full: false },
-        DamageScenario { label: "panel/launcher 360x640 (on glass)", w: 360, h: 640, class: DamageClass::UiPrimitive, place: Place::Center, full: false },
+        DamageScenario {
+            label: "cursor/caret 16x16 (on glass)",
+            w: 16,
+            h: 16,
+            class: DamageClass::CursorOnly,
+            place: Place::Center,
+            full: false,
+        },
+        DamageScenario {
+            label: "menu/popup 240x320 (on glass)",
+            w: 240,
+            h: 320,
+            class: DamageClass::UiPrimitive,
+            place: Place::Center,
+            full: false,
+        },
+        DamageScenario {
+            label: "panel/launcher 360x640 (on glass)",
+            w: 360,
+            h: 640,
+            class: DamageClass::UiPrimitive,
+            place: Place::Center,
+            full: false,
+        },
         // Whole-width status bar strip (top of screen).
-        DamageScenario { label: "statusbar strip 1920x64", w: 1920, h: 64, class: DamageClass::TextGlyph, place: Place::Span, full: false },
-        DamageScenario { label: "FULL frame (resize/theme)", w: WIDTH, h: HEIGHT, class: DamageClass::UiPrimitive, place: Place::Span, full: true },
+        DamageScenario {
+            label: "statusbar strip 1920x64",
+            w: 1920,
+            h: 64,
+            class: DamageClass::TextGlyph,
+            place: Place::Span,
+            full: false,
+        },
+        DamageScenario {
+            label: "FULL frame (resize/theme)",
+            w: WIDTH,
+            h: HEIGHT,
+            class: DamageClass::UiPrimitive,
+            place: Place::Span,
+            full: true,
+        },
     ];
 
     fn damage_origin(w: u32, h: u32, place: Place) -> (u32, u32) {
@@ -399,10 +459,10 @@ fn main() {
 
     struct DamageRow {
         label: &'static str,
-        damage_px: u64,    // nominal damaged pixels (rect area)
-        clip_px: u64,      // pixels actually inside raster_clip bbox (incl. padding/tile-snap)
-        raster_ms: f64,    // render_live with the clip set (median)
-        frame_ms: f64,     // integrated: cache-hit build + flatten + clipped raster (median)
+        damage_px: u64, // nominal damaged pixels (rect area)
+        clip_px: u64,   // pixels actually inside raster_clip bbox (incl. padding/tile-snap)
+        raster_ms: f64, // render_live with the clip set (median)
+        frame_ms: f64,  // integrated: cache-hit build + flatten + clipped raster (median)
     }
     let mut damage_rows: Vec<DamageRow> = Vec::new();
 
@@ -556,11 +616,15 @@ fn main() {
             100.0 * flatten / total,
             100.0 * raster / total,
         );
-        let (dom, dom_pct) = [("build_scene", build), ("flatten", flatten), ("raster", raster)]
-            .into_iter()
-            .map(|(n, v)| (n, 100.0 * v / total))
-            .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
-            .unwrap();
+        let (dom, dom_pct) = [
+            ("build_scene", build),
+            ("flatten", flatten),
+            ("raster", raster),
+        ]
+        .into_iter()
+        .map(|(n, v)| (n, 100.0 * v / total))
+        .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
+        .unwrap();
         println!("DOMINANT cost: {dom} ({dom_pct:.0}% of steady frame)");
 
         let raster_noblur = s_raster_noblur.median_us();
@@ -586,7 +650,9 @@ fn main() {
         if parallel { "ON" } else { "OFF (default)" }
     );
     println!("Real shipping path: Shell::build_scene (cache hit) -> flatten -> render_live with a");
-    println!("NON-full DamageSet; the renderer sets raster_clip = damage bbox and confines all raster.");
+    println!(
+        "NON-full DamageSet; the renderer sets raster_clip = damage bbox and confines all raster."
+    );
     println!();
     println!(
         "{:<30} {:>11} {:>11} {:>11} {:>9} {:>11} {:>9}",
@@ -594,8 +660,16 @@ fn main() {
     );
     println!("{}", "-".repeat(96));
     for r in &damage_rows {
-        let rast_fps = if r.raster_ms > 0.0 { 1000.0 / r.raster_ms } else { 0.0 };
-        let frame_fps = if r.frame_ms > 0.0 { 1000.0 / r.frame_ms } else { 0.0 };
+        let rast_fps = if r.raster_ms > 0.0 {
+            1000.0 / r.raster_ms
+        } else {
+            0.0
+        };
+        let frame_fps = if r.frame_ms > 0.0 {
+            1000.0 / r.frame_ms
+        } else {
+            0.0
+        };
         println!(
             "{:<30} {:>11} {:>11} {:>11.3} {:>9.0} {:>11.3} {:>9.0}",
             r.label, r.damage_px, r.clip_px, r.raster_ms, rast_fps, r.frame_ms, frame_fps,
@@ -606,8 +680,16 @@ fn main() {
     // 200fps budget verdict on the smallest single-tile partial damage in a
     // QUIET region (the realistic cursor/clock case — first scenario).
     if let Some(small) = damage_rows.first() {
-        let fps = if small.frame_ms > 0.0 { 1000.0 / small.frame_ms } else { 0.0 };
-        let verdict = if small.frame_ms < 5.0 { "MEETS" } else { "MISSES" };
+        let fps = if small.frame_ms > 0.0 {
+            1000.0 / small.frame_ms
+        } else {
+            0.0
+        };
+        let verdict = if small.frame_ms < 5.0 {
+            "MEETS"
+        } else {
+            "MISSES"
+        };
         println!(
             "200fps (<5.000 ms) budget on smallest partial damage ({}): {} — {:.3} ms/frame => {:.0} fps",
             small.label, verdict, small.frame_ms, fps,

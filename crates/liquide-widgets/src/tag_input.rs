@@ -224,10 +224,7 @@ impl WidgetBehavior for TagInput {
                 return self.remove_tag(i);
             }
             // Otherwise a click inside the widget focuses the field.
-            let inside = layout
-                .box_of(root)
-                .map(|r| r.contains(p))
-                .unwrap_or(false);
+            let inside = layout.box_of(root).map(|r| r.contains(p)).unwrap_or(false);
             if !inside {
                 return WidgetOutcome::Ignored;
             }
@@ -365,9 +362,7 @@ impl WidgetBehavior for TagInput {
         // the whole control is empty (no tags, empty buffer) show the placeholder.
         let buffer_empty = self.buffer.is_empty();
         let show_placeholder = buffer_empty && self.tags.is_empty();
-        let (before, after) = self
-            .buffer
-            .split_at(self.caret.min(self.buffer.len()));
+        let (before, after) = self.buffer.split_at(self.caret.min(self.buffer.len()));
         let field = TemplateNode::el("lq-tag-field")
             .attr("data-part", "field")
             .class_if("placeholder", show_placeholder)
@@ -388,7 +383,11 @@ impl WidgetBehavior for TagInput {
             .child(
                 TemplateNode::el("lq-label")
                     .attr("data-part", "text-after")
-                    .child(TemplateNode::text(if show_placeholder { "" } else { after })),
+                    .child(TemplateNode::text(if show_placeholder {
+                        ""
+                    } else {
+                        after
+                    })),
             );
         node = node.child(field);
 

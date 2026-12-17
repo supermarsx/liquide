@@ -276,7 +276,11 @@ fn copy_damage_tiles(
 ) {
     let bpp = format.bytes_per_pixel();
     let stride_us = stride as usize;
-    let height = if stride_us == 0 { 0 } else { src.len() / stride_us };
+    let height = if stride_us == 0 {
+        0
+    } else {
+        src.len() / stride_us
+    };
     let width_px = if bpp == 0 { 0 } else { stride / bpp };
     let mut copy_tile = |tx: u32, ty: u32| {
         let x0 = tx.saturating_mul(damage.tile_size).min(width_px);
@@ -321,11 +325,7 @@ impl Stats {
     }
     fn median_ms(&self) -> f64 {
         let v = self.sorted_ms();
-        if v.is_empty() {
-            0.0
-        } else {
-            v[v.len() / 2]
-        }
+        if v.is_empty() { 0.0 } else { v[v.len() / 2] }
     }
     fn p95_ms(&self) -> f64 {
         let v = self.sorted_ms();
@@ -528,7 +528,9 @@ fn main() {
     println!("  + tile-hash trim (DamageTracker::compute_damage_for_candidates)");
     println!("  + snapshot recycle (damage-sized Arc copy) + present-rect prep");
     println!("EXCLUDES (stated honestly): Compositor submit/present lifecycle (2nd scene copy),");
-    println!("  cross-thread channel send, the 1ms event-loop idle wakeup floor, OS present/BitBlt.");
+    println!(
+        "  cross-thread channel send, the 1ms event-loop idle wakeup floor, OS present/BitBlt."
+    );
     println!();
 
     // ── Build shell + renderer exactly like the session host ──────────────
@@ -752,8 +754,16 @@ fn main() {
     );
     println!("{}", "-".repeat(92));
     for r in &rows {
-        let med_fps = if r.median_ms > 0.0 { 1000.0 / r.median_ms } else { 0.0 };
-        let p95_fps = if r.p95_ms > 0.0 { 1000.0 / r.p95_ms } else { 0.0 };
+        let med_fps = if r.median_ms > 0.0 {
+            1000.0 / r.median_ms
+        } else {
+            0.0
+        };
+        let p95_fps = if r.p95_ms > 0.0 {
+            1000.0 / r.p95_ms
+        } else {
+            0.0
+        };
         let dmg = if r.damaged_tiles >= r.total_tiles {
             format!("{}/{} FULL", r.damaged_tiles, r.total_tiles)
         } else {
@@ -786,17 +796,21 @@ fn main() {
     for r in &rows {
         println!(
             "  {:<30} precomputed_damage={:<5} damage={} tiles  | {}",
-            r.name,
-            r.precomputed,
-            r.damaged_tiles,
-            r.note,
+            r.name, r.precomputed, r.damaged_tiles, r.note,
         );
     }
     println!();
 
     // ── Honest 1000fps verdict ──────────────────────────────────────────────
     let budget_1000 = 1.0; // ms
-    println!("## 1000fps verdict (this host, {})", if release { "release" } else { "DEBUG — INVALID" });
+    println!(
+        "## 1000fps verdict (this host, {})",
+        if release {
+            "release"
+        } else {
+            "DEBUG — INVALID"
+        }
+    );
     let mut any = false;
     for r in &rows {
         let meets = r.median_ms < budget_1000;
@@ -808,7 +822,11 @@ fn main() {
             r.name,
             if meets { "MEETS" } else { "MISSES" },
             r.median_ms,
-            if r.median_ms > 0.0 { 1000.0 / r.median_ms } else { 0.0 },
+            if r.median_ms > 0.0 {
+                1000.0 / r.median_ms
+            } else {
+                0.0
+            },
         );
     }
     println!();

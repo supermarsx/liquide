@@ -338,9 +338,7 @@ impl ScriptedScenario {
         steps: u32,
     ) -> Self {
         let steps = steps.max(1);
-        self = self
-            .pointer_move(x0, y0)
-            .button_press(button, x0, y0);
+        self = self.pointer_move(x0, y0).button_press(button, x0, y0);
         for i in 1..=steps {
             let t = i as f32 / steps as f32;
             let x = x0 + (x1 - x0) * t;
@@ -353,13 +351,25 @@ impl ScriptedScenario {
     /// Press a key (down only) with the given modifiers.
     #[must_use]
     pub fn key_down(self, key: KeyCode, modifiers: Modifiers) -> Self {
-        self.key(KeyEvent::new(key, KeyState::Pressed, modifiers, 0, KEY_TS_US))
+        self.key(KeyEvent::new(
+            key,
+            KeyState::Pressed,
+            modifiers,
+            0,
+            KEY_TS_US,
+        ))
     }
 
     /// Release a key (up only) with the given modifiers.
     #[must_use]
     pub fn key_up(self, key: KeyCode, modifiers: Modifiers) -> Self {
-        self.key(KeyEvent::new(key, KeyState::Released, modifiers, 0, KEY_TS_US))
+        self.key(KeyEvent::new(
+            key,
+            KeyState::Released,
+            modifiers,
+            0,
+            KEY_TS_US,
+        ))
     }
 
     /// Press + release a key with modifiers (a hotkey chord). Only the press is
@@ -543,7 +553,12 @@ pub fn region_wallpaper(width: u32, height: u32) -> Region {
     let y = STATUS_BAR_HEIGHT + (height / 8);
     let w = (width / 3).max(1);
     let h = (height / 3).max(1);
-    (x, y, w.min(width.saturating_sub(x)), h.min(height.saturating_sub(y)))
+    (
+        x,
+        y,
+        w.min(width.saturating_sub(x)),
+        h.min(height.saturating_sub(y)),
+    )
 }
 
 /// Crop a frame to a [`Region`].
@@ -602,10 +617,8 @@ pub fn notification_shown(theme: &str) -> Result<Frame, VisualTestError> {
         &scenario_options(theme),
         |_handle| Vec::new(),
         |shell| {
-            let mut notif = liquide_interop::notification::Notification::new(
-                "Visual Test",
-                "Build complete",
-            );
+            let mut notif =
+                liquide_interop::notification::Notification::new("Visual Test", "Build complete");
             notif.body = "Your project finished building successfully.".to_string();
             // Deterministic clock: t0 microseconds (matches the capture path).
             let _ = shell.post_notification(notif, 0);
@@ -680,7 +693,11 @@ pub fn tooltip_shown(theme: &str) -> Result<Frame, VisualTestError> {
         &scenario_options(theme),
         // Hover the first dock item through the real input path so the shell's
         // dock-hover handler sets `tooltip_text` / `tooltip_pos`.
-        |handle| ScriptedScenario::new(handle).pointer_move(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .pointer_move(cx, cy)
+                .into_events()
+        },
         |shell| {
             // TooltipManager advances one state per frame, even when a large
             // delta crosses both thresholds. Step Pending -> FadingIn here;
@@ -935,7 +952,11 @@ mod tests {
     #[test]
     fn dock_band_is_bottom_anchored() {
         let (_x, y, _w, h) = region_dock_band(SCENARIO_WIDTH, SCENARIO_HEIGHT);
-        assert_eq!(y + h, SCENARIO_HEIGHT, "dock band must touch the bottom edge");
+        assert_eq!(
+            y + h,
+            SCENARIO_HEIGHT,
+            "dock band must touch the bottom edge"
+        );
     }
 
     // ---- per-surface scenario builders (capture; confirm no panic + a frame) ----

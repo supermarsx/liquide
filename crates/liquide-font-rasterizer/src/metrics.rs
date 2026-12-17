@@ -297,8 +297,7 @@ mod tests {
         for size in [12.0_f32, 14.0, 18.0, 24.0] {
             for text in cases {
                 let (measured, _h) = FontMetricsProvider::new(&db).measure_text(fid, size, text);
-                let (_g, shaped) =
-                    shaper.shape_with_features(fid, text, size, 0.0, &features);
+                let (_g, shaped) = shaper.shape_with_features(fid, text, size, 0.0, &features);
                 assert!(
                     (measured - shaped).abs() <= 0.01,
                     "measure_text width must equal shaped paint width \

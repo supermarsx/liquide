@@ -139,7 +139,7 @@ fn lockscreen_renders_as_dom_subtree() {
 /// `layout_info()` content flows into the template), not opaque rects.
 #[test]
 fn lockscreen_clock_and_user_carry_real_text() {
-    use liquide_lockscreen::{LockScreenAction, AuthBackend, AuthResult};
+    use liquide_lockscreen::{AuthBackend, AuthResult, LockScreenAction};
 
     // A fail-closed backend mirroring the shell's (auth is never reached here).
     #[derive(Default)]
@@ -226,10 +226,7 @@ fn click_inside_css_password_box_focuses_field() {
     let field = shell
         .lockscreen_password_field_bounds()
         .expect("laid-out password box");
-    let center = Point::new(
-        field.x + field.width / 2.0,
-        field.y + field.height / 2.0,
-    );
+    let center = Point::new(field.x + field.width / 2.0, field.y + field.height / 2.0);
 
     // A click well outside the box must NOT focus the field.
     shell.handle_platform_event(&press(field.x - 300.0, field.y - 300.0));

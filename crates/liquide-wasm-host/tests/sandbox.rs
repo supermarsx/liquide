@@ -40,9 +40,9 @@ fn render_module(json: &str) -> Vec<u8> {
 fn render_returns_a_deserialized_widget_model() {
     // (a) load+run a module whose render() returns a serialized AppWidgetModel
     //     and assert the host deserializes it.
-    let json = r#"{"title":"From WASM","root":[{"type":"label","text":"hello from a sandboxed module"}]}"#;
-    let mut host =
-        WasmHost::from_bytes_default(&render_module(json)).expect("module compiles");
+    let json =
+        r#"{"title":"From WASM","root":[{"type":"label","text":"hello from a sandboxed module"}]}"#;
+    let mut host = WasmHost::from_bytes_default(&render_module(json)).expect("module compiles");
     let model = host.render().expect("render succeeds");
     assert_eq!(model.title.as_deref(), Some("From WASM"));
     assert_eq!(model.root.len(), 1);
@@ -96,7 +96,9 @@ fn epoch_deadline_kills_a_hung_module() {
     };
     let mut host = WasmHost::from_bytes(wat.as_bytes(), config).expect("compiles");
     let start = std::time::Instant::now();
-    let err = host.render().expect_err("hung module must be interrupted by epoch");
+    let err = host
+        .render()
+        .expect_err("hung module must be interrupted by epoch");
     assert!(
         matches!(err, WasmHostError::Trap(_)),
         "expected a trap from epoch interruption, got {err:?}"
@@ -228,7 +230,10 @@ fn the_only_granted_host_call_is_bounded_log() {
     let (model, logs) = host.render_with_logs().expect("render with log succeeds");
     assert_eq!(model.root.len(), 1);
     assert_eq!(logs.len(), 1, "the single log call should be captured");
-    assert!(logs[0].contains("hi"), "log payload should be readable: {logs:?}");
+    assert!(
+        logs[0].contains("hi"),
+        "log payload should be readable: {logs:?}"
+    );
 }
 
 #[test]

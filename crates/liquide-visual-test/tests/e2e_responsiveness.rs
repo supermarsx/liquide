@@ -58,7 +58,9 @@ use liquide_platform::{NativeWindowHandle, PlatformEvent};
 use liquide_tooltip::TooltipConfig;
 use liquide_visual_test::diff::{DiffOptions, diff_frames};
 use liquide_visual_test::scenarios::{ScriptedScenario, scenario_options, themed_desktop_capture};
-use liquide_visual_test::{Frame, capture_desktop_scripted_readback, capture_desktop_scripted_with};
+use liquide_visual_test::{
+    Frame, capture_desktop_scripted_readback, capture_desktop_scripted_with,
+};
 
 const THEME: &str = "liquid-glass";
 
@@ -193,7 +195,11 @@ fn dock_hover_frame(delta_ms: f32) -> Frame {
     let ((cx, cy), _item) = first_dock_item();
     capture_desktop_scripted_with(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).pointer_move(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .pointer_move(cx, cy)
+                .into_events()
+        },
         move |shell| shell.set_frame_delta_ms(delta_ms),
     )
     .expect("dock-hover capture")
@@ -312,7 +318,11 @@ fn hover_state_reacts_in_one_dispatch() {
     let (_frame, (hover_idx, cursor)) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
         // A SINGLE pointer move — exactly one input event.
-        |handle| ScriptedScenario::new(handle).pointer_move(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .pointer_move(cx, cy)
+                .into_events()
+        },
         |shell| (shell.dock().hover_index(), shell.cursor_shape()),
     )
     .expect("hover-state capture");
@@ -339,7 +349,11 @@ fn hover_state_reacts_in_one_dispatch() {
 fn hover_state_teeth_clear_off_target() {
     let (_frame, hover_idx) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).pointer_move(20.0, 360.0).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .pointer_move(20.0, 360.0)
+                .into_events()
+        },
         |shell| shell.dock().hover_index(),
     )
     .expect("off-target hover capture");
@@ -370,7 +384,11 @@ fn right_click_context_menu_opens_in_one_frame() {
 
     let (frame, ()) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).right_click(rx, ry).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .right_click(rx, ry)
+                .into_events()
+        },
         |_shell| (),
     )
     .expect("right-click capture");
@@ -399,7 +417,11 @@ fn right_click_context_menu_teeth_absent_without_click() {
     // A no-op (pointer move only, no button) must not open a menu.
     let (frame, ()) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).pointer_move(rx, ry).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .pointer_move(rx, ry)
+                .into_events()
+        },
         |_shell| (),
     )
     .expect("no-click capture");
@@ -451,9 +473,7 @@ fn status_bar_notification_click_opens_center_in_one_dispatch() {
             let y = 17.0;
             ScriptedScenario::new(handle).left_click(x, y).into_events()
         },
-        |shell| {
-            shell.notification_center_open()
-        },
+        |shell| shell.notification_center_open(),
     )
     .expect("notification-click capture");
 

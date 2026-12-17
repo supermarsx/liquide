@@ -11,13 +11,18 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::menu::{Menu, MenuEntry, ACTIVATE_ACTION, DISMISS_ACTION, SUBMENU_ACTION};
+use crate::menu::{ACTIVATE_ACTION, DISMISS_ACTION, Menu, MenuEntry, SUBMENU_ACTION};
 
 const W: u32 = 280;
 const H: u32 = 320;
 
 fn as_menu<'a>(g: &'a Gallery, id: &str) -> &'a Menu {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<Menu>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<Menu>()
+        .unwrap()
 }
 
 /// Menu: Open, Save, (sep), Disabled, More→submenu.
@@ -72,7 +77,11 @@ fn item_hit_comes_from_layout_not_constant() {
 
     g.left_click(i1.x + i1.width / 2.0, i1.y + i1.height / 2.0);
     let actions = g.process();
-    assert_eq!(actions[0].payload.as_deref(), Some("save"), "hit from layout");
+    assert_eq!(
+        actions[0].payload.as_deref(),
+        Some("save"),
+        "hit from layout"
+    );
 }
 
 /// Clicking a disabled item does nothing; clicking a separator does nothing.
@@ -110,7 +119,10 @@ fn hover_highlights_and_restyles_pixels() {
     g.relayout();
 
     let i0 = item_box(&g, "m", 0);
-    let (cx, cy) = ((i0.x + i0.width / 2.0) as u32, (i0.y + i0.height / 2.0) as u32);
+    let (cx, cy) = (
+        (i0.x + i0.width / 2.0) as u32,
+        (i0.y + i0.height / 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     g.pointer_move(i0.x + i0.width / 2.0, i0.y + i0.height / 2.0);
@@ -118,7 +130,10 @@ fn hover_highlights_and_restyles_pixels() {
     assert_eq!(as_menu(&g, "m").highlighted(), Some(0));
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert!(before != after, "hover restyles (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "hover restyles (before {before:?} after {after:?})"
+    );
 }
 
 /// Keyboard Down/Up skip the separator + disabled item; Enter activates.
@@ -162,7 +177,11 @@ fn keyboard_up_from_empty_highlights_last() {
     g.host.set_focus(Some("m"), &mut g.doc, &mut g.dispatcher);
 
     g.key(KeyInput::new(keys::ARROW_UP, 0));
-    assert_eq!(as_menu(&g, "m").highlighted(), Some(4), "Up → last activatable");
+    assert_eq!(
+        as_menu(&g, "m").highlighted(),
+        Some(4),
+        "Up → last activatable"
+    );
     // Up again skips disabled(3)+separator(2) → 1 (Save).
     g.key(KeyInput::new(keys::ARROW_UP, 0));
     assert_eq!(as_menu(&g, "m").highlighted(), Some(1));
@@ -190,7 +209,9 @@ fn part_region_differs(
 ) -> bool {
     let root = g.host.root_of(id).unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    let Some(r) = q.box_of_part(root, part) else { return false };
+    let Some(r) = q.box_of_part(root, part) else {
+        return false;
+    };
     let x0 = r.x.max(0.0) as u32;
     let y0 = r.y.max(0.0) as u32;
     let x1 = ((r.x + r.width).min(W as f32)) as u32;
@@ -214,7 +235,11 @@ fn normal_render_paints_items_and_separator() {
     let fb = g.rasterize();
     for i in [0usize, 1, 4] {
         let r = item_box(&g, "m", i);
-        let px = Gallery::pixel(&fb, (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32);
+        let px = Gallery::pixel(
+            &fb,
+            (r.x + r.width / 2.0) as u32,
+            (r.y + r.height / 2.0) as u32,
+        );
         assert!(px.a > 0, "item {i} must paint (alpha {})", px.a);
     }
     // The separator (entry 2) is a 1px divider with its own background — find it
@@ -228,7 +253,11 @@ fn normal_render_paints_items_and_separator() {
         .find(|&c| g.doc().tag_name(c).as_deref() == Some("lq-menu-separator"))
         .expect("separator element");
     let r = g.box_of(sep).expect("separator box");
-    let px = Gallery::pixel(&fb, (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (r.x + r.width / 2.0) as u32,
+        (r.y + r.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "separator divider must paint (alpha {})", px.a);
 }
 

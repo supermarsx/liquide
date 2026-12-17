@@ -257,7 +257,10 @@ mod tests {
         clock.pause(t1);
         let t2 = t1 + Duration::from_millis(500);
         let frozen = clock.now_media(t2);
-        assert!((frozen.as_millis() as i64 - 100).abs() <= 1, "paused clock froze: {frozen:?}");
+        assert!(
+            (frozen.as_millis() as i64 - 100).abs() <= 1,
+            "paused clock froze: {frozen:?}"
+        );
         // Resume: continues from 100ms, paused gap does not count.
         clock.play(t2);
         let t3 = t2 + Duration::from_millis(50);
@@ -284,7 +287,9 @@ mod tests {
         // At t=50 the same frame is still current → repeat (None).
         assert!(sched.pick(Duration::from_millis(50)).is_none());
         // At t=100 the second frame becomes due.
-        let f = sched.pick(Duration::from_millis(100)).expect("frame 100 due");
+        let f = sched
+            .pick(Duration::from_millis(100))
+            .expect("frame 100 due");
         assert_eq!(f.pts, Duration::from_millis(100));
     }
 
@@ -297,7 +302,11 @@ mod tests {
         // A big clock jump (e.g. the renderer stalled): only the LATEST due frame
         // is returned; the intervening ones are dropped, not played in a burst.
         let f = sched.pick(Duration::from_millis(100)).expect("a due frame");
-        assert_eq!(f.pts, Duration::from_millis(99), "must catch up to the latest due frame");
+        assert_eq!(
+            f.pts,
+            Duration::from_millis(99),
+            "must catch up to the latest due frame"
+        );
         // The dropped frames (0,33,66) are gone; the displayed frame (99) stays at
         // the front and the future one (132) remains buffered → 2 left.
         assert_eq!(sched.len(), 2);

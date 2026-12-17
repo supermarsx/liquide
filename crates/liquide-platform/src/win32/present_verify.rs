@@ -171,11 +171,7 @@ pub fn compare_frames(source: &[u8], readback: &[u8], width: u32, height: u32) -
                 if first_mismatched_rows.len() < 16 {
                     first_mismatched_rows.push(row as u32);
                 }
-                mismatched_bytes += s
-                    .iter()
-                    .zip(r.iter())
-                    .filter(|(a, b)| a != b)
-                    .count() as u64;
+                mismatched_bytes += s.iter().zip(r.iter()).filter(|(a, b)| a != b).count() as u64;
             }
             _ => {
                 // A row that is missing entirely (buffer too short) counts as a
@@ -358,7 +354,9 @@ impl PartialPresentCheck {
     /// gone, and the new cursor is present.
     #[must_use]
     pub fn is_clean(&self) -> bool {
-        self.comparison.is_complete() && self.old_region_residue == 0 && self.new_region_occupancy > 0
+        self.comparison.is_complete()
+            && self.old_region_residue == 0
+            && self.new_region_occupancy > 0
     }
 }
 
@@ -520,7 +518,7 @@ pub mod live {
     //! Requires a live Windows session. The RDP-specific behaviour
     //! ([`is_remote_session`]) only reports `true` under an actual RDP session.
 
-    use super::{compare_frames, FrameComparison, BYTES_PER_PIXEL};
+    use super::{BYTES_PER_PIXEL, FrameComparison, compare_frames};
     use crate::win32::ffi;
     use std::ffi::c_void;
     use std::ptr;
@@ -727,7 +725,11 @@ pub mod live {
     /// and complete; the truly-remote (RDP compositor sampling) behaviour still
     /// requires a real RDP window, exercised by the `present-verify` bin.
     #[must_use]
-    pub fn present_roundtrip_offscreen(source: &[u8], width: u32, height: u32) -> Option<RoundTrip> {
+    pub fn present_roundtrip_offscreen(
+        source: &[u8],
+        width: u32,
+        height: u32,
+    ) -> Option<RoundTrip> {
         unsafe {
             // A screen-compatible DC to base the destination surface on.
             let screen_dc = ffi::GetDC(ptr::null_mut());
@@ -773,7 +775,15 @@ pub mod live {
             }
             let ok = unsafe {
                 ffi::BitBlt(
-                    target_dc, 0, 0, width as i32, height as i32, back.mem_dc, 0, 0, ffi::SRCCOPY,
+                    target_dc,
+                    0,
+                    0,
+                    width as i32,
+                    height as i32,
+                    back.mem_dc,
+                    0,
+                    0,
+                    ffi::SRCCOPY,
                 )
             };
             if ok == ffi::FALSE {
@@ -802,7 +812,10 @@ pub mod live {
         // The last frame is the authoritative expected result.
         let last = frames[frames.len() - 1];
         let comparison = compare_frames(last, &readback, width, height);
-        Some(RoundTrip { readback, comparison })
+        Some(RoundTrip {
+            readback,
+            comparison,
+        })
     }
 
     /// Self-contained (no window) partial-damage round-trip: present `frames` in
@@ -952,7 +965,12 @@ pub mod live {
 
         /// Present `source` to this window via the off-screen-DIB + atomic BitBlt
         /// path, then read back the ACTUAL presented window pixels and compare.
-        pub fn present_and_readback(&self, source: &[u8], width: u32, height: u32) -> Option<RoundTrip> {
+        pub fn present_and_readback(
+            &self,
+            source: &[u8],
+            width: u32,
+            height: u32,
+        ) -> Option<RoundTrip> {
             unsafe {
                 let dc = ffi::GetDC(self.hwnd);
                 if dc.is_null() {
@@ -1122,7 +1140,10 @@ mod tests {
     fn test_patterns_are_distinct_per_frame() {
         let a = make_test_pattern(32, 32, 0);
         let b = make_test_pattern(32, 32, 1);
-        assert_ne!(a, b, "consecutive frames must differ so staleness is visible");
+        assert_ne!(
+            a, b,
+            "consecutive frames must differ so staleness is visible"
+        );
     }
 
     #[test]
@@ -1168,16 +1189,43 @@ mod tests {
         // Frame B (cursor moved P1 -> P2, P1 cleared) presented over Frame A.
         let w = 64;
         let h = 48;
-        let p1 = PixelRect { x: 4, y: 4, w: 8, h: 8 };
-        let p2 = PixelRect { x: 40, y: 30, w: 8, h: 8 };
-        let background = make_frame_with_cursor(w, h, BG, PixelRect { x: 0, y: 0, w: 0, h: 0 }, CURSOR);
+        let p1 = PixelRect {
+            x: 4,
+            y: 4,
+            w: 8,
+            h: 8,
+        };
+        let p2 = PixelRect {
+            x: 40,
+            y: 30,
+            w: 8,
+            h: 8,
+        };
+        let background = make_frame_with_cursor(
+            w,
+            h,
+            BG,
+            PixelRect {
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0,
+            },
+            CURSOR,
+        );
         let frame_b = make_frame_with_cursor(w, h, BG, p2, CURSOR);
 
         // A correct atomic present makes the visible surface == frame_b exactly.
         let readback = frame_b.clone();
         let check = evaluate_partial_present(&readback, &frame_b, &background, w, h, p1, p2);
-        assert!(check.comparison.is_complete(), "read-back must equal expected frame");
-        assert_eq!(check.old_region_residue, 0, "old cursor region must be clean (no smear)");
+        assert!(
+            check.comparison.is_complete(),
+            "read-back must equal expected frame"
+        );
+        assert_eq!(
+            check.old_region_residue, 0,
+            "old cursor region must be clean (no smear)"
+        );
         assert!(check.new_region_occupancy > 0, "new cursor must be present");
         assert!(check.is_clean());
     }
@@ -1189,9 +1237,30 @@ mod tests {
         // surface keeps the cursor at BOTH P1 and P2.
         let w = 64;
         let h = 48;
-        let p1 = PixelRect { x: 4, y: 4, w: 8, h: 8 };
-        let p2 = PixelRect { x: 40, y: 30, w: 8, h: 8 };
-        let background = make_frame_with_cursor(w, h, BG, PixelRect { x: 0, y: 0, w: 0, h: 0 }, CURSOR);
+        let p1 = PixelRect {
+            x: 4,
+            y: 4,
+            w: 8,
+            h: 8,
+        };
+        let p2 = PixelRect {
+            x: 40,
+            y: 30,
+            w: 8,
+            h: 8,
+        };
+        let background = make_frame_with_cursor(
+            w,
+            h,
+            BG,
+            PixelRect {
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0,
+            },
+            CURSOR,
+        );
         let frame_b = make_frame_with_cursor(w, h, BG, p2, CURSOR);
 
         // Smeared read-back: start from the correct frame_b but stamp the stale
@@ -1204,16 +1273,36 @@ mod tests {
             }
         }
         let check = evaluate_partial_present(&smeared, &frame_b, &background, w, h, p1, p2);
-        assert!(!check.comparison.is_complete(), "smear must break full-frame equality");
-        assert!(check.old_region_residue > 0, "smear must show as old-region residue");
-        assert!(!check.is_clean(), "smeared present must NOT be reported clean");
+        assert!(
+            !check.comparison.is_complete(),
+            "smear must break full-frame equality"
+        );
+        assert!(
+            check.old_region_residue > 0,
+            "smear must show as old-region residue"
+        );
+        assert!(
+            !check.is_clean(),
+            "smeared present must NOT be reported clean"
+        );
     }
 
     #[test]
     fn changed_pixels_in_region_counts_only_region() {
         let w = 16;
         let h = 16;
-        let a = make_frame_with_cursor(w, h, BG, PixelRect { x: 0, y: 0, w: 0, h: 0 }, CURSOR);
+        let a = make_frame_with_cursor(
+            w,
+            h,
+            BG,
+            PixelRect {
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0,
+            },
+            CURSOR,
+        );
         let mut b = a.clone();
         // Change exactly a 3x2 block at (5,6).
         for y in 6..8 {
@@ -1223,10 +1312,32 @@ mod tests {
             }
         }
         // Counting INSIDE the changed block sees all 6 px.
-        let inside = changed_pixels_in_region(&a, &b, w, h, PixelRect { x: 5, y: 6, w: 3, h: 2 });
+        let inside = changed_pixels_in_region(
+            &a,
+            &b,
+            w,
+            h,
+            PixelRect {
+                x: 5,
+                y: 6,
+                w: 3,
+                h: 2,
+            },
+        );
         assert_eq!(inside, 6);
         // Counting a disjoint region sees nothing.
-        let outside = changed_pixels_in_region(&a, &b, w, h, PixelRect { x: 0, y: 0, w: 4, h: 4 });
+        let outside = changed_pixels_in_region(
+            &a,
+            &b,
+            w,
+            h,
+            PixelRect {
+                x: 0,
+                y: 0,
+                w: 4,
+                h: 4,
+            },
+        );
         assert_eq!(outside, 0);
     }
 
@@ -1234,7 +1345,12 @@ mod tests {
     fn make_frame_with_cursor_places_block_only_at_position() {
         let w = 32;
         let h = 32;
-        let pos = PixelRect { x: 10, y: 12, w: 4, h: 4 };
+        let pos = PixelRect {
+            x: 10,
+            y: 12,
+            w: 4,
+            h: 4,
+        };
         let frame = make_frame_with_cursor(w, h, BG, pos, CURSOR);
         // Inside the block == cursor color.
         let inside = ((12usize) * (w as usize) + 10) * BYTES_PER_PIXEL;

@@ -125,8 +125,7 @@ pub(crate) fn render_wasm_app(module: &WasmModuleSource) -> AppWidgetModel {
 
     #[cfg(feature = "wasm-apps")]
     let result: liquide_wasm_host::Result<AppWidgetModel> = (|| {
-        let bytes = wasm_module_bytes(module)
-            .map_err(liquide_wasm_host::WasmHostError::Load)?;
+        let bytes = wasm_module_bytes(module).map_err(liquide_wasm_host::WasmHostError::Load)?;
         let mut host = liquide_wasm_host::WasmHost::from_bytes_default(&bytes)?;
         host.render()
     })();
@@ -299,7 +298,11 @@ pub(crate) fn apply_map_action(
         }
         _ => {}
     }
-    (state.viewport.center.lat, state.viewport.center.lon, state.viewport.zoom)
+    (
+        state.viewport.center.lat,
+        state.viewport.center.lon,
+        state.viewport.zoom,
+    )
 }
 
 /// Parse a `"a,b"` pair of `f64`s; `None` if malformed.
@@ -479,7 +482,9 @@ pub(crate) fn behavior_for(widget: &AppWidget) -> Option<Box<dyn WidgetBehavior>
         AppWidget::Progress { value } => Box::new(Progress::fraction(*value as f32)),
 
         // ── buttons ─────────────────────────────────────────────────────
-        AppWidget::Button { label, kind, icon, .. } => {
+        AppWidget::Button {
+            label, kind, icon, ..
+        } => {
             // The button's `action` IS its key/id — translate_action keys on the
             // emitting widget id, so the action name carried by the widget can be
             // a fixed verb ("click").
@@ -558,9 +563,7 @@ pub(crate) fn behavior_for(widget: &AppWidget) -> Option<Box<dyn WidgetBehavior>
         } => {
             // The list stores (value, label); the app uses indices as the value,
             // so value == label == item text and selection is by index.
-            let pairs = items
-                .iter()
-                .map(|item| (item.clone(), item.clone()));
+            let pairs = items.iter().map(|item| (item.clone(), item.clone()));
             let mut list = List::new(pairs);
             // Forward the model's optional per-item icon names so the widget can
             // emit a `data-icon` leaf per iconed row (the Files places sidebar
@@ -687,7 +690,7 @@ fn structure_into(widget: &AppWidget, out: &mut String) {
         AppWidget::Tabs { tabs, selected } => {
             // The selected tab determines which panel is mounted, so it is part
             // of the structure (changing tabs remounts the panel).
-            out.push_str(&format!("Tabs[{selected}](" ));
+            out.push_str(&format!("Tabs[{selected}]("));
             if let Some(tab) = tabs.get(*selected as usize) {
                 for c in &tab.children {
                     structure_into(c, out);
@@ -719,9 +722,7 @@ fn structure_into(widget: &AppWidget, out: &mut String) {
             out.push_str(&format!("Sg[{key}:{}];", options.len()))
         }
         AppWidget::TextInput { key, .. } => out.push_str(&format!("Ti[{key}];")),
-        AppWidget::TextArea { key, gutter, .. } => {
-            out.push_str(&format!("Tx[{key}:{gutter}];"))
-        }
+        AppWidget::TextArea { key, gutter, .. } => out.push_str(&format!("Tx[{key}:{gutter}];")),
         AppWidget::Checkbox { key, .. } => out.push_str(&format!("Cb[{key}];")),
         AppWidget::Switch { key, .. } => out.push_str(&format!("Sw[{key}];")),
         AppWidget::RadioGroup { key, options, .. } => {
@@ -751,9 +752,7 @@ fn structure_into(widget: &AppWidget, out: &mut String) {
             key, columns, rows, ..
         } => out.push_str(&format!("Ta[{key}:{}x{}];", columns.len(), rows.len())),
         AppWidget::Tree { key, nodes } => out.push_str(&format!("Tr[{key}:{}];", nodes.len())),
-        AppWidget::Pagination { key, pages, .. } => {
-            out.push_str(&format!("Pg[{key}:{pages}];"))
-        }
+        AppWidget::Pagination { key, pages, .. } => out.push_str(&format!("Pg[{key}:{pages}];")),
         // Embedded runtimes: a change to the module/source is a STRUCTURAL change
         // (the emitted sub-model is re-rendered + remounted), so fold the module
         // identity into the signature. We do NOT recurse the (host-rendered)
@@ -787,10 +786,7 @@ fn structure_into(widget: &AppWidget, out: &mut String) {
             center_lon,
             zoom,
         } => {
-            out.push_str(&format!(
-                "Mp[{:.5}:{:.5}:{zoom}];",
-                center_lat, center_lon
-            ));
+            out.push_str(&format!("Mp[{:.5}:{:.5}:{zoom}];", center_lat, center_lon));
         }
     }
 }
@@ -836,7 +832,15 @@ pub(crate) fn mount_model_into(
 ) -> Vec<String> {
     let mut mounted = Vec::new();
     for widget in &model.root {
-        mount_widget(widget, window_id, parent, host, doc, dispatcher, &mut mounted);
+        mount_widget(
+            widget,
+            window_id,
+            parent,
+            host,
+            doc,
+            dispatcher,
+            &mut mounted,
+        );
     }
     mounted
 }
@@ -1042,33 +1046,33 @@ fn mount_widget(
                     None,
                     children.iter().collect(),
                 ),
-            AppWidget::Tabs { tabs, selected } => {
-                // Flatten to the selected tab's children (a structural tab strip
-                // would need its own behavior; the selected panel is what paints).
-                let sel = *selected as usize;
-                let panel = doc.create_element("lq-tabs");
-                doc.append_child(parent, panel);
-                if let Some(tab) = tabs.get(sel) {
-                    for child in &tab.children {
-                        mount_widget(child, window_id, panel, host, doc, dispatcher, mounted);
-                    }
-                }
-                return;
-            }
-            AppWidget::Accordion { sections } => {
-                let acc = doc.create_element("lq-accordion");
-                doc.append_child(parent, acc);
-                for section in sections {
-                    if section.expanded {
-                        for child in &section.children {
-                            mount_widget(child, window_id, acc, host, doc, dispatcher, mounted);
+                AppWidget::Tabs { tabs, selected } => {
+                    // Flatten to the selected tab's children (a structural tab strip
+                    // would need its own behavior; the selected panel is what paints).
+                    let sel = *selected as usize;
+                    let panel = doc.create_element("lq-tabs");
+                    doc.append_child(parent, panel);
+                    if let Some(tab) = tabs.get(sel) {
+                        for child in &tab.children {
+                            mount_widget(child, window_id, panel, host, doc, dispatcher, mounted);
                         }
                     }
+                    return;
                 }
-                return;
-            }
-            _ => unreachable!("is_container guard"),
-        };
+                AppWidget::Accordion { sections } => {
+                    let acc = doc.create_element("lq-accordion");
+                    doc.append_child(parent, acc);
+                    for section in sections {
+                        if section.expanded {
+                            for child in &section.children {
+                                mount_widget(child, window_id, acc, host, doc, dispatcher, mounted);
+                            }
+                        }
+                    }
+                    return;
+                }
+                _ => unreachable!("is_container guard"),
+            };
 
         let wrapper = doc.create_element(tag);
         if let Some(c) = class {
@@ -1224,41 +1228,51 @@ mod tests {
 
     #[test]
     fn behavior_for_maps_each_interactive_family() {
-        assert!(behavior_for(&AppWidget::Button {
-            id: "b".into(),
-            label: "Save".into(),
-            kind: ButtonKind::Primary,
-            icon: None,
-        })
-        .is_some());
-        assert!(behavior_for(&AppWidget::Checkbox {
-            key: "c".into(),
-            checked: true,
-        })
-        .is_some());
-        assert!(behavior_for(&AppWidget::Slider {
-            key: "s".into(),
-            min: 0.0,
-            max: 1.0,
-            step: 0.1,
-            value: 0.5,
-        })
-        .is_some());
-        assert!(behavior_for(&AppWidget::Dropdown {
-            key: "d".into(),
-            options: vec![WidgetOption::new("a"), WidgetOption::new("b")],
-            selected: Some("b".into()),
-        })
-        .is_some());
-        assert!(behavior_for(&AppWidget::Table {
-            key: "t".into(),
-            columns: vec![TableColumn::new("PID")],
-            rows: vec![vec!["1".into()]],
-            sort: None,
-            selection_mode: SelectionMode::Single,
-            selected: vec![],
-        })
-        .is_some());
+        assert!(
+            behavior_for(&AppWidget::Button {
+                id: "b".into(),
+                label: "Save".into(),
+                kind: ButtonKind::Primary,
+                icon: None,
+            })
+            .is_some()
+        );
+        assert!(
+            behavior_for(&AppWidget::Checkbox {
+                key: "c".into(),
+                checked: true,
+            })
+            .is_some()
+        );
+        assert!(
+            behavior_for(&AppWidget::Slider {
+                key: "s".into(),
+                min: 0.0,
+                max: 1.0,
+                step: 0.1,
+                value: 0.5,
+            })
+            .is_some()
+        );
+        assert!(
+            behavior_for(&AppWidget::Dropdown {
+                key: "d".into(),
+                options: vec![WidgetOption::new("a"), WidgetOption::new("b")],
+                selected: Some("b".into()),
+            })
+            .is_some()
+        );
+        assert!(
+            behavior_for(&AppWidget::Table {
+                key: "t".into(),
+                columns: vec![TableColumn::new("PID")],
+                rows: vec![vec!["1".into()]],
+                sort: None,
+                selection_mode: SelectionMode::Single,
+                selected: vec![],
+            })
+            .is_some()
+        );
         // Containers are NOT behaviors.
         assert!(behavior_for(&AppWidget::Panel { children: vec![] }).is_none());
     }
@@ -1582,7 +1596,10 @@ mod tests {
         );
         // The placeholder Label mounted as its own keyed host entry (so it is a
         // real widget in the pipeline, not a dangling element).
-        assert!(!mounted.is_empty(), "placeholder Label must mount as a widget");
+        assert!(
+            !mounted.is_empty(),
+            "placeholder Label must mount as a widget"
+        );
         // The unavailable message reached the DOM text.
         let text = collect_text(&doc, root);
         assert!(
@@ -1615,7 +1632,9 @@ mod tests {
     fn group_box_wrapper_tag_matches_the_styled_css_name() {
         let model = AppWidgetModel::with_root(vec![AppWidget::GroupBox {
             label: "Section".into(),
-            children: vec![AppWidget::Label { text: "body".into() }],
+            children: vec![AppWidget::Label {
+                text: "body".into(),
+            }],
         }]);
         let mut doc = Document::new();
         let root = doc.root();
@@ -1740,15 +1759,21 @@ mod tests {
         let sig = |w: AppWidget| model_structure(&AppWidgetModel::with_root(vec![w]));
 
         let a = sig(AppWidget::WasmApp {
-            module: WasmModuleSource::Path { path: "a.wasm".into() },
+            module: WasmModuleSource::Path {
+                path: "a.wasm".into(),
+            },
         });
         let b = sig(AppWidget::WasmApp {
-            module: WasmModuleSource::Path { path: "b.wasm".into() },
+            module: WasmModuleSource::Path {
+                path: "b.wasm".into(),
+            },
         });
         assert_ne!(a, b, "different wasm modules must remount");
 
         let a2 = sig(AppWidget::WasmApp {
-            module: WasmModuleSource::Path { path: "a.wasm".into() },
+            module: WasmModuleSource::Path {
+                path: "a.wasm".into(),
+            },
         });
         assert_eq!(a, a2, "identical wasm modules must NOT remount");
 
@@ -1815,7 +1840,10 @@ mod tests {
             "default build must NOT mount a video surface"
         );
         // The placeholder wrapper + Label mounted instead.
-        assert!(has_tag(&doc, root, "lq-app-embed"), "placeholder wrapper present");
+        assert!(
+            has_tag(&doc, root, "lq-app-embed"),
+            "placeholder wrapper present"
+        );
         assert!(!mounted.is_empty(), "placeholder Label mounts as a widget");
         let text = collect_text(&doc, root);
         assert!(
@@ -1898,14 +1926,20 @@ mod tests {
         let mut dispatcher = EventDispatcher::new();
 
         let _ = mount_model_into(&model, 9, root, &mut host, &mut doc, &mut dispatcher);
-        assert!(has_tag(&doc, root, "lq-video"), "surface element must mount");
+        assert!(
+            has_tag(&doc, root, "lq-video"),
+            "surface element must mount"
+        );
         // The surface carries the stable image id.
         let expect_id = video_image_id(9, src).to_string();
         let mut found = false;
         let mut stack = vec![root];
         while let Some(n) = stack.pop() {
             if doc.tag_name(n).as_deref() == Some("lq-video") {
-                assert_eq!(doc.get_attribute(n, "data-video-id").as_deref(), Some(expect_id.as_str()));
+                assert_eq!(
+                    doc.get_attribute(n, "data-video-id").as_deref(),
+                    Some(expect_id.as_str())
+                );
                 assert_eq!(doc.get_attribute(n, "data-video-src").as_deref(), Some(src));
                 found = true;
             }
@@ -1922,10 +1956,7 @@ mod tests {
         // panic and must surface the placeholder (the Null host reports
         // Unavailable for both apply_action and render).
         let action = AppWidgetAction::new("inner", "click", "");
-        let wasm = apply_action_to_wasm_app(
-            &WasmModuleSource::Bytes { bytes: vec![0] },
-            &action,
-        );
+        let wasm = apply_action_to_wasm_app(&WasmModuleSource::Bytes { bytes: vec![0] }, &action);
         assert!(is_placeholder_model(&wasm));
 
         let script = apply_action_to_script_app("x", ScriptLang::TypeScript, &action);
@@ -2102,8 +2133,12 @@ mod tests {
             s
         };
         // Drag content left → centre moves east (lon increases).
-        let (lat1, lon1, z1) =
-            apply_map_action(lat0, lon0, z0, &AppWidgetAction::new("map", "pan", "-256,0"));
+        let (lat1, lon1, z1) = apply_map_action(
+            lat0,
+            lon0,
+            z0,
+            &AppWidgetAction::new("map", "pan", "-256,0"),
+        );
         assert_eq!(z1, z0, "pan does not change zoom");
         assert!(lon1 > lon0, "dragging left pans east: {lon0} -> {lon1}");
         assert!((lat1 - lat0).abs() < 1e-6, "horizontal pan keeps lat");
@@ -2119,13 +2154,15 @@ mod tests {
             );
             s
         };
-        assert_ne!(sig_before, sig_after, "a pan must change the remount signature");
+        assert_ne!(
+            sig_before, sig_after,
+            "a pan must change the remount signature"
+        );
     }
 
     #[test]
     fn map_zoom_action_changes_the_zoom_level() {
-        let (_, _, z_in) =
-            apply_map_action(0.0, 0.0, 4, &AppWidgetAction::new("map", "zoom", "1"));
+        let (_, _, z_in) = apply_map_action(0.0, 0.0, 4, &AppWidgetAction::new("map", "zoom", "1"));
         assert_eq!(z_in, 5, "zoom +1");
         let (_, _, z_out) =
             apply_map_action(0.0, 0.0, 4, &AppWidgetAction::new("map", "zoom", "-1"));

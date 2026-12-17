@@ -277,7 +277,10 @@ fn enumerate_connector(fd: i32, connector_id: u32) -> Result<Option<ConnectorInf
 }
 
 #[cfg(target_os = "linux")]
-fn query_connector(fd: i32, connector_id: u32) -> Result<Option<(DrmModeGetConnector, Vec<RawDrmModeInfo>, Vec<u32>)>> {
+fn query_connector(
+    fd: i32,
+    connector_id: u32,
+) -> Result<Option<(DrmModeGetConnector, Vec<RawDrmModeInfo>, Vec<u32>)>> {
     for _ in 0..ENUMERATION_RETRY_LIMIT {
         let mut request = DrmModeGetConnector {
             connector_id,
@@ -323,18 +326,24 @@ pub(crate) fn virtual_mode(
     device: &DrmDevice,
     connector: ConnectorId,
 ) -> Result<(RawDrmModeInfo, Vec<u32>)> {
-    let (request, modes, encoders) = query_connector(device.fd(), connector.0)?
-        .ok_or(crate::DrmError::NoConnectedOutput)?;
-    if request.connection != DRM_MODE_CONNECTED || request.connector_type != DRM_MODE_CONNECTOR_VIRTUAL {
+    let (request, modes, encoders) =
+        query_connector(device.fd(), connector.0)?.ok_or(crate::DrmError::NoConnectedOutput)?;
+    if request.connection != DRM_MODE_CONNECTED
+        || request.connector_type != DRM_MODE_CONNECTOR_VIRTUAL
+    {
         return Err(crate::DrmError::NoConnectedOutput);
     }
-    let usable: Vec<_> = modes.iter()
+    let usable: Vec<_> = modes
+        .iter()
         .filter_map(|raw| mode::from_raw_mode_info(raw).map(|converted| (*raw, converted)))
         .collect();
     let normalized: Vec<_> = usable.iter().map(|(_, mode)| mode.clone()).collect();
     let selected = mode::launchable_mode(&normalized).ok_or(crate::DrmError::NoConnectedOutput)?;
-    let raw = usable.iter().find(|(_, mode)| mode == selected)
-        .map(|(raw, _)| *raw).ok_or(crate::DrmError::NoConnectedOutput)?;
+    let raw = usable
+        .iter()
+        .find(|(_, mode)| mode == selected)
+        .map(|(raw, _)| *raw)
+        .ok_or(crate::DrmError::NoConnectedOutput)?;
     Ok((raw, encoders))
 }
 

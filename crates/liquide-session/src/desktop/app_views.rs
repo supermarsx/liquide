@@ -49,9 +49,8 @@ pub(super) fn build_app_view(app_id: &str) -> Option<Box<dyn AppView>> {
             Some(Box::new(rt))
         }
         "com.liquide.files" | liquide_apps_files::FILES_APP_ID => {
-            let rt = liquide_apps_files::FilesRuntime::new(
-                liquide_apps_files::FilesConfig::default(),
-            );
+            let rt =
+                liquide_apps_files::FilesRuntime::new(liquide_apps_files::FilesConfig::default());
             Some(Box::new(rt))
         }
         "com.liquide.settings" | liquide_apps_settings::SETTINGS_APP_ID => {
@@ -139,10 +138,12 @@ mod tests {
 
         fn contains_pid(widget: &AppWidget, pid: &str) -> bool {
             match widget {
-                AppWidget::Table { rows, .. } => rows.iter().any(|row| row.get(1).is_some_and(|p| p == pid)),
-                AppWidget::Tabs { tabs, .. } => tabs.iter().any(|tab| {
-                    tab.children.iter().any(|widget| contains_pid(widget, pid))
-                }),
+                AppWidget::Table { rows, .. } => {
+                    rows.iter().any(|row| row.get(1).is_some_and(|p| p == pid))
+                }
+                AppWidget::Tabs { tabs, .. } => tabs
+                    .iter()
+                    .any(|tab| tab.children.iter().any(|widget| contains_pid(widget, pid))),
                 _ => false,
             }
         }
@@ -154,9 +155,11 @@ mod tests {
         let pid = std::process::id().to_string();
         let deadline = Instant::now() + Duration::from_secs(8);
         while Instant::now() < deadline {
-            if view.tick() && view.widget_model().is_some_and(|model| {
-                model.root.iter().any(|widget| contains_pid(widget, &pid))
-            }) {
+            if view.tick()
+                && view
+                    .widget_model()
+                    .is_some_and(|model| model.root.iter().any(|widget| contains_pid(widget, &pid)))
+            {
                 return;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -208,7 +211,11 @@ mod tests {
         let mut view = build_app_view("com.liquide.terminal").expect("terminal view");
         // A real terminal grid has many rows (placeholder was a single label).
         let model = view.content_view(80, 24);
-        assert!(model.rows.len() >= 2, "expected grid, got {}", model.rows.len());
+        assert!(
+            model.rows.len() >= 2,
+            "expected grid, got {}",
+            model.rows.len()
+        );
         // Typing routes into the model without error.
         let _ = view.handle_text("echo hi");
     }

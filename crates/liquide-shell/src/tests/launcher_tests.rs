@@ -111,7 +111,10 @@ fn remove_app_also_removes_from_favorites() {
 fn fuzzy_score_exact_match() {
     // Exact is a single fixed value at the top of the scale.
     let score = Launcher::fuzzy_score("terminal", "terminal");
-    assert!((score - 1.0).abs() < 0.001, "exact must be 1.0, got {score}");
+    assert!(
+        (score - 1.0).abs() < 0.001,
+        "exact must be 1.0, got {score}"
+    );
 }
 
 #[test]

@@ -2,7 +2,7 @@
 #![cfg(test)]
 
 use crate::behavior::KeyInput;
-use crate::color_picker::{ColorPicker, CHANGED_ACTION};
+use crate::color_picker::{CHANGED_ACTION, ColorPicker};
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
@@ -46,12 +46,18 @@ fn button_opens_grid() {
     let root = g.host.root_of("cp").unwrap();
     {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        assert!(q.box_of_part(root, "swatch-0").is_none(), "closed: no swatches");
+        assert!(
+            q.box_of_part(root, "swatch-0").is_none(),
+            "closed: no swatches"
+        );
     }
     open(&mut g, "cp");
     assert!(as_cp(&g, "cp").is_open());
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    assert!(q.box_of_part(root, "swatch-0").is_some(), "open: swatches exist");
+    assert!(
+        q.box_of_part(root, "swatch-0").is_some(),
+        "open: swatches exist"
+    );
 }
 
 /// Clicking a swatch selects that colour + closes; emits Changed(#RRGGBB).
@@ -97,11 +103,19 @@ fn swatch_hit_comes_from_layout_not_constant() {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "swatch-7").expect("swatch-7 box")
     };
-    assert!(s7.width >= 44.0, "precondition: big swatch (got {})", s7.width);
+    assert!(
+        s7.width >= 44.0,
+        "precondition: big swatch (got {})",
+        s7.width
+    );
     g.left_click(s7.x + s7.width / 2.0, s7.y + s7.height / 2.0);
     let a = g.process();
     // swatch-7 = pink (236,72,153) = #EC4899.
-    assert_eq!(a[0].payload.as_deref(), Some("#EC4899"), "click in swatch-7's REAL box -> 7");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("#EC4899"),
+        "click in swatch-7's REAL box -> 7"
+    );
 }
 
 /// Keyboard: arrows move the focused swatch across the grid, Enter selects.
@@ -248,7 +262,10 @@ fn preview_fill_paints_selected_color() {
         empty != filled,
         "the preview must fill with the selected colour (empty={empty:?}, filled={filled:?})"
     );
-    assert!(filled.b > filled.r, "preview reads blue-dominant (got {filled:?})");
+    assert!(
+        filled.b > filled.r,
+        "preview reads blue-dominant (got {filled:?})"
+    );
 }
 
 /// Opening restyles pixels (the swatch grid appears).
@@ -266,5 +283,8 @@ fn open_changes_pixels() {
     let before = Gallery::pixel(&g.rasterize(), sx, sy);
     open(&mut g, "cp");
     let after = Gallery::pixel(&g.rasterize(), sx, sy);
-    assert!(before != after, "the open swatch grid must restyle pixels below the button");
+    assert!(
+        before != after,
+        "the open swatch grid must restyle pixels below the button"
+    );
 }

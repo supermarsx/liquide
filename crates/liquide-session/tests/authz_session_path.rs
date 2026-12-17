@@ -150,7 +150,12 @@ fn gated_power_op_enforced_and_audited_via_session_plane() {
             "granted suspend must actually reach the wrapped backend"
         );
         // Ungated op via backend_mut still works.
-        assert!(gated.backend_mut().set_display_power(DisplayPower::Off).is_ok());
+        assert!(
+            gated
+                .backend_mut()
+                .set_display_power(DisplayPower::Off)
+                .is_ok()
+        );
     }
 
     // Enforce a DENY via the session plane directly: an unknown catalog key

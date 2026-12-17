@@ -124,10 +124,13 @@ impl WidgetBehavior for Sparkline {
         // full-height child (the proven box-relative, data-driven mechanism).
         let mut plot = TemplateNode::el("lq-sparkline-plot")
             .attr("data-part", "plot")
-            .attr("data-mode", match self.mode {
-                SparkMode::Line => "line",
-                SparkMode::Bar => "bar",
-            });
+            .attr(
+                "data-mode",
+                match self.mode {
+                    SparkMode::Line => "line",
+                    SparkMode::Bar => "bar",
+                },
+            );
 
         for i in 0..n {
             let frac = self.fraction_at(i);
@@ -162,10 +165,13 @@ impl WidgetBehavior for Sparkline {
 
         TemplateNode::el("lq-sparkline")
             .attr("role", "img")
-            .attr("data-mode", match self.mode {
-                SparkMode::Line => "line",
-                SparkMode::Bar => "bar",
-            })
+            .attr(
+                "data-mode",
+                match self.mode {
+                    SparkMode::Line => "line",
+                    SparkMode::Bar => "bar",
+                },
+            )
             .attr("data-count", &n.to_string())
             .child(plot)
     }

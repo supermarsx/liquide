@@ -161,7 +161,8 @@ impl TaskManagerRuntime {
                     "Read only: native process controls are not available yet."
                 } else {
                     "Live process sampling is unavailable."
-                }.into(),
+                }
+                .into(),
             });
         } else if self.selected_pid().is_some() {
             processes_body.push(AppWidget::Button {
@@ -299,7 +300,10 @@ mod tests {
         assert_eq!(rt.filter_query(), "note");
         let view = rt.content_view(80, 24);
         let joined: String = view.rows.iter().map(|r| r.text.as_str()).collect();
-        assert!(joined.contains("Filter: note"), "filter row missing: {joined:?}");
+        assert!(
+            joined.contains("Filter: note"),
+            "filter row missing: {joined:?}"
+        );
     }
 
     #[test]
@@ -536,7 +540,11 @@ mod tests {
             // name desc: [charlie, bravo, alpha] -> bravo at index 1, still selected.
             AppWidget::Table { selected, rows, .. } => {
                 assert_eq!(rows[1][0], "bravo");
-                assert_eq!(selected, &vec![1u32], "selection tracks the PID across re-sort");
+                assert_eq!(
+                    selected,
+                    &vec![1u32],
+                    "selection tracks the PID across re-sort"
+                );
             }
             other => panic!("expected table, got {other:?}"),
         }
@@ -613,6 +621,9 @@ mod tests {
         let before = rt.widget_model().expect("model");
         assert!(!rt.apply_action(&AppWidgetAction::new("nope", "click", "")));
         let after = rt.widget_model().expect("model");
-        assert_eq!(before, after, "unknown widget action leaves the model unchanged");
+        assert_eq!(
+            before, after,
+            "unknown widget action leaves the model unchanged"
+        );
     }
 }

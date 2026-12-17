@@ -195,10 +195,11 @@ mod tests {
         let mut b = ReferenceBox::new("ping");
         let node = b.render();
         assert_eq!(node.tag, "lq-box");
-        assert!(node
-            .attrs
-            .iter()
-            .any(|(k, v)| k == "data-action" && v == "ping"));
+        assert!(
+            node.attrs
+                .iter()
+                .any(|(k, v)| k == "data-action" && v == "ping")
+        );
         assert!(!node.pseudo_states.contains(PseudoStateFlags::HOVER));
 
         b.hovered = true;

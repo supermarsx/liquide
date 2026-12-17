@@ -249,7 +249,7 @@ mod transfer_tests;
 // ── Public API surface ────────────────────────────────────────────────────
 
 pub use behavior::{KeyInput, WidgetBehavior, WidgetId, WidgetKind, WidgetOutcome};
-pub use focus::{FocusRing, FOCUSABLE_ATTR};
+pub use focus::{FOCUSABLE_ATTR, FocusRing};
 pub use host::{WidgetAction, WidgetHost};
 pub use layout_query::LayoutQuery;
 pub use reference::ReferenceBox;
@@ -299,7 +299,7 @@ pub use donut_chart::{DonutChart, Segment};
 pub use gauge::Gauge;
 pub use heatmap::Heatmap;
 pub use line_chart::LineChart;
-pub use sparkline::{Sparkline, SparkMode};
+pub use sparkline::{SparkMode, Sparkline};
 
 // Group COMPOSITE widgets (composite INPUT controls).
 pub use masked_input::MaskedInput;

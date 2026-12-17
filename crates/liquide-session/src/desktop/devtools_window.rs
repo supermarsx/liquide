@@ -29,9 +29,9 @@
 
 use std::sync::Arc;
 
+use liquide_compositor::Renderer;
 use liquide_compositor::framebuffer::FrameBuffer;
 use liquide_compositor::geometry::Rect;
-use liquide_compositor::Renderer;
 use liquide_compositor::pixel::PixelFormat;
 use liquide_compositor::scene::{NodeProperties, SceneNode, SceneNodeKind};
 use liquide_devtools::DevToolsPanel;
@@ -129,7 +129,10 @@ impl DevToolsWindow {
 
         let fb = FrameBuffer::new(width, height, PixelFormat::Bgra8);
 
-        info!(handle = handle.0, width, height, "separate devtools window created");
+        info!(
+            handle = handle.0,
+            width, height, "separate devtools window created"
+        );
 
         Some(Self {
             handle,
@@ -271,7 +274,8 @@ impl DevToolsWindow {
         //    panel via a hit-test over this window's layout (the panel's clicks
         //    resolve against its own laid-out boxes, not the main DE's).
         let (nodes, output, _animating) =
-            self.pipeline.render_to_scene_with_output(&self.host_doc, 0, 0.0);
+            self.pipeline
+                .render_to_scene_with_output(&self.host_doc, 0, 0.0);
         self.hit_test = Some(HitTestEngine::new(
             Arc::clone(&output.layout),
             Arc::clone(&output.styles),
@@ -470,7 +474,8 @@ mod tests {
 
         // Modal background luma = the panel bg (the most common level in the box).
         let bg = {
-            let mut counts: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
+            let mut counts: std::collections::HashMap<u32, usize> =
+                std::collections::HashMap::new();
             for y in y0..(y0 + h) {
                 for x in x0..(x0 + w) {
                     let idx = ((y * window.width + x) * 4) as usize;
@@ -479,7 +484,11 @@ mod tests {
                     }
                 }
             }
-            counts.into_iter().max_by_key(|(_, c)| *c).map(|(l, _)| l).unwrap_or(0)
+            counts
+                .into_iter()
+                .max_by_key(|(_, c)| *c)
+                .map(|(l, _)| l)
+                .unwrap_or(0)
         };
 
         let ink = ink_count(&px, window.width, rect, bg, 16);
@@ -581,7 +590,10 @@ mod tests {
              y: top row ink y∈[{},{}], bottom row ink y∈[{},{}] — overlap means the \
              paint-time advance/positioning jumbles the rows (the reported \
              'overlapping text')",
-            band_top.0, band_top.1, band_bot.0, band_bot.1
+            band_top.0,
+            band_top.1,
+            band_bot.0,
+            band_bot.1
         );
     }
 

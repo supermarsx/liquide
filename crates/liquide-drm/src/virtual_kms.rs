@@ -197,7 +197,9 @@ impl VirtualKmsSession {
         stride: u32,
         pixels: &[u8],
     ) -> Result<(CrtcId, u64)> {
-        let cookie = self.buffers.queue_bgra(width, height, stride as usize, pixels)?;
+        let cookie = self
+            .buffers
+            .queue_bgra(width, height, stride as usize, pixels)?;
         Ok((self.restore.crtc, cookie))
     }
 

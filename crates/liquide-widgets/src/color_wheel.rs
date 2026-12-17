@@ -194,7 +194,9 @@ impl WidgetBehavior for ColorWheel {
         if self.disabled {
             return WidgetOutcome::Ignored;
         }
-        let ring = layout.box_of_part(root, "ring").or_else(|| layout.box_of(root));
+        let ring = layout
+            .box_of_part(root, "ring")
+            .or_else(|| layout.box_of(root));
         let area = layout.box_of_part(root, "area");
         match &event.kind {
             DomEventKind::MouseDown {
@@ -300,7 +302,10 @@ impl WidgetBehavior for ColorWheel {
             .attr("data-sat", &format!("{:.3}", self.sat))
             .attr("data-val", &format!("{:.3}", self.val))
             .attr("data-color", &self.hex())
-            .pseudo_if(PseudoStateFlags::ACTIVE, self.is_dragging() && !self.disabled)
+            .pseudo_if(
+                PseudoStateFlags::ACTIVE,
+                self.is_dragging() && !self.disabled,
+            )
             .pseudo_if(PseudoStateFlags::DISABLED, self.disabled)
             .child(
                 TemplateNode::el("lq-wheel-ring")

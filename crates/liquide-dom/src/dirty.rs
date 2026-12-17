@@ -465,7 +465,10 @@ mod tests {
         assert_eq!(classify_property("totally-made-up"), DirtyKind::Layout);
         assert_eq!(classify_property(""), DirtyKind::Layout);
         // Case / whitespace insensitive.
-        assert_eq!(classify_property("  Background-Color "), DirtyKind::PaintOnly);
+        assert_eq!(
+            classify_property("  Background-Color "),
+            DirtyKind::PaintOnly
+        );
     }
 
     #[test]
@@ -485,7 +488,10 @@ mod tests {
         let mut set = DirtySet::new();
         set.mark_style_for_property(7, "width");
         assert!(set.style.contains(&7));
-        assert!(set.layout.contains(&7), "geometry property must mark layout");
+        assert!(
+            set.layout.contains(&7),
+            "geometry property must mark layout"
+        );
         assert!(set.paint.contains(&7));
     }
 
@@ -502,6 +508,9 @@ mod tests {
 
         let mut g = DirtyFlags::clean();
         g.mark_style_dirty_for_property("width");
-        assert!(g.needs_layout(), "geometry property must set the LAYOUT flag");
+        assert!(
+            g.needs_layout(),
+            "geometry property must set the LAYOUT flag"
+        );
     }
 }

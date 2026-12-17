@@ -231,7 +231,10 @@ mod tests {
         };
         let png = encode_png(&frame);
         // PNG signature.
-        assert_eq!(&png[0..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        assert_eq!(
+            &png[0..8],
+            &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
+        );
         // IHDR chunk type appears right after the 8-byte sig + 4-byte length.
         assert_eq!(&png[12..16], b"IHDR");
         // Must contain IDAT and IEND.
@@ -317,7 +320,10 @@ mod tests {
         };
         write_png(&frame, &path).unwrap();
         let bytes = std::fs::read(&path).unwrap();
-        assert_eq!(&bytes[0..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        assert_eq!(
+            &bytes[0..8],
+            &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

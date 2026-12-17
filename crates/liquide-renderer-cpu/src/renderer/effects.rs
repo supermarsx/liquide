@@ -885,7 +885,11 @@ fn box_shadow_shape_key(fb_width: u32, fb_height: u32, params: &ShadowParams) ->
 /// match `generate_shadow_mask`'s `(shadow_rect.x.max(0) as u32).min(fb)` exactly
 /// (an unclamped value rounds toward zero identically to the floor of a
 /// non-negative coordinate).
-fn box_shadow_mask_origin(fb_width: u32, fb_height: u32, params: &ShadowParams) -> (u32, u32, bool) {
+fn box_shadow_mask_origin(
+    fb_width: u32,
+    fb_height: u32,
+    params: &ShadowParams,
+) -> (u32, u32, bool) {
     let expand = params.spread + params.blur_radius as f32;
     let sr = params.surface_rect;
     let rx = sr.x - expand + params.offset_x;
@@ -1371,8 +1375,8 @@ mod tests {
         let node = FlatNode {
             id: 1,
             kind: SceneNodeKind::Glass(GlassParams {
-                blur_radius: 0,                            // isolate: no blur
-                tint_color: Color::new(0, 0, 0, 0),        // isolate: no tint
+                blur_radius: 0,                     // isolate: no blur
+                tint_color: Color::new(0, 0, 0, 0), // isolate: no tint
                 inner_glow: true,
                 parallax: false,
             })
@@ -1616,7 +1620,12 @@ mod tests {
     /// Render a chrome BoxShadows node on a FRESH renderer (cold cache) over a
     /// painted backdrop. This is the ground-truth "fresh full compute" the cached
     /// path must match.
-    fn render_box_shadows_fresh(bounds: Rect, shadow: BoxShadowSpec, w: u32, h: u32) -> FrameBuffer {
+    fn render_box_shadows_fresh(
+        bounds: Rect,
+        shadow: BoxShadowSpec,
+        w: u32,
+        h: u32,
+    ) -> FrameBuffer {
         let mut renderer = SoftwareRenderer::new();
         let mut fb = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         paint_backdrop(&mut fb);
@@ -1657,39 +1666,91 @@ mod tests {
         assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "y must be keyed");
         let mut p = base();
         p.surface_rect.width += 1.0;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "width must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "width must be keyed"
+        );
         let mut p = base();
         p.surface_rect.height += 1.0;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "height must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "height must be keyed"
+        );
         let mut p = base();
         p.corner_radius += 1.0;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "corner must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "corner must be keyed"
+        );
         let mut p = base();
         p.spread += 1.0;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "spread must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "spread must be keyed"
+        );
         let mut p = base();
         p.blur_radius += 1;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "blur must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "blur must be keyed"
+        );
         let mut p = base();
         p.offset_x += 1.0;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "offset_x must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "offset_x must be keyed"
+        );
         let mut p = base();
         p.offset_y += 1.0;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "offset_y must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "offset_y must be keyed"
+        );
         let mut p = base();
         p.shadow_color.r ^= 0xFF;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "color.r must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "color.r must be keyed"
+        );
         let mut p = base();
         p.shadow_color.g ^= 0xFF;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "color.g must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "color.g must be keyed"
+        );
         let mut p = base();
         p.shadow_color.b ^= 0xFF;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "color.b must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "color.b must be keyed"
+        );
         let mut p = base();
         p.shadow_color.a ^= 0xFF;
-        assert_ne!(k0, box_shadow_mask_key(1920, 1080, &p), "color.a must be keyed");
-        assert_ne!(k0, box_shadow_mask_key(1921, 1080, &base()), "fb_w must be keyed");
-        assert_ne!(k0, box_shadow_mask_key(1920, 1081, &base()), "fb_h must be keyed");
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1080, &p),
+            "color.a must be keyed"
+        );
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1921, 1080, &base()),
+            "fb_w must be keyed"
+        );
+        assert_ne!(
+            k0,
+            box_shadow_mask_key(1920, 1081, &base()),
+            "fb_h must be keyed"
+        );
     }
 
     /// A steady chrome shadow rendered TWICE on the same renderer (2nd frame hits
@@ -1756,17 +1817,43 @@ mod tests {
 
         // Mutators: one per mask-affecting field (geometry mutated via bounds,
         // the rest via the shadow spec). Each returns (mutated_bounds, mutated_spec).
-        type Mut = (&'static str, fn(Rect, BoxShadowSpec) -> (Rect, BoxShadowSpec));
+        type Mut = (
+            &'static str,
+            fn(Rect, BoxShadowSpec) -> (Rect, BoxShadowSpec),
+        );
         let mutators: &[Mut] = &[
-            ("bounds.x", |b, s| (Rect::new(b.x + 5.0, b.y, b.width, b.height), s)),
-            ("bounds.y", |b, s| (Rect::new(b.x, b.y + 5.0, b.width, b.height), s)),
-            ("bounds.width", |b, s| (Rect::new(b.x, b.y, b.width + 7.0, b.height), s)),
-            ("bounds.height", |b, s| (Rect::new(b.x, b.y, b.width, b.height + 7.0), s)),
-            ("blur", |b, mut s| { s.blur_radius += 4.0; (b, s) }),
-            ("spread", |b, mut s| { s.spread_radius += 3.0; (b, s) }),
-            ("offset_x", |b, mut s| { s.offset_x += 6.0; (b, s) }),
-            ("offset_y", |b, mut s| { s.offset_y += 6.0; (b, s) }),
-            ("color", |b, mut s| { s.color = Color::new(20, 90, 200, 200); (b, s) }),
+            ("bounds.x", |b, s| {
+                (Rect::new(b.x + 5.0, b.y, b.width, b.height), s)
+            }),
+            ("bounds.y", |b, s| {
+                (Rect::new(b.x, b.y + 5.0, b.width, b.height), s)
+            }),
+            ("bounds.width", |b, s| {
+                (Rect::new(b.x, b.y, b.width + 7.0, b.height), s)
+            }),
+            ("bounds.height", |b, s| {
+                (Rect::new(b.x, b.y, b.width, b.height + 7.0), s)
+            }),
+            ("blur", |b, mut s| {
+                s.blur_radius += 4.0;
+                (b, s)
+            }),
+            ("spread", |b, mut s| {
+                s.spread_radius += 3.0;
+                (b, s)
+            }),
+            ("offset_x", |b, mut s| {
+                s.offset_x += 6.0;
+                (b, s)
+            }),
+            ("offset_y", |b, mut s| {
+                s.offset_y += 6.0;
+                (b, s)
+            }),
+            ("color", |b, mut s| {
+                s.color = Color::new(20, 90, 200, 200);
+                (b, s)
+            }),
         ];
 
         for (name, mutate) in mutators {
@@ -1938,7 +2025,13 @@ mod tests {
             ),
         ];
         // Integer deltas (incl. negative + diagonal); all stay interior/unclamped.
-        let deltas: &[(f32, f32)] = &[(1.0, 0.0), (0.0, 1.0), (7.0, -3.0), (-5.0, 9.0), (12.0, 12.0)];
+        let deltas: &[(f32, f32)] = &[
+            (1.0, 0.0),
+            (0.0, 1.0),
+            (7.0, -3.0),
+            (-5.0, 9.0),
+            (12.0, 12.0),
+        ];
 
         for (base_bounds, shadow) in shapes {
             for &(dx, dy) in deltas {
@@ -1956,7 +2049,10 @@ mod tests {
                 // Both positions must be unclamped for this case to apply.
                 let mp = params_for(moved, shadow);
                 let (_, _, moved_unclamped) = box_shadow_mask_origin(w, h, &mp);
-                assert!(moved_unclamped, "test setup: moved position must be unclamped");
+                assert!(
+                    moved_unclamped,
+                    "test setup: moved position must be unclamped"
+                );
 
                 BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(0));
                 let got = render_box_shadows_on(&mut renderer, 2, moved, shadow.clone(), w, h);
@@ -2001,7 +2097,12 @@ mod tests {
 
         // Slide the window one pixel/frame for many frames — each must translate.
         for i in 1..=30u32 {
-            let b = Rect::new(start.x + i as f32, start.y + (i / 2) as f32, start.width, start.height);
+            let b = Rect::new(
+                start.x + i as f32,
+                start.y + (i / 2) as f32,
+                start.width,
+                start.height,
+            );
             // Count ONLY the generates attributable to this move frame (a fresh
             // compute on the cold ground-truth renderer below also bumps the shared
             // counter, so measure the delta around the move render specifically).
@@ -2033,14 +2134,33 @@ mod tests {
         let base_bounds = Rect::new(60.0, 60.0, 120.0, 44.0);
         let base = default_shadow();
 
-        type Mut = (&'static str, fn(Rect, BoxShadowSpec) -> (Rect, BoxShadowSpec));
+        type Mut = (
+            &'static str,
+            fn(Rect, BoxShadowSpec) -> (Rect, BoxShadowSpec),
+        );
         let mutators: &[Mut] = &[
-            ("resize_w", |b, s| (Rect::new(b.x, b.y, b.width + 10.0, b.height), s)),
-            ("resize_h", |b, s| (Rect::new(b.x, b.y, b.width, b.height + 10.0), s)),
-            ("blur", |b, mut s| { s.blur_radius += 5.0; (b, s) }),
-            ("spread", |b, mut s| { s.spread_radius += 3.0; (b, s) }),
-            ("color", |b, mut s| { s.color = Color::new(30, 120, 60, 210); (b, s) }),
-            ("offset_x", |b, mut s| { s.offset_x += 6.0; (b, s) }),
+            ("resize_w", |b, s| {
+                (Rect::new(b.x, b.y, b.width + 10.0, b.height), s)
+            }),
+            ("resize_h", |b, s| {
+                (Rect::new(b.x, b.y, b.width, b.height + 10.0), s)
+            }),
+            ("blur", |b, mut s| {
+                s.blur_radius += 5.0;
+                (b, s)
+            }),
+            ("spread", |b, mut s| {
+                s.spread_radius += 3.0;
+                (b, s)
+            }),
+            ("color", |b, mut s| {
+                s.color = Color::new(30, 120, 60, 210);
+                (b, s)
+            }),
+            ("offset_x", |b, mut s| {
+                s.offset_x += 6.0;
+                (b, s)
+            }),
         ];
 
         for (name, mutate) in mutators {
@@ -2083,7 +2203,10 @@ mod tests {
         // Warm with an interior (unclamped) shape.
         let interior = Rect::new(70.0, 60.0, 60.0, 30.0);
         let ip = params_for(interior, &shadow);
-        assert!(box_shadow_mask_origin(w, h, &ip).2, "warm shape must be unclamped");
+        assert!(
+            box_shadow_mask_origin(w, h, &ip).2,
+            "warm shape must be unclamped"
+        );
         let _ = render_box_shadows_on(&mut renderer, 1, interior, shadow.clone(), w, h);
 
         // Move SAME shape hard against the top-left so its expanded shadow rect
@@ -2127,8 +2250,16 @@ mod tests {
         let _ = render_box_shadows_on(&mut renderer, 1, base_bounds, base.clone(), w, h);
 
         // A bigger shape at a moved position. Compute ITS key/shape/origin.
-        let big = BoxShadowSpec { blur_radius: base.blur_radius + 8.0, ..base.clone() };
-        let moved = Rect::new(base_bounds.x + 6.0, base_bounds.y + 4.0, base_bounds.width, base_bounds.height);
+        let big = BoxShadowSpec {
+            blur_radius: base.blur_radius + 8.0,
+            ..base.clone()
+        };
+        let moved = Rect::new(
+            base_bounds.x + 6.0,
+            base_bounds.y + 4.0,
+            base_bounds.width,
+            base_bounds.height,
+        );
         let mp = params_for(moved, &big);
         let key = box_shadow_mask_key(w, h, &mp);
         let (ox, oy, unclamped) = box_shadow_mask_origin(w, h, &mp);
@@ -2274,10 +2405,18 @@ mod tests {
         // Position must NOT affect the shape key.
         let mut p = base();
         p.surface_rect.x += 37.0;
-        assert_eq!(k0, box_shadow_shape_key(1920, 1080, &p), "x must NOT affect shape key");
+        assert_eq!(
+            k0,
+            box_shadow_shape_key(1920, 1080, &p),
+            "x must NOT affect shape key"
+        );
         let mut p = base();
         p.surface_rect.y -= 11.0;
-        assert_eq!(k0, box_shadow_shape_key(1920, 1080, &p), "y must NOT affect shape key");
+        assert_eq!(
+            k0,
+            box_shadow_shape_key(1920, 1080, &p),
+            "y must NOT affect shape key"
+        );
         // Every other field must.
         let mut p = base();
         p.surface_rect.width += 1.0;

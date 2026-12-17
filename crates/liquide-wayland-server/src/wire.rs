@@ -91,7 +91,9 @@ mod tests {
             Err(error) if error.kind() == io::ErrorKind::AddrInUse
         ));
         let mut client = UnixStream::connect(&path).unwrap();
-        client.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
         transport.dispatch(&mut ()).unwrap(); // accept
         // wl_display#1.sync(new_id=2) from the public core protocol.
         for word in [1u32, 12 << 16, 2] {

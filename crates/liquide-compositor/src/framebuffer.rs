@@ -98,7 +98,7 @@ fn crc32c_table(mut crc: u32, data: &[u8]) -> u32 {
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "sse4.2")]
 unsafe fn crc32c_sse42(mut crc: u32, data: &[u8]) -> u32 {
-    use std::arch::x86_64::{_mm_crc32_u64, _mm_crc32_u8};
+    use std::arch::x86_64::{_mm_crc32_u8, _mm_crc32_u64};
 
     let mut offset = 0usize;
     let chunks = data.len() / 8;
@@ -958,7 +958,9 @@ mod pool_tests {
         // A spread of sizes hits the 8-byte fast loop, the byte tail, and the
         // chunk boundary; mixed content avoids degenerate all-zero inputs.
         for size in [0usize, 1, 3, 7, 8, 9, 15, 16, 31, 64, 100, 257, 4096] {
-            let data: Vec<u8> = (0..size).map(|i| (i.wrapping_mul(31) ^ 0x5A) as u8).collect();
+            let data: Vec<u8> = (0..size)
+                .map(|i| (i.wrapping_mul(31) ^ 0x5A) as u8)
+                .collect();
 
             // Scalar table path, streamed exactly as content_hash_damaged folds.
             let scalar = !super::crc32c_table(!0u32, &data);
@@ -1047,7 +1049,11 @@ mod pool_tests {
         let full_a = fb.content_hash_damaged(&full);
         let partial_a = fb.content_hash_damaged(&partial);
         for _ in 0..8 {
-            assert_eq!(full_a, fb.content_hash_damaged(&full), "full hash must be stable");
+            assert_eq!(
+                full_a,
+                fb.content_hash_damaged(&full),
+                "full hash must be stable"
+            );
             assert_eq!(
                 partial_a,
                 fb.content_hash_damaged(&partial),

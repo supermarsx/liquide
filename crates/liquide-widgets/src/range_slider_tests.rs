@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::range_slider::{RangeSlider, Thumb, CHANGED_ACTION};
+use crate::range_slider::{CHANGED_ACTION, RangeSlider, Thumb};
 
 const W: u32 = 320;
 const H: u32 = 120;
@@ -39,15 +39,30 @@ fn renders_track_and_thumbs() {
     let root = g.host.root_of("rs").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let t = track(&g);
-    assert!((t.width - 240.0).abs() < 3.0, "track width from CSS (got {})", t.width);
+    assert!(
+        (t.width - 240.0).abs() < 3.0,
+        "track width from CSS (got {})",
+        t.width
+    );
     let lo = q.box_of_part(root, "thumb-low").expect("low thumb");
     let hi = q.box_of_part(root, "thumb-high").expect("high thumb");
-    assert!(hi.x > lo.x, "high thumb is right of low thumb ({} vs {})", hi.x, lo.x);
+    assert!(
+        hi.x > lo.x,
+        "high thumb is right of low thumb ({} vs {})",
+        hi.x,
+        lo.x
+    );
     // The low thumb sits near 20% of the track, high near 80%.
     let lo_frac = (lo.x + lo.width / 2.0 - t.x) / t.width;
     let hi_frac = (hi.x + hi.width / 2.0 - t.x) / t.width;
-    assert!((lo_frac - 0.2).abs() < 0.06, "low thumb at ~20% (got {lo_frac})");
-    assert!((hi_frac - 0.8).abs() < 0.06, "high thumb at ~80% (got {hi_frac})");
+    assert!(
+        (lo_frac - 0.2).abs() < 0.06,
+        "low thumb at ~20% (got {lo_frac})"
+    );
+    assert!(
+        (hi_frac - 0.8).abs() < 0.06,
+        "high thumb at ~80% (got {hi_frac})"
+    );
 }
 
 /// Pressing near the low thumb and dragging right moves the LOW value; the value
@@ -89,7 +104,11 @@ fn value_comes_from_layout_not_constant() {
     g.mount("rs", Box::new(RangeSlider::new(0.0, 100.0, 0.0, 100.0)));
     g.relayout();
     let t = track(&g);
-    assert!((t.width - 300.0).abs() < 3.0, "precondition 300px track (got {})", t.width);
+    assert!(
+        (t.width - 300.0).abs() < 3.0,
+        "precondition 300px track (got {})",
+        t.width
+    );
     // Press at the real midpoint. Nearest thumb gets it (low, since 50 is closer
     // to low=0... actually equidistant -> low by tie rule). Either way the VALUE
     // must be ~50.
@@ -116,7 +135,10 @@ fn thumbs_cannot_cross() {
     let _ = g.process();
     let (lo, hi) = (as_range(&g).low(), as_range(&g).high());
     assert!(lo <= hi, "low must not exceed high (lo={lo}, hi={hi})");
-    assert!((lo - hi).abs() <= 1.0, "low clamped at high (lo={lo}, hi={hi})");
+    assert!(
+        (lo - hi).abs() <= 1.0,
+        "low clamped at high (lo={lo}, hi={hi})"
+    );
 }
 
 /// Keyboard moves the focused thumb; Space toggles which thumb is focused.
@@ -180,8 +202,14 @@ fn focus_ring_moves_between_thumbs() {
             q.box_of_part(root, "thumb-high").expect("high thumb"),
         )
     };
-    let lo_pt = ((lo.x + lo.width / 2.0) as u32, (lo.y + lo.height / 2.0) as u32);
-    let hi_pt = ((hi.x + hi.width / 2.0) as u32, (hi.y + hi.height / 2.0) as u32);
+    let lo_pt = (
+        (lo.x + lo.width / 2.0) as u32,
+        (lo.y + lo.height / 2.0) as u32,
+    );
+    let hi_pt = (
+        (hi.x + hi.width / 2.0) as u32,
+        (hi.y + hi.height / 2.0) as u32,
+    );
 
     // Default focus = Low. Capture both thumb centers in this state.
     g.host.set_focus(Some("rs"), &mut g.doc, &mut g.dispatcher);

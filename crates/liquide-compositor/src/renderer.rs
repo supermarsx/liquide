@@ -698,20 +698,18 @@ impl Renderer for FallbackRenderer {
             .negotiate_render(nodes, fb, damage)
             .into_decision()
         {
-            RendererDecision::Accepted => {
-                match self.primary.render_live(nodes, fb, damage, mode) {
-                    Ok(tiles) => {
-                        self.state = FallbackState::Primary;
-                        Ok(tiles)
-                    }
-                    Err(error) => self.select_fallback(
-                        nodes,
-                        fb,
-                        damage,
-                        FallbackReason::PrimaryRenderFailed(error.to_string()),
-                    ),
+            RendererDecision::Accepted => match self.primary.render_live(nodes, fb, damage, mode) {
+                Ok(tiles) => {
+                    self.state = FallbackState::Primary;
+                    Ok(tiles)
                 }
-            }
+                Err(error) => self.select_fallback(
+                    nodes,
+                    fb,
+                    damage,
+                    FallbackReason::PrimaryRenderFailed(error.to_string()),
+                ),
+            },
             RendererDecision::Rejected(reason) => self.select_fallback(
                 nodes,
                 fb,
@@ -1494,7 +1492,11 @@ mod tests {
         let mut renderer = renderer;
         let mut fb = FrameBuffer::new(16, 16, PixelFormat::Bgra8);
 
-        for mode in [RenderMode::Capture, RenderMode::LiveFull, RenderMode::LiveCursor] {
+        for mode in [
+            RenderMode::Capture,
+            RenderMode::LiveFull,
+            RenderMode::LiveCursor,
+        ] {
             renderer
                 .render_live(&[], &mut fb, &test_damage(), mode)
                 .unwrap();

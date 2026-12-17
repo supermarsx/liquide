@@ -204,10 +204,9 @@ mod tests {
         // Coverage: every screen pixel in the box falls inside some tile's rect.
         for &(sx, sy) in &[(0.0_f64, 0.0_f64), (511.0, 511.0), (256.0, 256.0)] {
             assert!(
-                tiles.iter().any(|t| sx >= t.x
-                    && sx < t.x + t.size
-                    && sy >= t.y
-                    && sy < t.y + t.size),
+                tiles
+                    .iter()
+                    .any(|t| sx >= t.x && sx < t.x + t.size && sy >= t.y && sy < t.y + t.size),
                 "pixel ({sx},{sy}) must be covered by a tile"
             );
         }
@@ -216,7 +215,10 @@ mod tests {
             .iter()
             .find(|t| t.id == TileId::new(2, 1, 1))
             .expect("tile (1,1)");
-        assert!(approx(tl.x, 0.0, 1e-6) && approx(tl.y, 0.0, 1e-6), "tl={tl:?}");
+        assert!(
+            approx(tl.x, 0.0, 1e-6) && approx(tl.y, 0.0, 1e-6),
+            "tl={tl:?}"
+        );
         // Tile (2,1) sits one tile to the right.
         let tr = tiles
             .iter()
@@ -280,8 +282,18 @@ mod tests {
     fn screen_centre_maps_back_to_the_viewport_centre() {
         let vp = Viewport::new(LatLon::new(48.8566, 2.3522), 9, 600.0, 400.0);
         let c = vp.screen_to_lat_lon(300.0, 200.0);
-        assert!(approx(c.lat, vp.center.lat, 1e-6), "lat {} vs {}", c.lat, vp.center.lat);
-        assert!(approx(c.lon, vp.center.lon, 1e-6), "lon {} vs {}", c.lon, vp.center.lon);
+        assert!(
+            approx(c.lat, vp.center.lat, 1e-6),
+            "lat {} vs {}",
+            c.lat,
+            vp.center.lat
+        );
+        assert!(
+            approx(c.lon, vp.center.lon, 1e-6),
+            "lon {} vs {}",
+            c.lon,
+            vp.center.lon
+        );
     }
 
     #[test]

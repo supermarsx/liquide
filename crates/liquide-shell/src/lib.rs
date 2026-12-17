@@ -189,11 +189,9 @@ pub use shell::{DialogContent, SessionRequest, WiringBit, WiringReport};
 // Surface-cache owner keys (t2-e4): one per cacheable surface owner (wallpaper,
 // each window, each isolated chrome layer). The live render thread (t2-e3) reads
 // these via `Shell::surface_keys()` to drive the composite-only-changed loop.
-pub use shell::scene::{SurfaceKey, SurfaceOwner};
-pub use shell::batch::{
-    MoveValidRect, WindowBatch, WindowOp, ZOrderOp, compute_move_valid_rect,
-};
+pub use shell::batch::{MoveValidRect, WindowBatch, WindowOp, ZOrderOp, compute_move_valid_rect};
 pub use shell::hooks::{HookId, HookManager, HookPriority, HookResult, ShellHookEvent};
+pub use shell::scene::{SurfaceKey, SurfaceOwner};
 pub use stats::{AppStats, StatsCollector, SystemStats, WindowStats};
 // SINGLE-SOURCE DECISION (t52-e7): the shell `WindowId` IS the single window
 // identity (option (b) — NOT a re-export of `liquide_window_tree::WindowId`).
@@ -217,6 +215,7 @@ pub use workspace::{Workspace, WorkspaceManager};
 // Re-exports — new subsystems
 pub use calculator::{CalcResult, CalcToken};
 pub use config::ShellConfig;
+pub use ime::ImeOutcome;
 pub use launcher::{
     AppCategory, ContextAction, Launcher, LauncherApp, LauncherConfig, LauncherView, SearchResult,
     SearchResultKind,
@@ -239,7 +238,6 @@ pub use seamless::{
     SeamlessConfig, SeamlessManager, SeamlessMessage, SeamlessMode, SeamlessWindow,
     SeamlessWindowType,
 };
-pub use ime::ImeOutcome;
 pub use shortcuts::{Direction, KeyBinding, ShellAction, ShortcutManager};
 pub use theme::ShellTheme;
 // Tiling surface (single-sourced by t52-e3/e4). Production layout/snap is driven

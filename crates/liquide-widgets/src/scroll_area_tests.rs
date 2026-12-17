@@ -12,7 +12,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::scroll_area::{ScrollArea, SCROLLED_ACTION};
+use crate::scroll_area::{SCROLLED_ACTION, ScrollArea};
 
 const W: u32 = 360;
 const H: u32 = 280;
@@ -25,14 +25,21 @@ fn tall_scroll() -> ScrollArea {
             liquide_components::template::TemplateNode::el("lq-row")
                 .style("display", "block")
                 .style("height", "24px")
-                .child(liquide_components::template::TemplateNode::text(&format!("row {i}"))),
+                .child(liquide_components::template::TemplateNode::text(&format!(
+                    "row {i}"
+                ))),
         );
     }
     s
 }
 
 fn as_scroll<'a>(g: &'a Gallery, id: &str) -> &'a ScrollArea {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<ScrollArea>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<ScrollArea>()
+        .unwrap()
 }
 
 fn viewport(g: &Gallery, id: &str) -> liquide_layout::geometry::Rect {
@@ -55,7 +62,11 @@ fn content_overflows_clipped_viewport() {
     g.relayout();
     let vp = viewport(&g, "s");
     let ct = content(&g, "s");
-    assert!((vp.height - 160.0).abs() < 4.0, "viewport bounded by CSS (got {})", vp.height);
+    assert!(
+        (vp.height - 160.0).abs() < 4.0,
+        "viewport bounded by CSS (got {})",
+        vp.height
+    );
     assert!(
         ct.height > vp.height + 50.0,
         "content (h={}) must overflow the viewport (h={})",
@@ -81,7 +92,10 @@ fn wheel_scrolls_content() {
     let actions = g.process();
     assert_eq!(actions.len(), 1, "wheel emits a scroll action");
     assert_eq!(actions[0].name, SCROLLED_ACTION);
-    assert!(as_scroll(&g, "s").scroll_y() > 0.0, "scroll offset advanced");
+    assert!(
+        as_scroll(&g, "s").scroll_y() > 0.0,
+        "scroll offset advanced"
+    );
 
     g.relayout();
     let content_y_after = content(&g, "s").y;
@@ -105,7 +119,10 @@ fn scroll_clamps_to_range() {
     let _ = g.process();
     let max = (content(&g, "s").height - viewport(&g, "s").height).max(0.0);
     let at_end = as_scroll(&g, "s").scroll_y();
-    assert!((at_end - max).abs() < 2.0, "clamps to max (got {at_end}, max {max})");
+    assert!(
+        (at_end - max).abs() < 2.0,
+        "clamps to max (got {at_end}, max {max})"
+    );
 
     // Scroll back up past the top.
     g.scroll(cx, cy, 0.0, -100000.0);
@@ -125,7 +142,9 @@ fn thumb_size_comes_from_layout_not_constant() {
                 liquide_components::template::TemplateNode::el("lq-row")
                     .style("display", "block")
                     .style("height", "24px")
-                    .child(liquide_components::template::TemplateNode::text(&format!("r{i}"))),
+                    .child(liquide_components::template::TemplateNode::text(&format!(
+                        "r{i}"
+                    ))),
             );
         }
         s
@@ -216,11 +235,20 @@ fn dragging_thumb_scrolls() {
     // Press on the thumb, drag down, release.
     g.mouse_down(thumb.x + thumb.width / 2.0, thumb.y + thumb.height / 2.0);
     let _ = g.process();
-    assert!(as_scroll(&g, "s").is_dragging(), "drag begins on thumb press");
+    assert!(
+        as_scroll(&g, "s").is_dragging(),
+        "drag begins on thumb press"
+    );
 
-    g.pointer_move(thumb.x + thumb.width / 2.0, thumb.y + thumb.height / 2.0 + 40.0);
+    g.pointer_move(
+        thumb.x + thumb.width / 2.0,
+        thumb.y + thumb.height / 2.0 + 40.0,
+    );
     let _ = g.process();
-    assert!(as_scroll(&g, "s").scroll_y() > 0.0, "dragging the thumb scrolled");
+    assert!(
+        as_scroll(&g, "s").scroll_y() > 0.0,
+        "dragging the thumb scrolled"
+    );
 
     g.mouse_up(thumb.x + thumb.width / 2.0, thumb.y + 60.0);
     let _ = g.process();
@@ -244,7 +272,10 @@ fn keyboard_scrolls() {
 
     g.key(KeyInput::new(keys::END, 0));
     let max = (content(&g, "s").height - viewport(&g, "s").height).max(0.0);
-    assert!((as_scroll(&g, "s").scroll_y() - max).abs() < 2.0, "End -> bottom");
+    assert!(
+        (as_scroll(&g, "s").scroll_y() - max).abs() < 2.0,
+        "End -> bottom"
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -274,8 +305,16 @@ fn thumb_paints_resting_color() {
 
     let thumb = vthumb(&g, "s");
     let fb = g.rasterize();
-    let on_thumb = Gallery::pixel(&fb, (thumb.x + thumb.width / 2.0) as u32, (thumb.y + 4.0) as u32);
-    assert!(on_thumb.a > 0, "thumb must paint a resting color (alpha {})", on_thumb.a);
+    let on_thumb = Gallery::pixel(
+        &fb,
+        (thumb.x + thumb.width / 2.0) as u32,
+        (thumb.y + 4.0) as u32,
+    );
+    assert!(
+        on_thumb.a > 0,
+        "thumb must paint a resting color (alpha {})",
+        on_thumb.a
+    );
 }
 
 /// `:hover` on the scroll-area restyles the THUMB color
@@ -331,7 +370,10 @@ fn dragging_thumb_restyles_to_active_color() {
     g.mouse_down(thumb.x + thumb.width / 2.0, thumb.y + thumb.height / 2.0);
     let _ = g.process();
     g.relayout();
-    assert!(as_scroll(&g, "s").is_dragging(), "press on thumb begins drag (:active)");
+    assert!(
+        as_scroll(&g, "s").is_dragging(),
+        "press on thumb begins drag (:active)"
+    );
 
     // Re-read the thumb box (it may have re-sized/moved) and sample its top.
     let thumb2 = vthumb(&g, "s");
@@ -346,7 +388,10 @@ fn dragging_thumb_restyles_to_active_color() {
     );
 
     // Release: drag ends and the :active color reverts.
-    g.mouse_up(thumb2.x + thumb2.width / 2.0, thumb2.y + thumb2.height / 2.0);
+    g.mouse_up(
+        thumb2.x + thumb2.width / 2.0,
+        thumb2.y + thumb2.height / 2.0,
+    );
     let _ = g.process();
     assert!(!as_scroll(&g, "s").is_dragging(), "release ends the drag");
 }

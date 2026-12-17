@@ -240,9 +240,12 @@ fn random_local_scene(seed: u64) -> Vec<FlatNode> {
         let bounds = rng.rect();
         let pick = rng.below(5);
         let n = match pick {
-            0 => node(id, SceneNodeKind::Background { color: rng.color() }, bounds, {
-                if rng.below(2) == 0 { 1.0 } else { 0.5 }
-            }),
+            0 => node(
+                id,
+                SceneNodeKind::Background { color: rng.color() },
+                bounds,
+                { if rng.below(2) == 0 { 1.0 } else { 0.5 } },
+            ),
             1 => gradient_node(id, bounds, &mut rng),
             2 => border_node(id, bounds, &mut rng),
             3 => surface_node(id, bounds, &mut rng),
@@ -259,7 +262,12 @@ fn random_local_scene(seed: u64) -> Vec<FlatNode> {
                 );
                 nodes.push(layer);
                 id += 1;
-                node(id, SceneNodeKind::Background { color: rng.color() }, bounds, 1.0)
+                node(
+                    id,
+                    SceneNodeKind::Background { color: rng.color() },
+                    bounds,
+                    1.0,
+                )
             }
         };
         nodes.push(n);
@@ -294,7 +302,12 @@ fn random_any_scene(seed: u64) -> Vec<FlatNode> {
 // ---------------------------------------------------------------------------
 
 fn full_damage() -> DamageSet {
-    DamageSet::full(TILE, W.div_ceil(TILE), H.div_ceil(TILE), DamageClass::UiPrimitive)
+    DamageSet::full(
+        TILE,
+        W.div_ceil(TILE),
+        H.div_ceil(TILE),
+        DamageClass::UiPrimitive,
+    )
 }
 
 /// A random tile-aligned, contiguous damage RECT, biased to leave a sentinel
@@ -489,7 +502,16 @@ fn incremental_matches_full_over_move_sequence() {
         let wid = 2u64;
         // Opaque window size; positions are sampled per frame (incl. sub-pixel).
         let (ww, wh) = (24.0_f32, 20.0_f32);
-        let win_at = |b: Rect| node(wid, SceneNodeKind::Background { color: Color::new(220, 60, 60, 255) }, b, 1.0);
+        let win_at = |b: Rect| {
+            node(
+                wid,
+                SceneNodeKind::Background {
+                    color: Color::new(220, 60, 60, 255),
+                },
+                b,
+                1.0,
+            )
+        };
         let win_pos = |rng: &mut Rng| {
             let x = rng.range_i32(8, (W as i32) - 8) as f32 + (rng.below(4) as f32) / 4.0;
             let y = rng.range_i32(8, (H as i32) - 8) as f32 + (rng.below(4) as f32) / 4.0;
@@ -509,7 +531,9 @@ fn incremental_matches_full_over_move_sequence() {
             let mut incr = FrameBuffer::new(W, H, PixelFormat::Bgra8);
             incr.pixels_mut().unwrap().copy_from_slice(prev_fb.pixels());
             clear_damage_tiles(&mut incr, &damage);
-            let _ = rnd.render_live(&nodes, &mut incr, &damage, RenderMode::Capture).unwrap();
+            let _ = rnd
+                .render_live(&nodes, &mut incr, &damage, RenderMode::Capture)
+                .unwrap();
 
             // incremental == full inside the damaged tiles (the moved window's new
             // position AND its revealed old footprint must both match a full
@@ -524,12 +548,16 @@ fn incremental_matches_full_over_move_sequence() {
             );
 
             // Non-vacuity: the window actually painted somewhere in the damage.
-            if (0..H).any(|y| (0..W).any(|x| {
-                in_damage(&damage, x, y) && {
-                    let o = full.pixel_offset(x, y);
-                    full.pixels()[o] != 0 || full.pixels()[o + 1] != 0 || full.pixels()[o + 2] != 0
-                }
-            })) {
+            if (0..H).any(|y| {
+                (0..W).any(|x| {
+                    in_damage(&damage, x, y) && {
+                        let o = full.pixel_offset(x, y);
+                        full.pixels()[o] != 0
+                            || full.pixels()[o + 1] != 0
+                            || full.pixels()[o + 2] != 0
+                    }
+                })
+            }) {
                 moved_frames += 1;
             }
 
@@ -537,7 +565,10 @@ fn incremental_matches_full_over_move_sequence() {
             prev_fb = full; // next frame's "previous" is this state's full render
         }
     }
-    assert!(moved_frames > 200, "move-sequence harness too weak: only {moved_frames} painted frames");
+    assert!(
+        moved_frames > 200,
+        "move-sequence harness too weak: only {moved_frames} painted frames"
+    );
 }
 
 /// Tile-aligned damage covering the union of two window rects (the drag old∪new
@@ -549,11 +580,19 @@ fn move_damage(old: Rect, new: Rect) -> DamageSet {
     for r in [old, new] {
         let x0 = (r.x.max(0.0) as u32) / TILE;
         let y0 = (r.y.max(0.0) as u32) / TILE;
-        let x1 = ((r.x + r.width).min(W as f32).ceil() as u32).div_ceil(TILE).min(grid_w);
-        let y1 = ((r.y + r.height).min(H as f32).ceil() as u32).div_ceil(TILE).min(grid_h);
+        let x1 = ((r.x + r.width).min(W as f32).ceil() as u32)
+            .div_ceil(TILE)
+            .min(grid_w);
+        let y1 = ((r.y + r.height).min(H as f32).ceil() as u32)
+            .div_ceil(TILE)
+            .min(grid_h);
         for ty in y0..y1 {
             for tx in x0..x1 {
-                d.add(DamageTile { x: tx, y: ty, class: DamageClass::UiPrimitive });
+                d.add(DamageTile {
+                    x: tx,
+                    y: ty,
+                    class: DamageClass::UiPrimitive,
+                });
             }
         }
     }
@@ -724,7 +763,10 @@ fn blur_region_clamp_is_load_bearing() {
             }
         }
     }
-    assert!(changed_inside > 0, "blur_region did not modify the scissor interior");
+    assert!(
+        changed_inside > 0,
+        "blur_region did not modify the scissor interior"
+    );
 
     // TEETH: reproduce the OLD behaviour — a raw write-back over the WHOLE region
     // ignoring the scissor. It MUST change pixels outside the scissor, proving
@@ -783,14 +825,30 @@ fn blit_region_byte_identical_within_scissor() {
     // Unclamped reference (no scissor).
     let mut unclamped = FrameBuffer::new(W, H, PixelFormat::Bgra8);
     fill_sentinel(&mut unclamped);
-    crate::blit::blit_region(&mut unclamped, &src, src_rect, dst_x, dst_y, BlendMode::Src, 1.0);
+    crate::blit::blit_region(
+        &mut unclamped,
+        &src,
+        src_rect,
+        dst_x,
+        dst_y,
+        BlendMode::Src,
+        1.0,
+    );
 
     // Clamped (scissor installed) — a sub-rect of the blit.
     let scissor = Rect::new(30.0, 28.0, 16.0, 20.0);
     let mut clamped = FrameBuffer::new(W, H, PixelFormat::Bgra8);
     fill_sentinel(&mut clamped);
     let prev = set_write_scissor(Some(scissor));
-    crate::blit::blit_region(&mut clamped, &src, src_rect, dst_x, dst_y, BlendMode::Src, 1.0);
+    crate::blit::blit_region(
+        &mut clamped,
+        &src,
+        src_rect,
+        dst_x,
+        dst_y,
+        BlendMode::Src,
+        1.0,
+    );
     set_write_scissor(prev);
 
     assert_eq!(
@@ -867,7 +925,12 @@ fn blit_within_byte_identical_within_scissor_and_contained() {
                 fb.set_pixel(
                     x,
                     y,
-                    Color::new((x & 0xff) as u8, (y & 0xff) as u8, ((x + y) & 0xff) as u8, 255),
+                    Color::new(
+                        (x & 0xff) as u8,
+                        (y & 0xff) as u8,
+                        ((x + y) & 0xff) as u8,
+                        255,
+                    ),
                 );
             }
         }

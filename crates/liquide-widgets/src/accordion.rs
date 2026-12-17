@@ -266,9 +266,7 @@ impl WidgetBehavior for Accordion {
                 .pseudo_if(PseudoStateFlags::CHECKED, sec.expanded)
                 .pseudo_if(PseudoStateFlags::FOCUS, self.cursor == i)
                 .pseudo_if(PseudoStateFlags::HOVER, self.hovered == Some(i))
-                .child(
-                    TemplateNode::el("lq-section-twisty").attr("data-part", "twisty"),
-                )
+                .child(TemplateNode::el("lq-section-twisty").attr("data-part", "twisty"))
                 .child(
                     TemplateNode::el("lq-section-title")
                         .attr("data-part", "title")

@@ -209,7 +209,11 @@ impl List {
     /// replacing the current selection.
     fn select_range(&mut self, idx: usize) -> WidgetOutcome {
         let anchor = self.anchor.unwrap_or(idx);
-        let (lo, hi) = if anchor <= idx { (anchor, idx) } else { (idx, anchor) };
+        let (lo, hi) = if anchor <= idx {
+            (anchor, idx)
+        } else {
+            (idx, anchor)
+        };
         self.selected.clear();
         for i in lo..=hi {
             self.selected.insert(i);
@@ -370,9 +374,7 @@ impl WidgetBehavior for List {
             // target, so the icon never steals the row hit. Items WITHOUT an icon
             // render label-only, exactly as before (no `data-icon` leaf emitted).
             if let Some(icon) = self.icon_of(i) {
-                row = row.child(
-                    TemplateNode::el("lq-list-item-icon").attr("data-icon", icon),
-                );
+                row = row.child(TemplateNode::el("lq-list-item-icon").attr("data-icon", icon));
             }
             row = row.child(TemplateNode::text(label));
             list = list.child(row);

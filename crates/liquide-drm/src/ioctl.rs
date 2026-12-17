@@ -39,12 +39,7 @@ pub(crate) const fn drm_iowr(nr: u32, size: usize) -> c_ulong {
 /// scripted handler is installed (see [`mock::install_scoped`]) it intercepts
 /// the call and produces a synthetic kernel response. With no handler installed,
 /// behavior is identical to a non-test build.
-pub(crate) fn drm_ioctl<T>(
-    fd: i32,
-    request: c_ulong,
-    name: &str,
-    arg: &mut T,
-) -> Result<()> {
+pub(crate) fn drm_ioctl<T>(fd: i32, request: c_ulong, name: &str, arg: &mut T) -> Result<()> {
     #[cfg(test)]
     {
         let arg_ptr = arg as *mut T as *mut u8;

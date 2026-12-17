@@ -116,11 +116,7 @@ impl TextInput {
     /// selection is empty (caret is a single point). `start < end` always.
     pub fn selection(&self) -> Option<(usize, usize)> {
         let (lo, hi) = self.selection_range();
-        if lo < hi {
-            Some((lo, hi))
-        } else {
-            None
-        }
+        if lo < hi { Some((lo, hi)) } else { None }
     }
 
     /// The selected text, or `""` when the selection is empty.
@@ -314,11 +310,7 @@ impl TextInput {
     fn horizontal(&mut self, forward: bool, word: bool, extend: bool) -> WidgetOutcome {
         let new = if !extend && !word && self.has_selection() {
             let (lo, hi) = self.selection_range();
-            if forward {
-                hi
-            } else {
-                lo
-            }
+            if forward { hi } else { lo }
         } else if word {
             if forward {
                 self.next_word_boundary(self.caret)
@@ -492,7 +484,10 @@ impl WidgetBehavior for TextInput {
             other => {
                 // Printable character insert (ignore control combos, but Shift is a
                 // legit part of a printable like an uppercase letter).
-                if key.modifiers & (keys::modifiers::CTRL | keys::modifiers::ALT | keys::modifiers::SUPER) != 0 {
+                if key.modifiers
+                    & (keys::modifiers::CTRL | keys::modifiers::ALT | keys::modifiers::SUPER)
+                    != 0
+                {
                     return WidgetOutcome::Ignored;
                 }
                 match keys::printable_char(other) {

@@ -220,7 +220,12 @@ fn surface_buffer_scaled_to_is_deterministic_bilinear() {
     // Left column should still read reddish, right column bluish (no swap).
     let px = |b: &crate::scene::SurfaceBuffer, x: u32, y: u32| -> Color {
         let i = (y * b.stride + x * 4) as usize;
-        Color::from_bgra_bytes([b.pixels[i], b.pixels[i + 1], b.pixels[i + 2], b.pixels[i + 3]])
+        Color::from_bgra_bytes([
+            b.pixels[i],
+            b.pixels[i + 1],
+            b.pixels[i + 2],
+            b.pixels[i + 3],
+        ])
     };
     let left = px(&small, 0, 0);
     let right = px(&small, 1, 0);

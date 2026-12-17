@@ -316,7 +316,12 @@ impl SoftwareRenderer {
                         || side.style == BorderSideStyle::None
                         || side.style == BorderSideStyle::Hidden
                     {
-                        return (false, BorderSideStyle::None, Color::new(0, 0, 0, 0), 0.0_f32);
+                        return (
+                            false,
+                            BorderSideStyle::None,
+                            Color::new(0, 0, 0, 0),
+                            0.0_f32,
+                        );
                     }
                     let mut c = side.color;
                     if opacity < 1.0 {
@@ -454,12 +459,8 @@ impl SoftwareRenderer {
                                     (base_c.b as u16 * 3 / 4 + 64).min(255) as u8,
                                     base_c.a,
                                 );
-                                let dark = Color::new(
-                                    base_c.r / 2,
-                                    base_c.g / 2,
-                                    base_c.b / 2,
-                                    base_c.a,
-                                );
+                                let dark =
+                                    Color::new(base_c.r / 2, base_c.g / 2, base_c.b / 2, base_c.a);
                                 // Decide which half (outer vs inner) gets light.
                                 // outer_light reflects a top/left-lit 3D bevel.
                                 let outer_light = match style {
@@ -663,7 +664,10 @@ mod tests {
         // Straight portion of the top edge: must have gaps between dots.
         let on = (18..46).filter(|&x| dotted.get_pixel(x, 5).a > 0).count();
         let span = 46 - 18;
-        assert!(on > 0 && on < span, "rounded dotted must have round-dot gaps, not solid (on={on}/{span})");
+        assert!(
+            on > 0 && on < span,
+            "rounded dotted must have round-dot gaps, not solid (on={on}/{span})"
+        );
     }
 
     // ── Double: TWO lines with a gap between them ────────────────────────
@@ -679,7 +683,10 @@ mod tests {
             .split(|&&on| !on)
             .filter(|g| !g.is_empty())
             .count();
-        assert_eq!(groups, 2, "double border must be two separated lines: {col:?}");
+        assert_eq!(
+            groups, 2,
+            "double border must be two separated lines: {col:?}"
+        );
     }
 
     #[test]
@@ -752,6 +759,9 @@ mod tests {
         // (If the dashed/dotted fixes regressed solid into gaps, this fails.)
         let solid = render(BorderSideStyle::Solid, 6.0, 16.0);
         let on = (20..44).all(|x| solid.get_pixel(x, 2).a > 0);
-        assert!(on, "rounded solid top edge must be continuous (no spurious gaps)");
+        assert!(
+            on,
+            "rounded solid top edge must be continuous (no spurious gaps)"
+        );
     }
 }

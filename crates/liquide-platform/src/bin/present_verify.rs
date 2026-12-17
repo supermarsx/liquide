@@ -30,8 +30,8 @@ fn main() {
 #[cfg(target_os = "windows")]
 fn main() {
     use liquide_platform::win32::present_verify::{
-        encode_png_bgra, evaluate_partial_present, live, make_frame_with_cursor, make_test_pattern,
-        PixelRect, PresentPath, PresentVerifyMetrics,
+        PixelRect, PresentPath, PresentVerifyMetrics, encode_png_bgra, evaluate_partial_present,
+        live, make_frame_with_cursor, make_test_pattern,
     };
     use std::fmt::Write as _;
     use std::fs;
@@ -115,7 +115,11 @@ fn main() {
             frame.comparison.rows,
             frame.comparison.mismatched_bytes,
             frame.comparison.first_mismatched_rows,
-            if frame.readback == source { "exact" } else { "DIFF" },
+            if frame.readback == source {
+                "exact"
+            } else {
+                "DIFF"
+            },
         );
     }
 
@@ -133,13 +137,27 @@ fn main() {
     {
         let bg = [10u8, 20, 30, 0xFF];
         let cursor_color = [200u8, 210, 220, 0xFF];
-        let none = PixelRect { x: 0, y: 0, w: 0, h: 0 };
+        let none = PixelRect {
+            x: 0,
+            y: 0,
+            w: 0,
+            h: 0,
+        };
         match live::VerifyWindow::create(width, height, "liquide present-verify (cursor)") {
             Some(window) => {
                 let (cw, ch) = window.client_size();
-                let (w, h) = if cw == 0 || ch == 0 { (width, height) } else { (cw, ch) };
+                let (w, h) = if cw == 0 || ch == 0 {
+                    (width, height)
+                } else {
+                    (cw, ch)
+                };
                 let cs = (w.min(h) / 12).max(6);
-                let p1 = PixelRect { x: w / 8, y: h / 8, w: cs, h: cs };
+                let p1 = PixelRect {
+                    x: w / 8,
+                    y: h / 8,
+                    w: cs,
+                    h: cs,
+                };
                 let p2 = PixelRect {
                     x: (w * 6 / 8).min(w.saturating_sub(cs)),
                     y: (h * 6 / 8).min(h.saturating_sub(cs)),
@@ -153,13 +171,24 @@ fn main() {
                 match window.present_sequence_readback_last(&[&frame_a, &frame_b], w, h) {
                     Some(rt) => {
                         window.pump_messages();
-                        let check =
-                            evaluate_partial_present(&rt.readback, &frame_b, &background, w, h, p1, p2);
+                        let check = evaluate_partial_present(
+                            &rt.readback,
+                            &frame_b,
+                            &background,
+                            w,
+                            h,
+                            p1,
+                            p2,
+                        );
                         partial_ok = check.is_clean();
                         let _ = writeln!(
                             report,
                             "cursor move P1({},{})->P2({},{}) cursor={}px : complete={} old_region_residue={} new_region_occupancy={} clean={}",
-                            p1.x, p1.y, p2.x, p2.y, cs,
+                            p1.x,
+                            p1.y,
+                            p2.x,
+                            p2.y,
+                            cs,
                             check.comparison.is_complete(),
                             check.old_region_residue,
                             check.new_region_occupancy,

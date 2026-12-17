@@ -917,8 +917,11 @@ mod candidate_scoped_damage_tests {
         // Mutate a pixel in tile (1,1), but only offer tile (0,0) as candidate.
         let mut fb2 = fb_128();
         fb2.set_pixel(100, 100, Color::new(9, 9, 9, 255));
-        let changed =
-            tracker.compute_damage_for_candidates(&fb2, &candidates(&[(0, 0)]), DamageClass::UiPrimitive);
+        let changed = tracker.compute_damage_for_candidates(
+            &fb2,
+            &candidates(&[(0, 0)]),
+            DamageClass::UiPrimitive,
+        );
         assert!(
             changed.is_empty(),
             "a change outside the candidate set must not be hashed/reported"
@@ -938,8 +941,11 @@ mod candidate_scoped_damage_tests {
 
         let mut fb2 = fb_128();
         fb2.set_pixel(5, 5, Color::new(7, 7, 7, 255)); // tile (0,0)
-        let changed =
-            tracker.compute_damage_for_candidates(&fb2, &candidates(&[(0, 0)]), DamageClass::UiPrimitive);
+        let changed = tracker.compute_damage_for_candidates(
+            &fb2,
+            &candidates(&[(0, 0)]),
+            DamageClass::UiPrimitive,
+        );
         assert_eq!(changed.len(), 1, "in-candidate change must be detected");
         assert!(changed.tiles.iter().any(|t| t.x == 0 && t.y == 0));
     }
@@ -961,16 +967,26 @@ mod candidate_scoped_damage_tests {
         // stored baseline must NOT be updated to the new value.
         let mut fb2 = fb_128();
         fb2.set_pixel(100, 100, Color::new(3, 3, 3, 255));
-        let none =
-            tracker.compute_damage_for_candidates(&fb2, &candidates(&[(0, 0)]), DamageClass::UiPrimitive);
+        let none = tracker.compute_damage_for_candidates(
+            &fb2,
+            &candidates(&[(0, 0)]),
+            DamageClass::UiPrimitive,
+        );
         assert!(none.is_empty());
 
         // Frame 3: same pixels as frame 2, NOW offer tile (1,1). Because its
         // baseline was never updated (still the frame-1 zero hash), the change is
         // detected here.
-        let detected =
-            tracker.compute_damage_for_candidates(&fb2, &candidates(&[(1, 1)]), DamageClass::UiPrimitive);
-        assert_eq!(detected.len(), 1, "untouched baseline must still detect the change");
+        let detected = tracker.compute_damage_for_candidates(
+            &fb2,
+            &candidates(&[(1, 1)]),
+            DamageClass::UiPrimitive,
+        );
+        assert_eq!(
+            detected.len(),
+            1,
+            "untouched baseline must still detect the change"
+        );
         assert!(detected.tiles.iter().any(|t| t.x == 1 && t.y == 1));
     }
 

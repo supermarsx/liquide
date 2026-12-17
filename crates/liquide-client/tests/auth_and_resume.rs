@@ -14,8 +14,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use liquide_client::connection::{ConnectionManager, ConnectionState};
 use liquide_protocol::messages::control::{
-    parse_resume_token, CapabilitiesMsg, ClientHello, LoginFailure, LoginPrompt, LoginResponse,
-    LoginSuccess, ServerHello,
+    CapabilitiesMsg, ClientHello, LoginFailure, LoginPrompt, LoginResponse, LoginSuccess,
+    ServerHello, parse_resume_token,
 };
 use liquide_protocol::version;
 
@@ -53,7 +53,9 @@ fn server_tls() -> (
 async fn send<W: AsyncWriteExt + Unpin, T: serde::Serialize>(w: &mut W, msg: &T) {
     let mut buf = Vec::new();
     ciborium::into_writer(msg, &mut buf).unwrap();
-    w.write_all(&(buf.len() as u32).to_le_bytes()).await.unwrap();
+    w.write_all(&(buf.len() as u32).to_le_bytes())
+        .await
+        .unwrap();
     w.write_all(&buf).await.unwrap();
     w.flush().await.unwrap();
 }
@@ -82,7 +84,11 @@ async fn mock_server(
     session_token: Vec<u8>,
     resume_accepted: Option<bool>,
     tx: mpsc::Sender<Observed>,
-) -> (std::net::SocketAddr, tokio::task::JoinHandle<()>, rustls::pki_types::CertificateDer<'static>) {
+) -> (
+    std::net::SocketAddr,
+    tokio::task::JoinHandle<()>,
+    rustls::pki_types::CertificateDer<'static>,
+) {
     let tcp = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = tcp.local_addr().unwrap();
     let (cfg, trust) = server_tls();
@@ -174,8 +180,7 @@ async fn mock_server(
 #[tokio::test]
 async fn credentials_reach_the_wire_on_success() {
     let (tx, rx) = mpsc::channel();
-    let (addr, server, trust) =
-        mock_server(true, "sess-A", vec![9, 8, 7, 6], None, tx).await;
+    let (addr, server, trust) = mock_server(true, "sess-A", vec![9, 8, 7, 6], None, tx).await;
 
     let mut mgr = ConnectionManager::new(3);
     mgr.add_trusted_server_certificate(trust);
@@ -204,8 +209,7 @@ async fn credentials_reach_the_wire_on_success() {
 #[tokio::test]
 async fn auth_failure_is_reported() {
     let (tx, _rx) = mpsc::channel();
-    let (addr, server, trust) =
-        mock_server(false, "sess-X", vec![1], None, tx).await;
+    let (addr, server, trust) = mock_server(false, "sess-X", vec![1], None, tx).await;
 
     let mut mgr = ConnectionManager::new(3);
     mgr.add_trusted_server_certificate(trust);
@@ -228,8 +232,7 @@ async fn second_connect_sends_resume_token() {
 
     // First login: establishes the stored session id + token.
     let (tx1, rx1) = mpsc::channel();
-    let (addr1, server1, trust1) =
-        mock_server(true, session_id, token.clone(), None, tx1).await;
+    let (addr1, server1, trust1) = mock_server(true, session_id, token.clone(), None, tx1).await;
     let mut mgr = ConnectionManager::new(3);
     mgr.add_trusted_server_certificate(trust1);
     mgr.connect_with_credential(&addr1.to_string(), "bob", "pw")

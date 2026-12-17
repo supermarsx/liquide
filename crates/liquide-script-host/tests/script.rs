@@ -7,10 +7,10 @@
 //! stubbed, and an error path must report (not crash).
 #![cfg(feature = "script")]
 
+use liquide_interop::AppWidget;
 use liquide_script_host::{
     AppWidgetAction, ScriptHost, ScriptHostApi, ScriptHostError, ScriptSandboxConfig,
 };
-use liquide_interop::AppWidget;
 
 /// (a) Transpile a TS snippet WITH types/interfaces -> JS, run it in boa, and
 /// assert the produced AppWidgetModel matches: a Panel containing a Button.
@@ -43,7 +43,10 @@ fn ts_with_types_transpiles_runs_and_produces_a_panel_with_a_button() {
     };
     assert_eq!(children.len(), 1, "panel has one child");
 
-    let AppWidget::Button { id, label, kind, .. } = &children[0] else {
+    let AppWidget::Button {
+        id, label, kind, ..
+    } = &children[0]
+    else {
         panic!("expected a Button inside the panel, got {:?}", children[0]);
     };
     assert_eq!(id, "ok");
@@ -107,10 +110,13 @@ fn a_runtime_error_is_caught_and_reported() {
 /// host crash and never an actual network/file access.
 #[test]
 fn an_unbound_global_fails_cleanly_with_no_ambient_io() {
-    for forbidden in ["fetch(\"http://evil\")", "require(\"fs\")", "fs.readFileSync(\"/etc/passwd\")", "process.exit(0)"] {
-        let ts = format!(
-            "export function render() {{ {forbidden}; return {{ root: [] }}; }}"
-        );
+    for forbidden in [
+        "fetch(\"http://evil\")",
+        "require(\"fs\")",
+        "fs.readFileSync(\"/etc/passwd\")",
+        "process.exit(0)",
+    ] {
+        let ts = format!("export function render() {{ {forbidden}; return {{ root: [] }}; }}");
         let mut host = ScriptHost::from_source_default(&ts).expect("loads (the call is at render)");
         let err = host
             .render()
@@ -154,7 +160,11 @@ fn apply_action_round_trips_and_reports_change() {
 
     // Initial render: count=0.
     let m0 = host.render().expect("render 0");
-    assert!(matches!(&m0.root[0], AppWidget::Label { text } if text == "count=0"), "{:?}", m0.root[0]);
+    assert!(
+        matches!(&m0.root[0], AppWidget::Label { text } if text == "count=0"),
+        "{:?}",
+        m0.root[0]
+    );
 
     // Apply a click -> changed.
     let changed = host
@@ -164,7 +174,11 @@ fn apply_action_round_trips_and_reports_change() {
 
     // Re-render: count=1.
     let m1 = host.render().expect("render 1");
-    assert!(matches!(&m1.root[0], AppWidget::Label { text } if text == "count=1"), "{:?}", m1.root[0]);
+    assert!(
+        matches!(&m1.root[0], AppWidget::Label { text } if text == "count=1"),
+        "{:?}",
+        m1.root[0]
+    );
 
     // An action the script ignores -> no change reported.
     let changed = host
@@ -173,10 +187,9 @@ fn apply_action_round_trips_and_reports_change() {
     assert!(!changed, "an ignored action reports no change");
 
     // A script with NO apply_action defined reports false (no-op), not an error.
-    let mut plain = ScriptHost::from_source_default(
-        "export function render() { return { root: [] }; }",
-    )
-    .expect("load plain");
+    let mut plain =
+        ScriptHost::from_source_default("export function render() { return { root: [] }; }")
+            .expect("load plain");
     let changed = plain
         .apply_action(&AppWidgetAction::new("x", "click", ""))
         .expect("apply_action is a no-op when undefined");
@@ -223,7 +236,10 @@ fn an_oversized_model_is_rejected_by_the_byte_cap() {
 /// Source larger than the configured cap is rejected before transpiling.
 #[test]
 fn oversized_source_is_rejected_before_transpile() {
-    let big = format!("/* {} */ export function render(){{return {{root:[]}}}}", "a".repeat(5000));
+    let big = format!(
+        "/* {} */ export function render(){{return {{root:[]}}}}",
+        "a".repeat(5000)
+    );
     let cfg = ScriptSandboxConfig {
         max_source_bytes: 100,
         ..ScriptSandboxConfig::default()
@@ -231,7 +247,10 @@ fn oversized_source_is_rejected_before_transpile() {
     let err = ScriptHost::from_source(&big, cfg)
         .err()
         .expect("oversized source rejected");
-    assert!(matches!(err, ScriptHostError::SourceTooLarge { .. }), "got {err:?}");
+    assert!(
+        matches!(err, ScriptHostError::SourceTooLarge { .. }),
+        "got {err:?}"
+    );
 }
 
 /// WATCHDOG (the runaway-script kill): a script whose render() spins forever
@@ -261,7 +280,10 @@ fn a_runaway_render_loop_times_out_and_does_not_hang_the_host() {
     let mut host = ScriptHost::from_source(ts, cfg).expect("loads fine; the hang is at render");
 
     let start = Instant::now();
-    let err = host.render().err().expect("a runaway render must time out, not hang");
+    let err = host
+        .render()
+        .err()
+        .expect("a runaway render must time out, not hang");
     let elapsed = start.elapsed();
 
     assert!(

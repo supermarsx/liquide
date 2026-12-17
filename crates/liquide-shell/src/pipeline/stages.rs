@@ -196,8 +196,8 @@ impl DesktopPipeline {
         let caches_populated = self.last_styles.is_some()
             && self.last_layout.is_some()
             && self.last_display_list.is_some();
-        let animating =
-            self.transition_engine.active_count() > 0 || self.animation_scheduler.active_count() > 0;
+        let animating = self.transition_engine.active_count() > 0
+            || self.animation_scheduler.active_count() > 0;
         caches_populated && !animating
     }
 
@@ -235,13 +235,14 @@ impl DesktopPipeline {
         let caches_populated = self.last_styles.is_some()
             && self.last_layout.is_some()
             && self.last_display_list.is_some();
-        let animating =
-            self.transition_engine.active_count() > 0 || self.animation_scheduler.active_count() > 0;
+        let animating = self.transition_engine.active_count() > 0
+            || self.animation_scheduler.active_count() > 0;
 
         // Fast path: when nothing is dirty, nothing is animating, and all
         // caches are populated, return Arc clones (16-byte pointer copy)
         // without running any pipeline stage.
-        if !has_style_work && !has_layout_work && !has_paint_work && caches_populated && !animating {
+        if !has_style_work && !has_layout_work && !has_paint_work && caches_populated && !animating
+        {
             return (
                 PipelineOutput {
                     styles: Arc::clone(self.last_styles.as_ref().unwrap()),
@@ -263,14 +264,8 @@ impl DesktopPipeline {
         // (already scoped to animating nodes by `tick_and_apply`), then relayout
         // just those nodes' subtrees against the cached layout. The style and
         // layout caches for every NON-animating node are kept verbatim.
-        if !has_style_work
-            && !has_layout_work
-            && !has_paint_work
-            && caches_populated
-            && animating
-        {
-            if let Some(out) =
-                self.run_scoped_animation(doc, dt_ms, text_measurer, &image_measurer)
+        if !has_style_work && !has_layout_work && !has_paint_work && caches_populated && animating {
+            if let Some(out) = self.run_scoped_animation(doc, dt_ms, text_measurer, &image_measurer)
             {
                 return out;
             }
@@ -423,12 +418,10 @@ impl DesktopPipeline {
         let needs_container_pass = layout_was_full
             && !container_hosts.is_empty()
             && container_hosts.iter().any(|&host| {
-                styles
-                    .container_size(host)
-                    .is_some_and(|(cw, ch)| {
-                        (cw - self.layout_engine.viewport.width).abs() > 0.5
-                            || (ch - self.layout_engine.viewport.height).abs() > 0.5
-                    })
+                styles.container_size(host).is_some_and(|(cw, ch)| {
+                    (cw - self.layout_engine.viewport.width).abs() > 0.5
+                        || (ch - self.layout_engine.viewport.height).abs() > 0.5
+                })
             });
 
         let layout = if needs_container_pass {

@@ -55,7 +55,9 @@
 use liquide_shell::{ShellAction, WindowState};
 use liquide_visual_test::diff::{DiffOptions, diff_frames};
 use liquide_visual_test::scenarios::{ScriptedScenario, scenario_options, themed_desktop_capture};
-use liquide_visual_test::{Frame, capture_desktop_scripted_readback, capture_desktop_scripted_with};
+use liquide_visual_test::{
+    Frame, capture_desktop_scripted_readback, capture_desktop_scripted_with,
+};
 
 const THEME: &str = "liquid-glass";
 
@@ -156,7 +158,11 @@ fn open_window_stays_open_and_painted_across_renders() {
     for pass in 0..3 {
         let (frame, (count, bounds)) = capture_desktop_scripted_readback(
             &scenario_options(THEME),
-            |handle| ScriptedScenario::new(handle).left_click(cx, cy).into_events(),
+            |handle| {
+                ScriptedScenario::new(handle)
+                    .left_click(cx, cy)
+                    .into_events()
+            },
             |shell| {
                 let b = shell
                     .visible_windows()
@@ -212,7 +218,11 @@ fn open_stays_open_teeth() {
     let (cx, cy) = first_dock_item_centre();
     let with_window = capture_desktop_scripted_with(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).left_click(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .left_click(cx, cy)
+                .into_events()
+        },
         |_shell| {},
     )
     .expect("with-window capture");
@@ -289,18 +299,21 @@ fn opening_multiple_windows_keeps_all_present() {
     // aggregate: the union of all bounds is heavily painted (the stacked windows
     // collectively fill far more than any single one), proving none silently
     // blanked the whole region.
-    let union = bounds_list.iter().fold(None, |acc: Option<liquide_compositor::geometry::Rect>, b| {
-        Some(match acc {
-            None => *b,
-            Some(a) => {
-                let x0 = a.x.min(b.x);
-                let y0 = a.y.min(b.y);
-                let x1 = (a.x + a.width).max(b.x + b.width);
-                let y1 = (a.y + a.height).max(b.y + b.height);
-                liquide_compositor::geometry::Rect::new(x0, y0, x1 - x0, y1 - y0)
-            }
-        })
-    });
+    let union = bounds_list.iter().fold(
+        None,
+        |acc: Option<liquide_compositor::geometry::Rect>, b| {
+            Some(match acc {
+                None => *b,
+                Some(a) => {
+                    let x0 = a.x.min(b.x);
+                    let y0 = a.y.min(b.y);
+                    let x1 = (a.x + a.width).max(b.x + b.width);
+                    let y1 = (a.y + a.height).max(b.y + b.height);
+                    liquide_compositor::geometry::Rect::new(x0, y0, x1 - x0, y1 - y0)
+                }
+            })
+        },
+    );
     let union = union.expect("at least one window");
     assert_window_painted(&frame, union, "four-window union");
 }
@@ -321,33 +334,28 @@ fn opening_multiple_windows_keeps_all_present() {
 #[test]
 fn focus_change_keeps_both_windows_visible() {
     // Place two windows at known, non-overlapping rects via the shell API.
-    let (frame, (count, visible, a_bounds, b_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let screen = shell.screen_rect();
-        let a = shell.open_fixture_app_window("com.liquide.terminal");
-        let b = shell.open_fixture_app_window("com.liquide.files");
-        // Move them to opposite corners so each has an exposed region.
-        let _ = shell.move_window(a, 40.0, 80.0);
-        let _ = shell.move_window(
-            b,
-            screen.width - 360.0,
-            screen.height - 360.0,
-        );
-        // Focus A, then B (the "click between two windows" raise sequence).
-        let _ = shell.set_focus(a);
-        let _ = shell.set_focus(b);
-        let _ = shell.raise_window(b);
+    let (frame, (count, visible, a_bounds, b_bounds)) =
+        capture_desktop_scripted_with_readback(|shell| {
+            let screen = shell.screen_rect();
+            let a = shell.open_fixture_app_window("com.liquide.terminal");
+            let b = shell.open_fixture_app_window("com.liquide.files");
+            // Move them to opposite corners so each has an exposed region.
+            let _ = shell.move_window(a, 40.0, 80.0);
+            let _ = shell.move_window(b, screen.width - 360.0, screen.height - 360.0);
+            // Focus A, then B (the "click between two windows" raise sequence).
+            let _ = shell.set_focus(a);
+            let _ = shell.set_focus(b);
+            let _ = shell.raise_window(b);
 
-        let ab = shell.window(a).ok().map(|w| w.bounds);
-        let bb = shell.window(b).ok().map(|w| w.bounds);
-        (
-            shell.window_count(),
-            shell.visible_windows().len(),
-            ab,
-            bb,
-        )
-    });
+            let ab = shell.window(a).ok().map(|w| w.bounds);
+            let bb = shell.window(b).ok().map(|w| w.bounds);
+            (shell.window_count(), shell.visible_windows().len(), ab, bb)
+        });
 
-    assert_eq!(count, 2, "focus change lost a window: count={count}, expected 2");
+    assert_eq!(
+        count, 2,
+        "focus change lost a window: count={count}, expected 2"
+    );
     assert_eq!(
         visible, 2,
         "focus change dropped a window from the visible set: visible={visible}, expected 2"
@@ -390,9 +398,17 @@ fn workspace_round_trip_restores_windows() {
     // Frame A: window open on workspace 0.
     let (frame_on0, (count0, bounds0)) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).left_click(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .left_click(cx, cy)
+                .into_events()
+        },
         |shell| {
-            let b = shell.visible_windows().first().map(|w| w.bounds).expect("window open");
+            let b = shell
+                .visible_windows()
+                .first()
+                .map(|w| w.bounds)
+                .expect("window open");
             (shell.window_count(), b)
         },
     )
@@ -401,7 +417,11 @@ fn workspace_round_trip_restores_windows() {
     // Frame B: same window, then add+switch to workspace 1.
     let (frame_on1, (count1, visible1)) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).left_click(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .left_click(cx, cy)
+                .into_events()
+        },
         |shell| {
             shell.execute_action(&ShellAction::WorkspaceAdd);
             shell.execute_action(&ShellAction::WorkspaceNext);
@@ -413,7 +433,11 @@ fn workspace_round_trip_restores_windows() {
     // Frame C: same window, switch to ws1 and BACK to ws0.
     let (frame_back0, (count2, visible2, bounds2)) = capture_desktop_scripted_readback(
         &scenario_options(THEME),
-        |handle| ScriptedScenario::new(handle).left_click(cx, cy).into_events(),
+        |handle| {
+            ScriptedScenario::new(handle)
+                .left_click(cx, cy)
+                .into_events()
+        },
         |shell| {
             shell.execute_action(&ShellAction::WorkspaceAdd);
             shell.execute_action(&ShellAction::WorkspaceNext);
@@ -431,7 +455,10 @@ fn workspace_round_trip_restores_windows() {
         "switching workspace DESTROYED the window (count {count1}); it should be hidden, \
          not removed."
     );
-    assert_eq!(count2, 1, "window lost after the round-trip (count {count2})");
+    assert_eq!(
+        count2, 1,
+        "window lost after the round-trip (count {count2})"
+    );
 
     // ws1 must NOT render the ws0 window (membership filter), so visible==0.
     assert_eq!(
@@ -479,8 +506,7 @@ fn workspace_round_trip_restores_windows() {
         "returning to ws0 did NOT restore the original desktop: {} px differ (max delta {}). \
          A window that comes back shifted/partial after a workspace round-trip is a \
          flicker/disappear defect.",
-        d.differing_pixels,
-        d.max_channel_delta
+        d.differing_pixels, d.max_channel_delta
     );
 }
 
@@ -507,20 +533,21 @@ fn overlapping_windows_both_render() {
     let back_rect = Rect::new(120.0, 160.0, 480.0, 360.0);
     let front_rect = Rect::new(360.0, 280.0, 480.0, 360.0); // overlaps lower-right of back
 
-    let (frame, (count, back_bounds, front_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let back = shell.open_fixture_app_window("com.liquide.terminal");
-        let front = shell.open_fixture_app_window("com.liquide.files");
-        let _ = shell.move_window(back, back_rect.x, back_rect.y);
-        let _ = shell.resize_window(back, back_rect.width, back_rect.height);
-        let _ = shell.move_window(front, front_rect.x, front_rect.y);
-        let _ = shell.resize_window(front, front_rect.width, front_rect.height);
-        let _ = shell.raise_window(front); // front on top
-        (
-            shell.window_count(),
-            shell.window(back).ok().map(|w| w.bounds),
-            shell.window(front).ok().map(|w| w.bounds),
-        )
-    });
+    let (frame, (count, back_bounds, front_bounds)) =
+        capture_desktop_scripted_with_readback(|shell| {
+            let back = shell.open_fixture_app_window("com.liquide.terminal");
+            let front = shell.open_fixture_app_window("com.liquide.files");
+            let _ = shell.move_window(back, back_rect.x, back_rect.y);
+            let _ = shell.resize_window(back, back_rect.width, back_rect.height);
+            let _ = shell.move_window(front, front_rect.x, front_rect.y);
+            let _ = shell.resize_window(front, front_rect.width, front_rect.height);
+            let _ = shell.raise_window(front); // front on top
+            (
+                shell.window_count(),
+                shell.window(back).ok().map(|w| w.bounds),
+                shell.window(front).ok().map(|w| w.bounds),
+            )
+        });
 
     assert_eq!(count, 2, "expected 2 overlapping windows, found {count}");
     let back_bounds = back_bounds.expect("back window managed");
@@ -620,14 +647,24 @@ fn minimize_one_window_leaves_others_intact_and_restores() {
         });
 
     // A is minimised (still managed, but not visible); B stays.
-    assert_eq!(count_min, 2, "minimise destroyed a window (count {count_min})");
-    assert!(!a_visible_min, "minimised window A is still flagged visible");
+    assert_eq!(
+        count_min, 2,
+        "minimise destroyed a window (count {count_min})"
+    );
+    assert!(
+        !a_visible_min,
+        "minimised window A is still flagged visible"
+    );
     assert_eq!(
         visible_min, 1,
         "after minimising A, the visible set should be just B (got {visible_min})"
     );
     let b_bounds = b_bounds.expect("B managed");
-    assert_window_painted(&frame_min, b_bounds, "window B after window A was minimised");
+    assert_window_painted(
+        &frame_min,
+        b_bounds,
+        "window B after window A was minimised",
+    );
     // A's region must NOT be painted (it is minimised). Measure this as a DELTA
     // against the no-window base desktop, NOT an absolute non-black count: the
     // liquid-glass wallpaper accent gradient is non-black and reads as ~47k
@@ -673,7 +710,11 @@ fn minimize_one_window_leaves_others_intact_and_restores() {
     );
     let a_bounds_r = a_bounds_r.expect("A managed after restore");
     let b_bounds_r = b_bounds_r.expect("B managed after restore");
-    assert_window_painted(&frame_restore, a_bounds_r, "window A after restore (should reappear)");
+    assert_window_painted(
+        &frame_restore,
+        a_bounds_r,
+        "window A after restore (should reappear)",
+    );
     assert_window_painted(&frame_restore, b_bounds_r, "window B after A restored");
 }
 
@@ -692,34 +733,50 @@ fn minimize_one_window_leaves_others_intact_and_restores() {
 #[test]
 fn maximize_then_restore_keeps_window() {
     // Phase 1: maximise — window fills work area, count stays 1.
-    let (frame_max, (count_max, state_max, max_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let w = shell.open_fixture_app_window("com.liquide.files");
-        let _ = shell.maximize(w);
-        (
-            shell.window_count(),
-            shell.window(w).ok().map(|x| x.state),
-            shell.window(w).ok().map(|x| x.bounds),
-        )
-    });
-    assert_eq!(count_max, 1, "maximise changed the window count to {count_max}");
-    assert_eq!(state_max, Some(WindowState::Maximized), "window not maximized");
+    let (frame_max, (count_max, state_max, max_bounds)) =
+        capture_desktop_scripted_with_readback(|shell| {
+            let w = shell.open_fixture_app_window("com.liquide.files");
+            let _ = shell.maximize(w);
+            (
+                shell.window_count(),
+                shell.window(w).ok().map(|x| x.state),
+                shell.window(w).ok().map(|x| x.bounds),
+            )
+        });
+    assert_eq!(
+        count_max, 1,
+        "maximise changed the window count to {count_max}"
+    );
+    assert_eq!(
+        state_max,
+        Some(WindowState::Maximized),
+        "window not maximized"
+    );
     let max_bounds = max_bounds.expect("maximized window managed");
     assert_window_painted(&frame_max, max_bounds, "maximized window");
 
     // Phase 2: maximise then restore — window returns, still painted, count 1,
     // and its bounds shrink back below the maximized size.
-    let (frame_restore, (count_r, state_r, restore_bounds)) = capture_desktop_scripted_with_readback(|shell| {
-        let w = shell.open_fixture_app_window("com.liquide.files");
-        let _ = shell.maximize(w);
-        let _ = shell.restore(w);
-        (
-            shell.window_count(),
-            shell.window(w).ok().map(|x| x.state),
-            shell.window(w).ok().map(|x| x.bounds),
-        )
-    });
-    assert_eq!(count_r, 1, "restore-from-maximize changed the count to {count_r}");
-    assert_eq!(state_r, Some(WindowState::Normal), "window not restored to Normal");
+    let (frame_restore, (count_r, state_r, restore_bounds)) =
+        capture_desktop_scripted_with_readback(|shell| {
+            let w = shell.open_fixture_app_window("com.liquide.files");
+            let _ = shell.maximize(w);
+            let _ = shell.restore(w);
+            (
+                shell.window_count(),
+                shell.window(w).ok().map(|x| x.state),
+                shell.window(w).ok().map(|x| x.bounds),
+            )
+        });
+    assert_eq!(
+        count_r, 1,
+        "restore-from-maximize changed the count to {count_r}"
+    );
+    assert_eq!(
+        state_r,
+        Some(WindowState::Normal),
+        "window not restored to Normal"
+    );
     let restore_bounds = restore_bounds.expect("restored window managed");
     assert!(
         restore_bounds.width < max_bounds.width || restore_bounds.height < max_bounds.height,
@@ -730,7 +787,11 @@ fn maximize_then_restore_keeps_window() {
         max_bounds.width,
         max_bounds.height
     );
-    assert_window_painted(&frame_restore, restore_bounds, "window after restore-from-maximize");
+    assert_window_painted(
+        &frame_restore,
+        restore_bounds,
+        "window after restore-from-maximize",
+    );
 }
 
 // ===========================================================================
@@ -753,7 +814,11 @@ fn idle_window_set_is_byte_stable_across_frames() {
     for pass in 0..4 {
         let (frame, bounds) = capture_desktop_scripted_with_readback(|shell| {
             let _ = shell.open_fixture_app_window("com.liquide.files");
-            shell.visible_windows().first().map(|w| w.bounds).expect("window open")
+            shell
+                .visible_windows()
+                .first()
+                .map(|w| w.bounds)
+                .expect("window open")
         });
         assert_window_painted(&frame, bounds, &format!("idle pass {pass}"));
         bounds_seen = Some(bounds);
@@ -816,13 +881,13 @@ fn relayout_does_not_vanish_existing_window_subtree() {
         let _ = shell.resize_window(a, a_rect.width, a_rect.height);
         // Opening B triggers focus/raise/arrange — the re-layout under test.
         let _b = shell.open_fixture_app_window("com.liquide.browser");
-        (
-            shell.window_count(),
-            shell.window(a).ok().map(|w| w.bounds),
-        )
+        (shell.window_count(), shell.window(a).ok().map(|w| w.bounds))
     });
 
-    assert_eq!(count, 2, "expected 2 windows after opening B, found {count}");
+    assert_eq!(
+        count, 2,
+        "expected 2 windows after opening B, found {count}"
+    );
     let a_bounds_after = a_bounds_after.expect("A still managed after B opened");
     assert_window_painted(
         &frame_after,
@@ -885,7 +950,10 @@ fn removed_window_is_gone_from_scene_and_framebuffer() {
         scene_nodes_after, 0,
         "shell scene still contains window nodes after the switch (shell-side bug)"
     );
-    assert_eq!(visible_after, 0, "shell still reports the window visible after the switch");
+    assert_eq!(
+        visible_after, 0,
+        "shell still reports the window visible after the switch"
+    );
 
     // Pixel side is ALSO correct: the framebuffer at the former window rect now
     // matches the bare desktop (window genuinely erased — measured as a delta vs
@@ -941,15 +1009,26 @@ fn window_delta_vs_base(
 ) -> usize {
     let x = bounds.x.max(0.0) as u32;
     let y = bounds.y.max(0.0) as u32;
-    let x1 = ((bounds.x + bounds.width) as u32).min(frame.width).min(base.width);
-    let y1 = ((bounds.y + bounds.height) as u32).min(frame.height).min(base.height);
+    let x1 = ((bounds.x + bounds.width) as u32)
+        .min(frame.width)
+        .min(base.width);
+    let y1 = ((bounds.y + bounds.height) as u32)
+        .min(frame.height)
+        .min(base.height);
     let mut n = 0usize;
     for py in y..y1 {
         for px in x..x1 {
             let a = frame.pixel(px, py).unwrap();
             let b = base.pixel(px, py).unwrap();
-            let d = a.iter().zip(b.iter()).map(|(&p, &q)| p.abs_diff(q)).max().unwrap_or(0);
-            if d > tol { n += 1; }
+            let d = a
+                .iter()
+                .zip(b.iter())
+                .map(|(&p, &q)| p.abs_diff(q))
+                .max()
+                .unwrap_or(0);
+            if d > tol {
+                n += 1;
+            }
         }
     }
     n

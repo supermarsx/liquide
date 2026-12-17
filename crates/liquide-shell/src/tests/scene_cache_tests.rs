@@ -181,7 +181,10 @@ fn scene_cache_window_geometry_and_focus_mutations_invalidate_cache() {
     // translate rather than rebuilding it — `misses` stays flat and a move-hit is
     // recorded instead. (Previously every drag frame rebuilt the whole subtree,
     // the ~27 ms/frame fluidity killer.)
-    assert_eq!(after_move.misses, warm.misses, "a pure MOVE must not rebuild");
+    assert_eq!(
+        after_move.misses, warm.misses,
+        "a pure MOVE must not rebuild"
+    );
     assert_eq!(after_move.moves, 1, "a pure MOVE is a translate reuse");
     assert!(!after_move.dirty);
 
@@ -254,7 +257,10 @@ fn full_scene_cache_idle_build_is_sub_millisecond() {
     // Warm the cache.
     let _ = build_scene(&mut shell);
     let _ = build_scene(&mut shell);
-    assert!(shell.full_scene_cache_stats().hits >= 1, "cache must be warm");
+    assert!(
+        shell.full_scene_cache_stats().hits >= 1,
+        "cache must be warm"
+    );
 
     const N: u32 = 2000;
 
@@ -466,7 +472,10 @@ fn t82_precomputed_damage_is_bounded_superset_for_menu_hover() {
     let _ = shell.handle_platform_event(&ev_move(menu.x + 20.0, menu.y + 10.0));
     let _ = build_scene(&mut shell);
     if let Some(hints) = shell.take_precomputed_damage() {
-        assert!(!hints.is_empty(), "a bounded hint must have at least one rect");
+        assert!(
+            !hints.is_empty(),
+            "a bounded hint must have at least one rect"
+        );
         // No single rect may cover (almost) the whole screen — that would mean
         // the bound widened to full-frame and defeated the optimization.
         let screen_area = 1280.0 * 720.0;
@@ -539,7 +548,10 @@ fn t125_paint_only_recolor_confines_damage_to_child_not_full_statusbar() {
     let hints = shell
         .take_precomputed_damage()
         .expect("a paint-only chrome recolour must emit bounded precomputed damage");
-    assert!(!hints.is_empty(), "bounded damage must have at least one rect");
+    assert!(
+        !hints.is_empty(),
+        "bounded damage must have at least one rect"
+    );
 
     // SUPERSET: at least one damage rect must fully contain the changed logo box.
     let covers_logo = hints.iter().any(|r| {
@@ -602,10 +614,7 @@ fn t125_layout_affecting_change_still_full_expands_to_positioned_ancestor() {
 
     // LAYOUT-AFFECTING change: a `width` inline change can resize the logo and
     // reflow its siblings within the bar → the DOM marks it LAYOUT dirty.
-    shell
-        .desktop_dom
-        .doc
-        .set_inline_style(logo, "width", "200");
+    shell.desktop_dom.doc.set_inline_style(logo, "width", "200");
     assert!(
         shell.desktop_dom.doc.dirty.layout.contains(&logo),
         "a width change must be classified layout-affecting (in the layout dirty set)"
@@ -684,19 +693,23 @@ fn zzz_perf_probe_hover() {
     let hover = t.elapsed() / 50;
     let fs_after = shell.full_scene_cache_stats();
 
-    eprintln!("PERF idle={idle:?} (hits={} misses={}) hover_correct={hover:?} damage_emitted={damage_emitted}/{frames}",
-        fs_idle.hits, fs_idle.misses);
-    eprintln!("PERF full_scene after hover: hits={} misses={} | last hover_index={:?}",
-        fs_after.hits, fs_after.misses, shell.context_menu_hover_index);
+    eprintln!(
+        "PERF idle={idle:?} (hits={} misses={}) hover_correct={hover:?} damage_emitted={damage_emitted}/{frames}",
+        fs_idle.hits, fs_idle.misses
+    );
+    eprintln!(
+        "PERF full_scene after hover: hits={} misses={} | last hover_index={:?}",
+        fs_after.hits, fs_after.misses, shell.context_menu_hover_index
+    );
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // fix-scene-fundamentals: FIX 1 (drag fluidity) — MOVE-invariant window subtree
 // ══════════════════════════════════════════════════════════════════════════
 
+use crate::shell::scene::SurfaceOwner;
 use liquide_compositor::geometry::Point;
 use liquide_compositor::scene::FlatNode;
-use crate::shell::scene::SurfaceOwner;
 
 fn mouse_move(x: f32, y: f32) -> PlatformEvent {
     PlatformEvent::MouseInput {
@@ -732,7 +745,12 @@ fn drag_sequence_reuses_subtree_zero_rebuilds() {
     assert_eq!(warm.moves, 0);
 
     // A drag: successive pure moves. Each frame must translate-reuse, never rebuild.
-    let path = [(160.0, 200.0), (223.5, 261.25), (300.0, 320.0), (90.0, 140.0)];
+    let path = [
+        (160.0, 200.0),
+        (223.5, 261.25),
+        (300.0, 320.0),
+        (90.0, 140.0),
+    ];
     for (i, (x, y)) in path.iter().enumerate() {
         shell.move_window(id, *x, *y).unwrap();
         let _ = build_scene(&mut shell);
@@ -741,7 +759,11 @@ fn drag_sequence_reuses_subtree_zero_rebuilds() {
             s.misses, 1,
             "drag frame {i} must NOT rebuild the window subtree (still 1 warm build)"
         );
-        assert_eq!(s.moves, (i as u64) + 1, "each drag frame is exactly one translate reuse");
+        assert_eq!(
+            s.moves,
+            (i as u64) + 1,
+            "each drag frame is exactly one translate reuse"
+        );
     }
 
     // TEETH: a genuine content/size change (resize) must STILL rebuild — the
@@ -749,7 +771,8 @@ fn drag_sequence_reuses_subtree_zero_rebuilds() {
     shell.resize_window(id, 540.0, 400.0).unwrap();
     let _ = build_scene(&mut shell);
     assert_eq!(
-        shell.window_scene_cache_stats().misses, 2,
+        shell.window_scene_cache_stats().misses,
+        2,
         "a RESIZE must rebuild (miss), proving the reuse is MOVE-only"
     );
 }
@@ -766,7 +789,11 @@ fn translated_drag_decoration_matches_full_rebuild() {
     let _ = build_scene(&mut a); // warm baseline
     a.move_window(ida, 317.0, 263.0).unwrap();
     let moved = build_scene(&mut a).flatten();
-    assert_eq!(a.window_scene_cache_stats().moves, 1, "must be a translate reuse");
+    assert_eq!(
+        a.window_scene_cache_stats().moves,
+        1,
+        "must be a translate reuse"
+    );
     let (mx, my) = decoration_pos(&moved, "Win").expect("decoration after move");
 
     // Full rebuild: a fresh shell opened DIRECTLY at the target (no cache to
@@ -809,8 +836,7 @@ fn drag_one_of_many_translates_only_that_window() {
         "dragged window must land at its new position, got {alpha_after:?}"
     );
     assert!(
-        (beta_after.0 - beta_before.0).abs() < 0.01
-            && (beta_after.1 - beta_before.1).abs() < 0.01,
+        (beta_after.0 - beta_before.0).abs() < 0.01 && (beta_after.1 - beta_before.1).abs() < 0.01,
         "a non-dragged window must NOT move (was {beta_before:?}, now {beta_after:?})"
     );
 }
@@ -911,13 +937,18 @@ fn tooltip_hide_repaints_old_footprint_no_stale_bounded_set() {
     }
     show_tooltip_direct(&mut shell, "Tooltip label", 300.0, 300.0);
     let _ = build_scene(&mut shell);
-    let old_rect = shell.tooltip_overlay_rect().expect("tooltip rect while shown");
+    let old_rect = shell
+        .tooltip_overlay_rect()
+        .expect("tooltip rect while shown");
     let _ = shell.take_precomputed_damage();
 
     // Hide: clear the hover label + settle the manager to Hidden.
     shell.tooltip_text = None;
     shell.sync_tooltip_manager(6000.0);
-    assert!(!shell.tooltip_manager_visible(), "tooltip must be hidden now");
+    assert!(
+        !shell.tooltip_manager_visible(),
+        "tooltip must be hidden now"
+    );
 
     let _ = build_scene(&mut shell);
     match shell.take_precomputed_damage() {
@@ -943,7 +974,10 @@ fn transient_tooltip_glass_not_a_surface_layer() {
     let _ = build_scene(&mut shell);
 
     // The tooltip must actually be drawn this frame (otherwise the test is moot).
-    assert!(shell.tooltip_overlay_rect().is_some(), "tooltip must be visible");
+    assert!(
+        shell.tooltip_overlay_rect().is_some(),
+        "tooltip must be visible"
+    );
 
     // The tooltip overlay reserves node ids 600_000..=600_003 (glass/fill/border/
     // text) at z 60_000. NONE of those may be a cached surface Layer. (Legitimate
@@ -952,7 +986,9 @@ fn transient_tooltip_glass_not_a_surface_layer() {
     let offending: Vec<_> = shell
         .surface_keys()
         .iter()
-        .filter(|k| matches!(k.owner, SurfaceOwner::Layer(idv) if (600_000..=600_003).contains(&idv)))
+        .filter(
+            |k| matches!(k.owner, SurfaceOwner::Layer(idv) if (600_000..=600_003).contains(&idv)),
+        )
         .collect();
     assert!(
         offending.is_empty(),

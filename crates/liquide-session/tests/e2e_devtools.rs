@@ -40,11 +40,7 @@ fn shell_with_devtools_template() -> (Shell, DevToolsPanel) {
 }
 
 /// Find a DOM node carrying `attr == value` anywhere under the document root.
-fn find_node_with_attr(
-    shell: &Shell,
-    attr: &str,
-    value: &str,
-) -> Option<liquide_dom::NodeId> {
+fn find_node_with_attr(shell: &Shell, attr: &str, value: &str) -> Option<liquide_dom::NodeId> {
     let doc = shell.document();
     doc.descendants(doc.root())
         .into_iter()
@@ -102,27 +98,36 @@ fn remount_and_layout(shell: &mut Shell, panel: &DevToolsPanel) {
 #[test]
 fn clicking_a_tab_switches_active_tab_and_content_in_de() {
     let (mut shell, mut panel) = shell_with_devtools_template();
-    assert_eq!(panel.active_tab(), DevToolsTab::Elements, "starts on Elements");
+    assert_eq!(
+        panel.active_tab(),
+        DevToolsTab::Elements,
+        "starts on Elements"
+    );
 
     // The Elements content must be present and the Console content absent now.
     let before = shell_dom_text(&shell);
     assert!(
-        !before.iter().any(|t| t.contains("$") || t.contains("console")),
+        !before
+            .iter()
+            .any(|t| t.contains("$") || t.contains("console")),
         "sanity: console field not shown on Elements tab"
     );
 
     // Find the laid-out "console" tab element and click its center.
     let console_tab = find_node_with_attr(&shell, "data-tab", "console")
         .expect("a devtools-tab carrying data-tab=console must be mounted + laid out");
-    let (cx, cy) = node_center(&shell, console_tab)
-        .expect("the console tab must have a laid-out box");
+    let (cx, cy) =
+        node_center(&shell, console_tab).expect("the console tab must have a laid-out box");
 
     let styles = shell.style_map().unwrap().clone();
     let hit_test = shell.hit_test_engine().unwrap();
     let doc = shell.document();
     let consumed = panel.on_panel_click(cx, cy, &styles, doc, hit_test);
 
-    assert!(consumed, "a click on the console tab must be consumed by the panel");
+    assert!(
+        consumed,
+        "a click on the console tab must be consumed by the panel"
+    );
     assert_eq!(
         panel.active_tab(),
         DevToolsTab::Console,
@@ -209,11 +214,19 @@ fn chrome_buttons_change_state_on_real_click() {
     );
     remount_and_layout(&mut shell, &panel);
     assert!(click_attr(&mut shell, &mut panel, "data-action", "picker"));
-    assert!(!panel.element_picker.is_active(), "clicking again must toggle it off");
+    assert!(
+        !panel.element_picker.is_active(),
+        "clicking again must toggle it off"
+    );
 
     // Dock-right then dock-bottom.
     remount_and_layout(&mut shell, &panel);
-    assert!(click_attr(&mut shell, &mut panel, "data-action", "dock-right"));
+    assert!(click_attr(
+        &mut shell,
+        &mut panel,
+        "data-action",
+        "dock-right"
+    ));
     assert_eq!(panel.dock_position(), liquide_devtools::DockPosition::Right);
     // NOTE: we do NOT click dock-bottom *from* the right-dock here — when docked
     // right the panel's toolbar overlaps the shell's own top chrome bar in this

@@ -106,11 +106,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let (cert_path, key_path) = write_self_signed(&dir);
 
-        let config = load_server_tls_config(
-            cert_path.to_str().unwrap(),
-            key_path.to_str().unwrap(),
-        )
-        .expect("should load PEM cert/key");
+        let config =
+            load_server_tls_config(cert_path.to_str().unwrap(), key_path.to_str().unwrap())
+                .expect("should load PEM cert/key");
         // A usable server config has at least one cert resolver configured.
         assert!(Arc::strong_count(&config) >= 1);
 
@@ -119,8 +117,8 @@ mod tests {
 
     #[test]
     fn missing_cert_file_errors() {
-        let err = load_server_tls_config("/nonexistent/cert.pem", "/nonexistent/key.pem")
-            .unwrap_err();
+        let err =
+            load_server_tls_config("/nonexistent/cert.pem", "/nonexistent/key.pem").unwrap_err();
         assert!(matches!(err, GatewayError::ConfigError { .. }));
     }
 }

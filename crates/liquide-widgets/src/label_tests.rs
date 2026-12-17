@@ -10,7 +10,12 @@ const W: u32 = 320;
 const H: u32 = 120;
 
 fn as_link<'a>(g: &'a Gallery, id: &str) -> &'a Link {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<Link>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<Link>()
+        .unwrap()
 }
 
 /// A static label renders text through the pipeline and is inert + not focusable.

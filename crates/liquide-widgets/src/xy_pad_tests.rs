@@ -5,7 +5,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::xy_pad::{XyPad, CHANGED_ACTION};
+use crate::xy_pad::{CHANGED_ACTION, XyPad};
 
 const W: u32 = 240;
 const H: u32 = 240;
@@ -44,7 +44,11 @@ fn pad_renders() {
         r.height
     );
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (r.x + r.width / 2.0) as u32, (r.y + r.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (r.x + r.width / 2.0) as u32,
+        (r.y + r.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "pad must paint");
 }
 
@@ -89,7 +93,11 @@ fn value_comes_from_layout_not_constant() {
     g.mount("xy", Box::new(XyPad::new(0.0, 0.0)));
     g.relayout();
     let r = pad(&g);
-    assert!((r.width - 200.0).abs() < 3.0, "precondition: 200px pad (got {})", r.width);
+    assert!(
+        (r.width - 200.0).abs() < 3.0,
+        "precondition: 200px pad (got {})",
+        r.width
+    );
 
     g.mouse_down(r.x + 100.0, r.y + 100.0);
     let _ = g.process();
@@ -128,9 +136,15 @@ fn keyboard_nudges_axes() {
     g.key(KeyInput::new(keys::ARROW_DOWN, 0));
     assert!((as_pad(&g).y() - 0.6).abs() < 1e-3, "down +step");
     g.key(KeyInput::new(keys::HOME, 0));
-    assert!(as_pad(&g).x() == 0.0 && as_pad(&g).y() == 0.0, "Home -> origin");
+    assert!(
+        as_pad(&g).x() == 0.0 && as_pad(&g).y() == 0.0,
+        "Home -> origin"
+    );
     g.key(KeyInput::new(keys::END, 0));
-    assert!(as_pad(&g).x() == 1.0 && as_pad(&g).y() == 1.0, "End -> (1,1)");
+    assert!(
+        as_pad(&g).x() == 1.0 && as_pad(&g).y() == 1.0,
+        "End -> (1,1)"
+    );
 }
 
 /// The laid-out handle box (data-part="handle").
@@ -161,8 +175,14 @@ fn handle_frac(g: &Gallery) -> (f32, f32) {
 fn handle_box_sits_at_value_fraction() {
     let g = gallery_with(XyPad::new(0.25, 0.75));
     let (fx, fy) = handle_frac(&g);
-    assert!((fx - 0.25).abs() < 0.06, "handle x ~= 0.25 fraction of the pad (got {fx})");
-    assert!((fy - 0.75).abs() < 0.06, "handle y ~= 0.75 fraction of the pad (got {fy})");
+    assert!(
+        (fx - 0.25).abs() < 0.06,
+        "handle x ~= 0.25 fraction of the pad (got {fx})"
+    );
+    assert!(
+        (fy - 0.75).abs() < 0.06,
+        "handle y ~= 0.75 fraction of the pad (got {fy})"
+    );
 
     // Anti-constant: moving the value moves the handle by the SAME fraction delta.
     // A constant marker would give delta 0.

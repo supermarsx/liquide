@@ -193,7 +193,11 @@ fn resolve_credentials(cli: &Cli) -> Result<(String, String)> {
         use std::io::Write;
         print!(
             "Password for {}: ",
-            if username.is_empty() { "session" } else { &username }
+            if username.is_empty() {
+                "session"
+            } else {
+                &username
+            }
         );
         std::io::stdout().flush().ok();
         let mut line = String::new();

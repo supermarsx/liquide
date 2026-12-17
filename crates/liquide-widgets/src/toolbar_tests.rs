@@ -31,14 +31,17 @@ fn horizontal_toolbar_lays_items_in_a_row() {
     // The three buttons are direct children; read their laid-out boxes.
     let children: Vec<_> = g.doc().children(root).to_vec();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    let boxes: Vec<_> = children
-        .iter()
-        .filter_map(|&c| q.box_of(c))
-        .collect();
+    let boxes: Vec<_> = children.iter().filter_map(|&c| q.box_of(c)).collect();
     assert_eq!(boxes.len(), 3, "three button items");
     // Strictly increasing x and roughly equal y -> a row.
-    assert!(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x, "items flow left-to-right");
-    assert!((boxes[0].y - boxes[2].y).abs() < 2.0, "items share a row (equal y)");
+    assert!(
+        boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x,
+        "items flow left-to-right"
+    );
+    assert!(
+        (boxes[0].y - boxes[2].y).abs() < 2.0,
+        "items share a row (equal y)"
+    );
 }
 
 /// A vertical toolbar stacks its items top-to-bottom.
@@ -72,9 +75,16 @@ fn separator_renders_a_divider() {
     let root = g.host.root_of("tb").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let sep = q.box_of_part(root, "separator").expect("separator box");
-    assert!(sep.height > 0.0 && sep.width > 0.0, "separator has a real extent");
+    assert!(
+        sep.height > 0.0 && sep.width > 0.0,
+        "separator has a real extent"
+    );
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (sep.x + sep.width / 2.0) as u32, (sep.y + sep.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (sep.x + sep.width / 2.0) as u32,
+        (sep.y + sep.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "separator must paint a divider");
 }
 
@@ -126,7 +136,11 @@ fn toolbar_surface_paints_background() {
     // The toolbar has 6px padding -> a 1px-in point is on the toolbar surface,
     // clear of the first item.
     let px = Gallery::pixel(&fb, (r.x + 2.0) as u32, (r.y + r.height / 2.0) as u32);
-    assert!(px.a > 0, "toolbar surface must paint its background (alpha {})", px.a);
+    assert!(
+        px.a > 0,
+        "toolbar surface must paint its background (alpha {})",
+        px.a
+    );
 }
 
 /// A spacer (flex-grow) pushes the following items to the far end: the item after
@@ -139,7 +153,11 @@ fn spacer_pushes_following_items_to_far_end() {
     let packed = Toolbar::new()
         .item(Button::new("A", "a").render())
         .item(Button::new("B", "b").render());
-    let mut gp = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-toolbar { width: 400px; }");
+    let mut gp = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-toolbar { width: 400px; }",
+    );
     gp.mount("tb", Box::new(packed));
     gp.relayout();
     let packed_gap = {
@@ -155,7 +173,11 @@ fn spacer_pushes_following_items_to_far_end() {
         .item(Button::new("A", "a").render())
         .spacer()
         .item(Button::new("B", "b").render());
-    let mut gs = Gallery::new(W, H, "lq-gallery { padding: 12px; } lq-toolbar { width: 400px; }");
+    let mut gs = Gallery::new(
+        W,
+        H,
+        "lq-gallery { padding: 12px; } lq-toolbar { width: 400px; }",
+    );
     gs.mount("tb", Box::new(spaced));
     gs.relayout();
     let (a_box, b_box) = {
@@ -199,8 +221,16 @@ fn vertical_separator_is_a_horizontal_divider() {
         sep.height
     );
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (sep.x + sep.width / 2.0) as u32, (sep.y + sep.height / 2.0) as u32);
-    assert!(px.a > 0, "vertical separator must paint a divider (alpha {})", px.a);
+    let px = Gallery::pixel(
+        &fb,
+        (sep.x + sep.width / 2.0) as u32,
+        (sep.y + sep.height / 2.0) as u32,
+    );
+    assert!(
+        px.a > 0,
+        "vertical separator must paint a divider (alpha {})",
+        px.a
+    );
 }
 
 /// Bookkeeping: item/separator counts.

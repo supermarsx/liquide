@@ -100,7 +100,13 @@ impl ScrollArea {
     /// Refresh the cached thumb fractions + track height from the laid-out
     /// viewport / content / track boxes so the next `render` sizes and positions
     /// the thumb in PIXELS off the real layout.
-    fn refresh_thumb_cache(&mut self, root: NodeId, viewport: Rect, content: Rect, layout: &LayoutQuery) {
+    fn refresh_thumb_cache(
+        &mut self,
+        root: NodeId,
+        viewport: Rect,
+        content: Rect,
+        layout: &LayoutQuery,
+    ) {
         self.thumb_frac = self.thumb_fraction(viewport, content);
         self.thumb_top_frac = self.thumb_offset_fraction(viewport, content);
         if let Some(track) = layout.box_of_part(root, "vtrack") {
@@ -290,12 +296,7 @@ impl WidgetBehavior for ScrollArea {
         outcome
     }
 
-    fn on_keyboard(
-        &mut self,
-        root: NodeId,
-        key: KeyInput,
-        layout: &LayoutQuery,
-    ) -> WidgetOutcome {
+    fn on_keyboard(&mut self, root: NodeId, key: KeyInput, layout: &LayoutQuery) -> WidgetOutcome {
         let Some((viewport, content)) = Self::boxes(root, layout) else {
             return WidgetOutcome::Ignored;
         };

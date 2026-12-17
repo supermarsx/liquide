@@ -4,7 +4,7 @@
 use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
-use crate::knob::{Knob, CHANGED_ACTION};
+use crate::knob::{CHANGED_ACTION, Knob};
 use crate::layout_query::LayoutQuery;
 
 const W: u32 = 240;
@@ -44,7 +44,11 @@ fn knob_renders_dial() {
         d.height
     );
     let fb = g.rasterize();
-    let px = Gallery::pixel(&fb, (d.x + d.width / 2.0) as u32, (d.y + d.height / 2.0) as u32);
+    let px = Gallery::pixel(
+        &fb,
+        (d.x + d.width / 2.0) as u32,
+        (d.y + d.height / 2.0) as u32,
+    );
     assert!(px.a > 0, "dial must paint");
 }
 
@@ -89,7 +93,10 @@ fn straight_up_is_midpoint_from_layout_center() {
     assert!(!actions.is_empty(), "press emits a value change");
     assert_eq!(actions.last().unwrap().name, CHANGED_ACTION);
     let v = as_knob(&g).value();
-    assert!((v - 50.0).abs() <= 4.0, "straight-up press ~= mid (got {v})");
+    assert!(
+        (v - 50.0).abs() <= 4.0,
+        "straight-up press ~= mid (got {v})"
+    );
 }
 
 /// The center used is the LAID-OUT center: re-positioning the dial via CSS moves
@@ -109,7 +116,10 @@ fn center_comes_from_layout_not_constant() {
     g.relayout();
     let d = dial(&g);
     let cx = d.x + d.width / 2.0;
-    assert!(cx > 200.0, "precondition: dial center shifted right (got {cx})");
+    assert!(
+        cx > 200.0,
+        "precondition: dial center shifted right (got {cx})"
+    );
 
     // Press straight above the SHIFTED center -> ~mid. If the behavior used a
     // constant center near the origin, this point would read as far to the right

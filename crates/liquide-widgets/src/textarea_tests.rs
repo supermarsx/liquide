@@ -15,7 +15,7 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::textarea::{TextArea, CHANGED_ACTION};
+use crate::textarea::{CHANGED_ACTION, TextArea};
 
 const W: u32 = 420;
 const H: u32 = 220;
@@ -75,8 +75,16 @@ fn textarea_renders_box() {
     let mut g = gallery_with(TextArea::new("type here"));
     let node = g.host.root_of("ta").unwrap();
     let r = g.box_of(node).expect("textarea lays out");
-    assert!((r.width - 360.0).abs() < 2.0, "width from CSS (got {})", r.width);
-    assert!((r.height - 160.0).abs() < 2.0, "height from CSS (got {})", r.height);
+    assert!(
+        (r.width - 360.0).abs() < 2.0,
+        "width from CSS (got {})",
+        r.width
+    );
+    assert!(
+        (r.height - 160.0).abs() < 2.0,
+        "height from CSS (got {})",
+        r.height
+    );
     let fb = g.rasterize();
     let px = Gallery::pixel(&fb, (r.x + 10.0) as u32, (r.y + 10.0) as u32);
     assert!(px.a > 0, "field must paint");
@@ -201,7 +209,10 @@ fn arrows_move_caret_across_lines_caret_y_from_layout() {
     g.key(KeyInput::new(keys::ARROW_UP, 0));
     g.relayout();
     assert_eq!(as_ta(&g).caret().0, 1);
-    assert!((caret_box(&g).y - caret_y_line1).abs() < 2.0, "Up returns to line 1's y");
+    assert!(
+        (caret_box(&g).y - caret_y_line1).abs() < 2.0,
+        "Up returns to line 1's y"
+    );
 }
 
 /// Left at column 0 wraps to the end of the previous line; Right at EOL wraps to
@@ -247,7 +258,11 @@ fn click_resolves_line_from_laid_out_row_box() {
     let r0 = row_box(&g, 0);
     g.left_click(r0.x + 4.0, r0.y + r0.height / 2.0);
     let _ = g.process();
-    assert_eq!(as_ta(&g).caret().0, 0, "click in row-0's box places caret on line 0");
+    assert_eq!(
+        as_ta(&g).caret().0,
+        0,
+        "click in row-0's box places caret on line 0"
+    );
 }
 
 /// A constant px-per-line model would FAIL: the rows are 20px tall via CSS but a
@@ -317,7 +332,11 @@ fn focus_restyles_pixels() {
         (cb.x + cb.width / 2.0) as u32,
         (cb.y + cb.height / 2.0) as u32,
     );
-    assert!(px.a > 0, "focused caret must paint a visible pixel (got alpha {})", px.a);
+    assert!(
+        px.a > 0,
+        "focused caret must paint a visible pixel (got alpha {})",
+        px.a
+    );
 }
 
 /// Wheel scrolling moves the content up (its laid-out y decreases) when the
@@ -325,7 +344,10 @@ fn focus_restyles_pixels() {
 #[test]
 fn wheel_scrolls_overflowing_content() {
     // 30 lines → content much taller than the 160px viewport.
-    let text = (0..30).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let text = (0..30)
+        .map(|i| format!("line {i}"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let mut g = gallery_with(TextArea::new("x").with_text(text));
     focus(&mut g);
     g.relayout();
@@ -346,7 +368,10 @@ fn wheel_scrolls_overflowing_content() {
     let _ = g.process();
     g.relayout();
 
-    assert!(as_ta(&g).scroll_y() > 0.0, "wheel must increase scroll offset");
+    assert!(
+        as_ta(&g).scroll_y() > 0.0,
+        "wheel must increase scroll offset"
+    );
     let content_y1 = {
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
         q.box_of_part(root, "content").unwrap().y
@@ -361,12 +386,20 @@ fn wheel_scrolls_overflowing_content() {
 /// laid out by CSS (the gutter box has a real width from CSS).
 #[test]
 fn gutter_renders_line_numbers() {
-    let mut g = gallery_with(TextArea::new("x").with_text("one\ntwo\nthree").with_gutter(true));
+    let mut g = gallery_with(
+        TextArea::new("x")
+            .with_text("one\ntwo\nthree")
+            .with_gutter(true),
+    );
     g.relayout();
     let root = g.host.root_of("ta").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
     let gutter = q.box_of_part(root, "gutter").expect("gutter box");
-    assert!(gutter.width > 10.0, "gutter has a CSS width (got {})", gutter.width);
+    assert!(
+        gutter.width > 10.0,
+        "gutter has a CSS width (got {})",
+        gutter.width
+    );
     // Each line gets a numbered row.
     for i in 0..3 {
         assert!(
@@ -384,7 +417,10 @@ fn gutter_toggles_off() {
     {
         let root = g.host.root_of("ta").unwrap();
         let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-        assert!(q.box_of_part(root, "gutter").is_some(), "gutter present when enabled");
+        assert!(
+            q.box_of_part(root, "gutter").is_some(),
+            "gutter present when enabled"
+        );
     }
     // Toggle off directly + re-render.
     {
@@ -402,7 +438,10 @@ fn gutter_toggles_off() {
     g.relayout();
     let root = g.host.root_of("ta").unwrap();
     let q = LayoutQuery::new(g.hit_test_engine(), g.doc());
-    assert!(q.box_of_part(root, "gutter").is_none(), "gutter removed when disabled");
+    assert!(
+        q.box_of_part(root, "gutter").is_none(),
+        "gutter removed when disabled"
+    );
 }
 
 /// Disabled areas swallow keystrokes and clicks.

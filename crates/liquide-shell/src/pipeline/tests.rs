@@ -144,7 +144,9 @@ fn img_element_emits_image_scene_node_sized_by_css_box_with_object_fit() {
     // id as the scene node (so register_image lands on this node's texture key).
     let pending = pipeline.pending_images();
     assert!(
-        pending.iter().any(|(id, url)| *id == image_id && url == "hero.png"),
+        pending
+            .iter()
+            .any(|(id, url)| *id == image_id && url == "hero.png"),
         "img src must be queued in pending_images keyed by the node image_id; got {pending:?}"
     );
 }
@@ -169,8 +171,7 @@ fn img_object_fit_cover_maps_to_cover_and_fill_maps_to_fill() {
         ));
         let mut desktop = DesktopDocument::from_html(r#"<img id="p" src="p.png">"#);
         let (nodes, _) = pipeline.render_to_scene(&mut desktop.doc, 0, 16.0);
-        let (_, _, _, fit, _) =
-            find_image_node(&nodes).expect("img emits an Image node");
+        let (_, _, _, fit, _) = find_image_node(&nodes).expect("img emits an Image node");
         assert_eq!(fit, expected, "object-fit: {css_fit}");
     }
 }
@@ -227,17 +228,15 @@ fn active_animation_does_not_force_full_tree_restyle() {
 
     // Start a real transition on `animating` (opacity 1 → 0 over 1s). This makes
     // the transition engine active without dirtying the DOM.
-    pipeline
-        .transition_engine
-        .start(
-            animating,
-            "opacity",
-            1.0,
-            0.0,
-            1000.0,
-            0.0,
-            liquide_animation::EasingFunction::Linear,
-        );
+    pipeline.transition_engine.start(
+        animating,
+        "opacity",
+        1.0,
+        0.0,
+        1000.0,
+        0.0,
+        liquide_animation::EasingFunction::Linear,
+    );
     assert!(pipeline.transition_engine.active_count() > 0);
 
     // Frame 1: animation active, DOM clean → scoped-animation path.
@@ -351,8 +350,7 @@ fn container_query_uses_real_host_size_not_viewport() {
         }
         "#,
     );
-    let mut desktop =
-        DesktopDocument::from_html(r#"<host id="host"><child id="child" /></host>"#);
+    let mut desktop = DesktopDocument::from_html(r#"<host id="host"><child id="child" /></host>"#);
 
     let (output, _a) = pipeline.run(&mut desktop.doc, 16.0);
 
@@ -364,7 +362,11 @@ fn container_query_uses_real_host_size_not_viewport() {
     // query against the 1000px viewport (the pre-TODO-11 bug) the color would be
     // the red override.
     assert_eq!(
-        (child_style.color.r, child_style.color.g, child_style.color.b),
+        (
+            child_style.color.r,
+            child_style.color.g,
+            child_style.color.b
+        ),
         (10, 10, 10),
         "@container (min-width:400px) must NOT match a 120px-wide container — it \
          must evaluate against the REAL host size, not the {}px viewport",
@@ -404,8 +406,7 @@ fn container_query_matches_when_real_host_is_large_enough() {
         }
         "#,
     );
-    let mut desktop =
-        DesktopDocument::from_html(r#"<host id="host"><child id="child" /></host>"#);
+    let mut desktop = DesktopDocument::from_html(r#"<host id="host"><child id="child" /></host>"#);
 
     let (output, _a) = pipeline.run(&mut desktop.doc, 16.0);
 
@@ -413,7 +414,11 @@ fn container_query_matches_when_real_host_is_large_enough() {
     let child_style = output.styles.get(child_id).expect("child style");
 
     assert_eq!(
-        (child_style.color.r, child_style.color.g, child_style.color.b),
+        (
+            child_style.color.r,
+            child_style.color.g,
+            child_style.color.b
+        ),
         (200, 0, 0),
         "@container (min-width:400px) must match a 500px-wide host (after the \
          second pass re-evaluates against the measured size)"
@@ -464,8 +469,7 @@ fn container_query_resolves_to_container_value_on_first_frame_not_viewport() {
         }
         "#,
     );
-    let mut desktop =
-        DesktopDocument::from_html(r#"<host id="host"><child id="child" /></host>"#);
+    let mut desktop = DesktopDocument::from_html(r#"<host id="host"><child id="child" /></host>"#);
 
     // EXACTLY ONE frame — the first rendered frame.
     let (output, _a) = pipeline.run(&mut desktop.doc, 16.0);
@@ -474,7 +478,11 @@ fn container_query_resolves_to_container_value_on_first_frame_not_viewport() {
     let child_style = output.styles.get(child_id).expect("child style");
 
     assert_eq!(
-        (child_style.color.r, child_style.color.g, child_style.color.b),
+        (
+            child_style.color.r,
+            child_style.color.g,
+            child_style.color.b
+        ),
         (0, 0, 200),
         "on the FIRST frame the child must take the CONTAINER-derived value \
          (min-width:200px matches the 300px host → blue). Red (200,0,0) means the \
@@ -982,9 +990,7 @@ fn hairline_divider_snaps_to_single_row() {
     });
 
     let nodes = pipeline.display_list_to_scene(&list, 0);
-    let b = first_bounds_of(&nodes, |k| {
-        matches!(k, SceneNodeKind::Background { .. })
-    });
+    let b = first_bounds_of(&nodes, |k| matches!(k, SceneNodeKind::Background { .. }));
 
     // Top edge must be a whole pixel.
     assert_eq!(
@@ -1001,7 +1007,11 @@ fn hairline_divider_snaps_to_single_row() {
         b.height
     );
     // Its bottom edge is therefore also integer (covers exactly row b.y).
-    assert_eq!(b.bottom(), b.bottom().round(), "hairline bottom must be integer");
+    assert_eq!(
+        b.bottom(),
+        b.bottom().round(),
+        "hairline bottom must be integer"
+    );
 }
 
 /// A border box at a fractional origin must have integer edges so the renderer
@@ -1544,7 +1554,8 @@ fn base_layers_survive_theme_load_and_switch_in_rendered_engine() {
     );
     let after_load = pipeline.render_to_scene(&desktop.doc, 0, 16.0).0;
     assert!(
-        background_colors(&after_load).contains(&Color::new(BASE_PROBE, BASE_PROBE, BASE_PROBE, 255)),
+        background_colors(&after_load)
+            .contains(&Color::new(BASE_PROBE, BASE_PROBE, BASE_PROBE, 255)),
         "base-layer rule must SURVIVE the theme LOAD into the rendered engine \
          (theme-only rebuild would drop it — the t180 bug); got {:?}",
         background_colors(&after_load)
@@ -1562,8 +1573,7 @@ fn base_layers_survive_theme_load_and_switch_in_rendered_engine() {
         }
         "#,
     );
-    let desktop2 =
-        DesktopDocument::from_html(r#"<base-probe id="bp" /><switch-probe id="sp" />"#);
+    let desktop2 = DesktopDocument::from_html(r#"<base-probe id="bp" /><switch-probe id="sp" />"#);
     let after_switch = pipeline.render_to_scene(&desktop2.doc, 1, 16.0).0;
     let switch_colors = background_colors(&after_switch);
     assert!(
@@ -1743,7 +1753,10 @@ fn macos_dropdown_menu_is_dark_translucent_with_graphite_hover() {
     let (output, _a) = pipeline.run(&mut desktop.doc, 16.0);
 
     // ── The dropdown surface itself: dark + translucent (vibrancy). ──
-    let cm = desktop.doc.get_element_by_id("cm").expect("context-menu node");
+    let cm = desktop
+        .doc
+        .get_element_by_id("cm")
+        .expect("context-menu node");
     let cm_style = output.styles.get(cm).expect("context-menu style");
     let cm_bg = cm_style.background_color;
     assert!(
@@ -1779,7 +1792,10 @@ fn macos_dropdown_menu_is_dark_translucent_with_graphite_hover() {
     );
 
     // ── The non-hovered row stays unselected (the hover teeth aren't vacuous). ──
-    let mi = desktop.doc.get_element_by_id("mi").expect("plain menu-item");
+    let mi = desktop
+        .doc
+        .get_element_by_id("mi")
+        .expect("plain menu-item");
     let plain_bg = output.styles.get(mi).expect("plain style").background_color;
     assert!(
         plain_bg.a == 0 || plain_bg != hover_bg,
@@ -1878,7 +1894,9 @@ fn liquid_glass_launcher_children_fit_the_padded_panel() {
     pipeline.add_base_layer(VARIABLES_CSS);
     pipeline.add_base_layer(COMPONENTS_CSS);
     pipeline.add_base_layer(WIDGETS_CSS);
-    pipeline.add_base_layer(include_str!("../../../../assets/themes/components/launcher.css"));
+    pipeline.add_base_layer(include_str!(
+        "../../../../assets/themes/components/launcher.css"
+    ));
     pipeline.set_theme(theme_loader::default_liquid_glass_css());
     let mut desktop = DesktopDocument::from_html(
         r#"<launcher-overlay id="launcher-overlay"><launcher id="shell-launcher">
@@ -1892,14 +1910,23 @@ fn liquid_glass_launcher_children_fit_the_padded_panel() {
     let (output, _) = pipeline.run(&mut desktop.doc, 16.0);
     let bounds = |id| {
         let node = desktop.doc.get_element_by_id(id).expect("launcher element");
-        let box_id = output.layout.find_box_id_by_node(node).expect("laid-out element");
+        let box_id = output
+            .layout
+            .find_box_id_by_node(node)
+            .expect("laid-out element");
         output.layout.absolute_border_rect(box_id)
     };
     let panel = bounds("shell-launcher");
-    assert!(panel.width >= 400.0, "expected the full launcher panel: {panel:?}");
+    assert!(
+        panel.width >= 400.0,
+        "expected the full launcher panel: {panel:?}"
+    );
     for id in ["launcher-search", "launcher-results", "selected-item"] {
         let child = bounds(id);
-        assert!(child.width > 0.0 && child.height > 0.0, "{id} must be visible");
+        assert!(
+            child.width > 0.0 && child.height > 0.0,
+            "{id} must be visible"
+        );
         assert!(
             child.x >= panel.x && child.right() <= panel.right(),
             "{id} overflows panel: {child:?} outside {panel:?}"

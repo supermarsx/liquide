@@ -1036,7 +1036,10 @@ fn hit_test_overflow_clip_respects_transform_space() {
             cs.overflow_y = Overflow::Hidden;
             styles.insert(clipper_node, cs);
             let mut ms = ComputedStyle::default();
-            ms.transform = vec![Transform::Translate(LengthPercent::Px(100.0), LengthPercent::ZERO)];
+            ms.transform = vec![Transform::Translate(
+                LengthPercent::Px(100.0),
+                LengthPercent::ZERO,
+            )];
             styles.insert(middle_node, ms);
             styles.insert(child_node, ComputedStyle::default());
             styles

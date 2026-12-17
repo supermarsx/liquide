@@ -16,8 +16,8 @@
 use liquide_http::{HttpClient, HttpClientApi, HttpConfig, HttpError, RequestId};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 /// How the test server should respond to each accepted connection.
@@ -219,7 +219,10 @@ fn connection_refused_yields_transport_error() {
     let id = client.fetch(&format!("http://{addr}/x"));
     let result = await_result(&client, id, Duration::from_secs(10)).expect("result delivered");
     assert!(
-        matches!(result, Err(HttpError::Transport(_)) | Err(HttpError::Timeout(_))),
+        matches!(
+            result,
+            Err(HttpError::Transport(_)) | Err(HttpError::Timeout(_))
+        ),
         "connection refused must be an Err, got {result:?}"
     );
 }

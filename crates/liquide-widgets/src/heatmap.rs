@@ -106,7 +106,13 @@ impl Heatmap {
     }
 
     /// Resolve the hovered cell from a pointer position against the laid-out plot.
-    fn cell_at(&self, root: NodeId, x: f32, y: f32, layout: &LayoutQuery) -> Option<(usize, usize)> {
+    fn cell_at(
+        &self,
+        root: NodeId,
+        x: f32,
+        y: f32,
+        layout: &LayoutQuery,
+    ) -> Option<(usize, usize)> {
         let plot = layout.box_of_part(root, "plot")?;
         if self.rows == 0 || self.cols == 0 {
             return None;
@@ -185,7 +191,11 @@ impl WidgetBehavior for Heatmap {
         // now resolves) — its laid-out box reflects the band directly (no scaleY).
         // Both axes rescale with the box; the colour encodes the value.
         let mut plot = TemplateNode::el("lq-heatmap-plot").attr("data-part", "plot");
-        let row_h = if self.rows == 0 { 100.0 } else { 100.0 / self.rows as f32 };
+        let row_h = if self.rows == 0 {
+            100.0
+        } else {
+            100.0 / self.rows as f32
+        };
 
         for c in 0..self.cols {
             let mut col = TemplateNode::el("lq-heatmap-col").attr("data-part", "col");

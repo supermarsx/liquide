@@ -75,7 +75,11 @@ pub struct ViewItem {
 
 impl ViewItem {
     /// An item with a value, icon glyph, and label.
-    pub fn new(value: impl Into<String>, icon: impl Into<String>, label: impl Into<String>) -> Self {
+    pub fn new(
+        value: impl Into<String>,
+        icon: impl Into<String>,
+        label: impl Into<String>,
+    ) -> Self {
         Self {
             value: value.into(),
             icon: icon.into(),
@@ -184,7 +188,9 @@ impl ListView {
 
     /// The selected value, if any.
     pub fn selected_value(&self) -> Option<&str> {
-        self.selected.and_then(|i| self.items.get(i)).map(|it| it.value.as_str())
+        self.selected
+            .and_then(|i| self.items.get(i))
+            .map(|it| it.value.as_str())
     }
 
     /// The keyboard cursor.
@@ -422,10 +428,7 @@ mod icon_tests {
     /// child, so a regression to the text-child form fails.
     #[test]
     fn item_icon_is_a_data_icon_leaf_not_text() {
-        let lv = ListView::new(
-            ViewMode::List,
-            [ViewItem::new("f", "folder", "Documents")],
-        );
+        let lv = ListView::new(ViewMode::List, [ViewItem::new("f", "folder", "Documents")]);
         let tree = lv.render();
         let icon = find_item_icon(&tree).expect("item must emit an icon element");
         let data_icon = icon
@@ -450,7 +453,12 @@ mod icon_tests {
     /// icon-above; the leaf itself is mode-independent).
     #[test]
     fn item_icon_leaf_emitted_in_every_mode() {
-        for mode in [ViewMode::Icons, ViewMode::List, ViewMode::Details, ViewMode::Tiles] {
+        for mode in [
+            ViewMode::Icons,
+            ViewMode::List,
+            ViewMode::Details,
+            ViewMode::Tiles,
+        ] {
             let lv = ListView::new(mode, [ViewItem::new("t", "text-x-generic", "readme.txt")]);
             let tree = lv.render();
             let icon = find_item_icon(&tree)

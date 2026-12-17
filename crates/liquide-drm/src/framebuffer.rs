@@ -325,7 +325,12 @@ pub(crate) fn allocate_dumb_buffer_via_fd(
     bpp: u32,
 ) -> Result<DumbBuffer> {
     let mut args = create_dumb_buffer_args(width, height, bpp);
-    crate::ioctl::drm_ioctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, "MODE_CREATE_DUMB", &mut args)?;
+    crate::ioctl::drm_ioctl(
+        fd,
+        DRM_IOCTL_MODE_CREATE_DUMB,
+        "MODE_CREATE_DUMB",
+        &mut args,
+    )?;
     Ok(DumbBuffer {
         handle: args.handle,
         pitch: args.pitch,
@@ -399,12 +404,7 @@ pub(crate) fn add_fb2_via_fd(
 /// On `ADDFB2` failure the freshly-allocated [`DumbBuffer`] is dropped on
 /// the error path, releasing the kernel-side handle via `DESTROY_DUMB`.
 #[cfg(any(test, target_os = "linux"))]
-pub(crate) fn create_via_fd(
-    fd: i32,
-    width: u32,
-    height: u32,
-    bpp: u32,
-) -> Result<DrmFramebuffer> {
+pub(crate) fn create_via_fd(fd: i32, width: u32, height: u32, bpp: u32) -> Result<DrmFramebuffer> {
     let dumb = allocate_dumb_buffer_via_fd(fd, width, height, bpp)?;
     let pixel_format = Fourcc::XRGB8888;
     // Explicit `match` so the error path's `dumb` drop is obvious — `?` would

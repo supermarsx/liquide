@@ -11,13 +11,18 @@ use crate::behavior::KeyInput;
 use crate::gallery::Gallery;
 use crate::keys;
 use crate::layout_query::LayoutQuery;
-use crate::tabs::{Tabs, CHANGED_ACTION};
+use crate::tabs::{CHANGED_ACTION, Tabs};
 
 const W: u32 = 420;
 const H: u32 = 240;
 
 fn as_tabs<'a>(g: &'a Gallery, id: &str) -> &'a Tabs {
-    g.host.behavior(id).unwrap().as_any().downcast_ref::<Tabs>().unwrap()
+    g.host
+        .behavior(id)
+        .unwrap()
+        .as_any()
+        .downcast_ref::<Tabs>()
+        .unwrap()
 }
 
 fn three_tabs() -> Tabs {
@@ -78,7 +83,10 @@ fn clicking_tab_switches_panel() {
     assert_eq!(as_tabs(&g, "t").selected_index(), 1);
 
     g.relayout();
-    assert!(panel_text(&g, "t").contains("second"), "second panel now shown");
+    assert!(
+        panel_text(&g, "t").contains("second"),
+        "second panel now shown"
+    );
     assert!(!panel_text(&g, "t").contains("first"), "first panel hidden");
 }
 
@@ -118,14 +126,20 @@ fn active_tab_restyles_pixels() {
     g.relayout();
 
     let t1 = tab_box(&g, "t", 1);
-    let (cx, cy) = ((t1.x + t1.width / 2.0) as u32, (t1.y + t1.height - 2.0) as u32);
+    let (cx, cy) = (
+        (t1.x + t1.width / 2.0) as u32,
+        (t1.y + t1.height - 2.0) as u32,
+    );
     let before = Gallery::pixel(&g.rasterize(), cx, cy);
 
     g.left_click(t1.x + t1.width / 2.0, t1.y + t1.height / 2.0);
     let _ = g.process();
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert!(before != after, "active tab must restyle (before {before:?} after {after:?})");
+    assert!(
+        before != after,
+        "active tab must restyle (before {before:?} after {after:?})"
+    );
 }
 
 /// Arrow keys move the active tab (wrapping); Home/End jump.
@@ -159,7 +173,11 @@ fn disabled_tabs_ignore_input() {
     let _ = g.process();
     g.host.set_focus(Some("t"), &mut g.doc, &mut g.dispatcher);
     g.key(KeyInput::new(keys::ARROW_RIGHT, 0));
-    assert_eq!(as_tabs(&g, "t").selected_index(), 0, "disabled tabs hold selection");
+    assert_eq!(
+        as_tabs(&g, "t").selected_index(),
+        0,
+        "disabled tabs hold selection"
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -187,7 +205,11 @@ fn selected_tab_indicator_paints_accent_underline() {
     let fb = g.rasterize();
     let sel_underline = Gallery::pixel(&fb, (t0.x + t0.width / 2.0) as u32, row);
     let unsel_underline = Gallery::pixel(&fb, (t1.x + t1.width / 2.0) as u32, row);
-    assert!(sel_underline.a > 0, "selected tab underline must paint (alpha {})", sel_underline.a);
+    assert!(
+        sel_underline.a > 0,
+        "selected tab underline must paint (alpha {})",
+        sel_underline.a
+    );
     assert!(
         sel_underline != unsel_underline,
         "selected tab's accent underline must differ from an unselected tab's bottom edge \
@@ -208,13 +230,19 @@ fn checked_styling_follows_selection_movement() {
     let t1 = tab_box(&g, "t", 1);
     // Sample the bottom-border underline row for each tab.
     let row = (t0.y + t0.height - 1.0) as u32;
-    let (x0, x1) = ((t0.x + t0.width / 2.0) as u32, (t1.x + t1.width / 2.0) as u32);
+    let (x0, x1) = (
+        (t0.x + t0.width / 2.0) as u32,
+        (t1.x + t1.width / 2.0) as u32,
+    );
 
     let fb0 = g.rasterize();
     let t0_before = Gallery::pixel(&fb0, x0, row);
     let t1_before = Gallery::pixel(&fb0, x1, row);
     // Precondition: with tab-0 selected, the two underlines differ.
-    assert!(t0_before != t1_before, "precondition: tab-0 selected underline differs from tab-1");
+    assert!(
+        t0_before != t1_before,
+        "precondition: tab-0 selected underline differs from tab-1"
+    );
 
     // Move selection to tab-1.
     g.left_click(t1.x + t1.width / 2.0, t1.y + t1.height / 2.0);
@@ -238,8 +266,14 @@ fn checked_styling_follows_selection_movement() {
     );
     // And the two tabs swapped roles: tab-1's NEW look matches tab-0's OLD
     // selected look; tab-0's NEW look matches tab-1's OLD unselected look.
-    assert_eq!(t1_after, t0_before, "tab-1 now wears the selected-underline pixels tab-0 had");
-    assert_eq!(t0_after, t1_before, "tab-0 now wears the unselected pixels tab-1 had");
+    assert_eq!(
+        t1_after, t0_before,
+        "tab-1 now wears the selected-underline pixels tab-0 had"
+    );
+    assert_eq!(
+        t0_after, t1_before,
+        "tab-0 now wears the unselected pixels tab-1 had"
+    );
 }
 
 /// `:hover` restyles a tab's pixels: hovering an UNSELECTED tab swaps its
@@ -261,7 +295,11 @@ fn hovering_tab_restyles_pixels() {
     g.pointer_move(t1.x + t1.width / 2.0, t1.y + t1.height / 2.0);
     let _ = g.process();
     g.relayout();
-    assert_eq!(as_tabs(&g, "t").selected_index(), 0, "hover must not change selection");
+    assert_eq!(
+        as_tabs(&g, "t").selected_index(),
+        0,
+        "hover must not change selection"
+    );
 
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
     assert!(
@@ -294,5 +332,8 @@ fn unhovering_tab_reverts_pixels() {
     let _ = g.process();
     g.relayout();
     let after = Gallery::pixel(&g.rasterize(), cx, cy);
-    assert_eq!(after, resting, "leaving the tab must revert hover pixels to the resting look");
+    assert_eq!(
+        after, resting,
+        "leaving the tab must revert hover pixels to the resting look"
+    );
 }

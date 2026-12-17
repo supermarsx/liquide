@@ -143,7 +143,6 @@ impl Shell {
             .as_ref()
             .is_some_and(liquide_tooltip::TooltipManager::is_visible)
     }
-
 }
 
 #[cfg(test)]

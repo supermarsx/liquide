@@ -25,11 +25,11 @@ use std::time::Instant;
 use boa_engine::gc::{Finalize, Gc, GcRefCell, Trace};
 use boa_engine::object::JsObject;
 use boa_engine::property::Attribute;
-use boa_engine::{js_string, Context, JsError, JsValue, NativeFunction, Source};
+use boa_engine::{Context, JsError, JsValue, NativeFunction, Source, js_string};
 
 use crate::{
-    AppWidgetAction, AppWidgetModel, Result, ScriptHostApi, ScriptHostError, ScriptSandboxConfig,
-    APPLY_ACTION_FN, RENDER_FN,
+    APPLY_ACTION_FN, AppWidgetAction, AppWidgetModel, RENDER_FN, Result, ScriptHostApi,
+    ScriptHostError, ScriptSandboxConfig,
 };
 
 /// A command sent from the [`ScriptHost`] handle to its worker thread.
@@ -130,7 +130,9 @@ impl Engine {
             ScriptHostError::Runtime(format!("`{name}` is not defined as a function"))
         })?;
         if !obj.is_callable() {
-            return Err(ScriptHostError::Runtime(format!("`{name}` is not callable")));
+            return Err(ScriptHostError::Runtime(format!(
+                "`{name}` is not callable"
+            )));
         }
         Ok(obj)
     }

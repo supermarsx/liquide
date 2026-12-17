@@ -560,25 +560,29 @@ impl SoftwareRenderer {
 
         // Resolve the primary face and snapshot (char, glyph_id) pairs while
         // holding the lock briefly, then drop the lock before enqueueing requests.
-        let face_and_glyphs: Option<(liquide_font_rasterizer::database::FontFaceId, Vec<(char, u32)>)> = {
+        let face_and_glyphs: Option<(
+            liquide_font_rasterizer::database::FontFaceId,
+            Vec<(char, u32)>,
+        )> = {
             use ab_glyph::Font;
             let db = self
                 .font_worker
                 .font_db()
                 .lock()
                 .unwrap_or_else(|p| p.into_inner());
-            db.resolve(font_family, font_weight, italic).and_then(|face_id| {
-                db.get(face_id).map(|face| {
-                    let pairs = PREWARM_CHARS
-                        .chars()
-                        .filter_map(|ch| {
-                            let gid = face.font.glyph_id(ch).0 as u32;
-                            (gid != 0).then_some((ch, gid))
-                        })
-                        .collect::<Vec<_>>();
-                    (face_id, pairs)
+            db.resolve(font_family, font_weight, italic)
+                .and_then(|face_id| {
+                    db.get(face_id).map(|face| {
+                        let pairs = PREWARM_CHARS
+                            .chars()
+                            .filter_map(|ch| {
+                                let gid = face.font.glyph_id(ch).0 as u32;
+                                (gid != 0).then_some((ch, gid))
+                            })
+                            .collect::<Vec<_>>();
+                        (face_id, pairs)
+                    })
                 })
-            })
         };
 
         let Some((face_id, pairs)) = face_and_glyphs else {
@@ -2300,8 +2304,7 @@ impl SoftwareRenderer {
                             if y1 > fy && ((x1 - x0) * (fy - y0) - (fx - x0) * (y1 - y0)) > 0.0 {
                                 winding += 1;
                             }
-                        } else if y1 <= fy
-                            && ((x1 - x0) * (fy - y0) - (fx - x0) * (y1 - y0)) < 0.0
+                        } else if y1 <= fy && ((x1 - x0) * (fy - y0) - (fx - x0) * (y1 - y0)) < 0.0
                         {
                             winding -= 1;
                         }

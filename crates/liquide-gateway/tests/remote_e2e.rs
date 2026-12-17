@@ -19,8 +19,8 @@ use liquide_gateway::{
 };
 use liquide_protocol::messages::common::DisplayInfo;
 use liquide_protocol::messages::control::{
-    build_resume_token, CapabilitiesMsg, ClientHello, LoginPrompt, LoginResponse, LoginSuccess,
-    ServerHello,
+    CapabilitiesMsg, ClientHello, LoginPrompt, LoginResponse, LoginSuccess, ServerHello,
+    build_resume_token,
 };
 use liquide_protocol::version;
 
@@ -103,7 +103,9 @@ fn client_tls() -> Arc<rustls::ClientConfig> {
 async fn send<W: AsyncWriteExt + Unpin, T: serde::Serialize>(w: &mut W, msg: &T) {
     let mut buf = Vec::new();
     ciborium::into_writer(msg, &mut buf).unwrap();
-    w.write_all(&(buf.len() as u32).to_le_bytes()).await.unwrap();
+    w.write_all(&(buf.len() as u32).to_le_bytes())
+        .await
+        .unwrap();
     w.write_all(&buf).await.unwrap();
     w.flush().await.unwrap();
 }

@@ -158,8 +158,8 @@ mod drift_guard_tests {
 #[cfg(test)]
 mod macos_dark_token_tests {
     use super::*;
-    use liquide_style_engine::engine::ViewportSize;
     use liquide_style_engine::StyleEngine;
+    use liquide_style_engine::engine::ViewportSize;
     use liquide_theme_css::{ThemeEngine, ThemeParser};
 
     /// On-disk asset paths (read at runtime, like the drift-guard, so the test
@@ -177,7 +177,13 @@ mod macos_dark_token_tests {
     /// are read back through the SAME `resolve_variable` path the shell uses for
     /// `--menu-item-height`, focus rings, etc. (see `accessors.rs`).
     fn cascade() -> StyleEngine {
-        let mut engine = StyleEngine::new(ViewportSize { width: 1280.0, height: 720.0 }, 16.0);
+        let mut engine = StyleEngine::new(
+            ViewportSize {
+                width: 1280.0,
+                height: 720.0,
+            },
+            16.0,
+        );
         engine.add_stylesheet(&asset("variables.css"));
         engine.add_stylesheet(macos_dark::CSS);
         engine
@@ -266,8 +272,7 @@ mod macos_dark_token_tests {
         let stylesheet = ThemeParser::new()
             .parse_str(macos_dark::CSS)
             .expect("macos_dark.css must parse standalone");
-        let theme =
-            crate::theme_loader::css_to_shell_theme(&ThemeEngine::new(stylesheet));
+        let theme = crate::theme_loader::css_to_shell_theme(&ThemeEngine::new(stylesheet));
         let desk = theme.desktop_background;
         assert!(
             desk.r < 80 && desk.g < 80 && desk.b < 80,

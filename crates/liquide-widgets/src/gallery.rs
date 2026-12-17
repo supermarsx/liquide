@@ -115,8 +115,7 @@ impl Gallery {
     /// mounting / after any state change before injecting events or rasterizing.
     pub fn relayout(&mut self) {
         let (_nodes, output, _animating) =
-            self.pipeline
-                .render_to_scene_with_output(&self.doc, 0, 0.0);
+            self.pipeline.render_to_scene_with_output(&self.doc, 0, 0.0);
         self.hit_test = Some(HitTestEngine::new(
             Arc::clone(&output.layout),
             Arc::clone(&output.styles),
@@ -134,8 +133,7 @@ impl Gallery {
     /// CPU renderer (deterministic capture path).
     pub fn rasterize(&mut self) -> FrameBuffer {
         let (nodes, _output, _animating) =
-            self.pipeline
-                .render_to_scene_with_output(&self.doc, 0, 0.0);
+            self.pipeline.render_to_scene_with_output(&self.doc, 0, 0.0);
         let screen = CompRect::new(0.0, 0.0, self.width as f32, self.height as f32);
         let mut scene = SceneNode::new(0, SceneNodeKind::Root, NodeProperties::new(screen));
         for n in nodes {
@@ -205,9 +203,7 @@ impl Gallery {
     pub fn left_click(&mut self, x: f32, y: f32) {
         let hit = self.hit_test.take().expect("relayout before events");
         let p = Point::new(x, y);
-        let _ = self
-            .dispatcher
-            .dispatch_mouse_move(p, &mut self.doc, &hit);
+        let _ = self.dispatcher.dispatch_mouse_move(p, &mut self.doc, &hit);
         let _ = self
             .dispatcher
             .dispatch_mouse_down(p, MouseButton::Left, &mut self.doc, &hit);

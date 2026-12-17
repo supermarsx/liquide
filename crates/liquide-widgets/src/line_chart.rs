@@ -87,13 +87,23 @@ impl LineChart {
 
     /// The longest series length (the x-axis category count).
     fn max_len(&self) -> usize {
-        self.series.iter().map(|s| s.values.len()).max().unwrap_or(0)
+        self.series
+            .iter()
+            .map(|s| s.values.len())
+            .max()
+            .unwrap_or(0)
     }
 
     /// Resolve the hovered point from a pointer position against the laid-out
     /// plot box: the nearest x-index, then the series whose value at that index is
     /// vertically closest to the pointer.
-    fn point_at(&self, root: NodeId, x: f32, y: f32, layout: &LayoutQuery) -> Option<(usize, usize)> {
+    fn point_at(
+        &self,
+        root: NodeId,
+        x: f32,
+        y: f32,
+        layout: &LayoutQuery,
+    ) -> Option<(usize, usize)> {
         let plot = layout.box_of_part(root, "plot")?;
         let n = self.max_len();
         let idx = chart::nearest_point_index(plot.x, plot.width, x, n)?;
@@ -270,9 +280,10 @@ impl WidgetBehavior for LineChart {
         // The hover tooltip: pinned to the top of the plot (a value readout). Its
         // text is the hovered datum (value-driven); the readout box geometry is CSS.
         if let Some((si, pi)) = self.hover {
-            if let (Some(s), Some(&v)) =
-                (self.series.get(si), self.series.get(si).and_then(|s| s.values.get(pi)))
-            {
+            if let (Some(s), Some(&v)) = (
+                self.series.get(si),
+                self.series.get(si).and_then(|s| s.values.get(pi)),
+            ) {
                 let label = if s.name.is_empty() {
                     format!("{v}")
                 } else {

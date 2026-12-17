@@ -677,9 +677,7 @@ mod tests {
     fn cursor_appearance_is_css_driven_from_disk_asset() {
         let css = include_str!("../../../assets/themes/liquid_glass.css");
         let parser = ThemeParser::new();
-        let stylesheet = parser
-            .parse_str(css)
-            .expect("liquid_glass.css must parse");
+        let stylesheet = parser.parse_str(css).expect("liquid_glass.css must parse");
         let engine = ThemeEngine::new(stylesheet);
         let theme = css_to_shell_theme(&engine);
 
@@ -711,8 +709,14 @@ mod tests {
         let small = parse("cursor { color: rgb(255,255,255); scale: 1.0; }");
         let large = parse("cursor { color: rgb(255,255,255); scale: 2.5; }");
 
-        assert!((small - 1.0).abs() < f32::EPSILON, "scale 1.0 expected, got {small}");
-        assert!((large - 2.5).abs() < f32::EPSILON, "scale 2.5 expected, got {large}");
+        assert!(
+            (small - 1.0).abs() < f32::EPSILON,
+            "scale 1.0 expected, got {small}"
+        );
+        assert!(
+            (large - 2.5).abs() < f32::EPSILON,
+            "scale 2.5 expected, got {large}"
+        );
         assert!(
             large > small,
             "a larger CSS cursor scale must yield a larger resolved scale ({large} vs {small})"
@@ -731,10 +735,16 @@ mod tests {
 
         // No scale declared → default 1.0.
         let unset = parse("cursor { color: rgb(0,0,0); }");
-        assert!((unset - 1.0).abs() < f32::EPSILON, "unset scale must default to 1.0");
+        assert!(
+            (unset - 1.0).abs() < f32::EPSILON,
+            "unset scale must default to 1.0"
+        );
 
         // Zero / negative are rejected → default 1.0.
         let zero = parse("cursor { color: rgb(0,0,0); scale: 0; }");
-        assert!((zero - 1.0).abs() < f32::EPSILON, "scale 0 must fall back to 1.0");
+        assert!(
+            (zero - 1.0).abs() < f32::EPSILON,
+            "scale 0 must fall back to 1.0"
+        );
     }
 }

@@ -711,9 +711,7 @@ mod tests {
         let dynimg = image::DynamicImage::ImageRgba8(img);
         let mut bytes = std::io::Cursor::new(Vec::new());
         // JPEG/GIF want RGB(A) handled by the encoder; write_to picks the codec.
-        dynimg
-            .write_to(&mut bytes, format)
-            .expect("encode fixture");
+        dynimg.write_to(&mut bytes, format).expect("encode fixture");
         bytes.into_inner()
     }
 
@@ -762,7 +760,11 @@ mod tests {
         // PNG already worked, but it must keep working through the new path with
         // pixel-exact (lossless) colors.
         let bytes = encode_fixture(image::ImageFormat::Png, 6, 4, |x, _y| {
-            if x == 0 { [12, 34, 56, 255] } else { [200, 100, 50, 128] }
+            if x == 0 {
+                [12, 34, 56, 255]
+            } else {
+                [200, 100, 50, 128]
+            }
         });
         let img = decode_image(&bytes).expect("PNG decodes");
         assert_eq!((img.width, img.height), (6, 4));

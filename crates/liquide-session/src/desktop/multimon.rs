@@ -11,10 +11,10 @@
 //! duplicate it — t73-multimon §3.1).
 
 use liquide_compositor::geometry::Rect;
-use liquide_display::display::{DisplayInfo, Resolution, Rotation};
 use liquide_display::DesktopLayout;
-use liquide_platform::display::MonitorInfo;
+use liquide_display::display::{DisplayInfo, Resolution, Rotation};
 use liquide_platform::PlatformBackend;
+use liquide_platform::display::MonitorInfo;
 use liquide_shell::WindowId;
 
 use super::DesktopCompositor;

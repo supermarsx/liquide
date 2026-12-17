@@ -507,7 +507,9 @@ mod tests {
     fn premultiply_inputs() -> Vec<Vec<u8>> {
         // Pixel counts chosen to exercise every tail: not multiples of 4/8/16,
         // plus exact boundaries and large buffers.
-        let counts = [0usize, 1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 33, 64, 137, 1000];
+        let counts = [
+            0usize, 1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 33, 64, 137, 1000,
+        ];
         counts
             .iter()
             .map(|&n| {

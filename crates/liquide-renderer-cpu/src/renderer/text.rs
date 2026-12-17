@@ -8,8 +8,8 @@ use liquide_compositor::scene::FlatNode;
 use crate::glyph::GlyphKey;
 use crate::rasterizer;
 
-use super::{SoftwareRenderer, WordSplitter};
 use super::text_shaping::{self, ShapedRunGlyph};
+use super::{SoftwareRenderer, WordSplitter};
 
 /// Derive a collision-resistant 32-bit `font_id` from a (family, weight,
 /// italic) tuple for use as the `GlyphKey::font_id` discriminator.
@@ -546,8 +546,7 @@ impl SoftwareRenderer {
                                             if opacity < 1.0 {
                                                 mc.a = (mc.a as f32 * opacity + 0.5) as u8;
                                             }
-                                            let mark_x =
-                                                gx + (advance - mark_glyph.advance) * 0.5;
+                                            let mark_x = gx + (advance - mark_glyph.advance) * 0.5;
                                             use liquide_compositor::scene::TextEmphasisPosition;
                                             let mark_y = match emph.position {
                                                 TextEmphasisPosition::Over => pen_y,

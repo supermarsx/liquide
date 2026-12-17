@@ -23,11 +23,11 @@
 //! default measurer and paints with the loaded font DB — this harness matches
 //! that relationship exactly).
 
+use liquide_components::TemplateNode;
 use liquide_compositor::damage::{DamageClass, DamageSet};
 use liquide_compositor::framebuffer::FrameBuffer;
 use liquide_compositor::pixel::PixelFormat;
 use liquide_compositor::scene::FlatNode;
-use liquide_components::TemplateNode;
 use liquide_font_rasterizer::FontDatabase;
 use liquide_renderer_cpu::{Renderer, SoftwareRenderer};
 use liquide_shell::Shell;
@@ -73,12 +73,7 @@ fn load_base_css(shell: &mut Shell) {
 ///
 /// The canvas is `position:fixed; inset:0` so it covers the whole surface and
 /// the desktop wallpaper underneath never bleeds into the assertion region.
-pub fn render_fragment(
-    width: u32,
-    height: u32,
-    canvas_bg: &str,
-    fragment: TemplateNode,
-) -> Frame {
+pub fn render_fragment(width: u32, height: u32, canvas_bg: &str, fragment: TemplateNode) -> Frame {
     let mut shell = Shell::new(width as f32, height as f32);
     load_base_css(&mut shell);
 
@@ -152,10 +147,7 @@ pub fn ink_x_extent(frame: &Frame, bg: [u8; 4], tol: u8) -> Option<(u32, u32)> {
     for y in 0..frame.height {
         for x in 0..frame.width {
             let p = frame.pixel(x, y).unwrap_or([0, 0, 0, 0]);
-            let differs = p
-                .iter()
-                .zip(bg.iter())
-                .any(|(&a, &b)| a.abs_diff(b) > tol);
+            let differs = p.iter().zip(bg.iter()).any(|(&a, &b)| a.abs_diff(b) > tol);
             if differs {
                 min_x = Some(min_x.map_or(x, |m| m.min(x)));
                 max_x = Some(max_x.map_or(x, |m| m.max(x)));

@@ -114,8 +114,18 @@ impl ReportAssembler {
             }
             (EV_REL, 0) => self.pending.dx = self.pending.dx.saturating_add(value),
             (EV_REL, 1) => self.pending.dy = self.pending.dy.saturating_add(value),
-            (EV_REL, 6) => self.pending.wheel_x = self.pending.wheel_x.saturating_add(value.saturating_mul(120)),
-            (EV_REL, 8) => self.pending.wheel_y = self.pending.wheel_y.saturating_add(value.saturating_mul(120)),
+            (EV_REL, 6) => {
+                self.pending.wheel_x = self
+                    .pending
+                    .wheel_x
+                    .saturating_add(value.saturating_mul(120))
+            }
+            (EV_REL, 8) => {
+                self.pending.wheel_y = self
+                    .pending
+                    .wheel_y
+                    .saturating_add(value.saturating_mul(120))
+            }
             (EV_REL, 11) => self.hi_y = Some(self.hi_y.unwrap_or(0).saturating_add(value)),
             (EV_REL, 12) => self.hi_x = Some(self.hi_x.unwrap_or(0).saturating_add(value)),
             _ => {}
@@ -136,7 +146,13 @@ mod tests {
         }
         assert_eq!(
             input.push(EV_SYN, SYN_REPORT, 0),
-            Some(ReportResult::Report(InputReport { dx: 7, dy: -2, wheel_x: -120, wheel_y: 100, keys: vec![] }))
+            Some(ReportResult::Report(InputReport {
+                dx: 7,
+                dy: -2,
+                wheel_x: -120,
+                wheel_y: 100,
+                keys: vec![]
+            }))
         );
         assert_eq!(input.push(EV_SYN, SYN_REPORT, 0), None);
     }
@@ -147,17 +163,24 @@ mod tests {
         input.push(EV_KEY, 30, 1);
         input.push(EV_SYN, SYN_DROPPED, 0);
         input.push(EV_KEY, 30, 0);
-        assert_eq!(input.push(EV_SYN, SYN_REPORT, 0), Some(ReportResult::ResyncRequired));
+        assert_eq!(
+            input.push(EV_SYN, SYN_REPORT, 0),
+            Some(ReportResult::ResyncRequired)
+        );
         assert_eq!(input.push(EV_REL, 0, 100), None);
         assert_eq!(input.push(EV_SYN, SYN_REPORT, 0), None);
         input.resume_after_snapshot();
         input.push(EV_KEY, 30, 1);
         input.push(EV_KEY, 30, 2);
         input.push(EV_KEY, 30, 0);
-        let Some(ReportResult::Report(report)) = input.push(EV_SYN, SYN_REPORT, 0) else { panic!("missing report") };
+        let Some(ReportResult::Report(report)) = input.push(EV_SYN, SYN_REPORT, 0) else {
+            panic!("missing report")
+        };
         assert_eq!(report.dx, 0);
-        assert_eq!(report.keys.iter().map(|key| key.value).collect::<Vec<_>>(),
-            [KeyValue::Pressed, KeyValue::Repeated, KeyValue::Released]);
+        assert_eq!(
+            report.keys.iter().map(|key| key.value).collect::<Vec<_>>(),
+            [KeyValue::Pressed, KeyValue::Repeated, KeyValue::Released]
+        );
     }
 
     #[test]
@@ -166,7 +189,10 @@ mod tests {
         for _ in 0..=KEY_LIMIT {
             input.push(EV_KEY, 30, 1);
         }
-        assert_eq!(input.push(EV_SYN, SYN_REPORT, 0), Some(ReportResult::ResyncRequired));
+        assert_eq!(
+            input.push(EV_SYN, SYN_REPORT, 0),
+            Some(ReportResult::ResyncRequired)
+        );
     }
 }
 
@@ -217,7 +243,13 @@ impl ReportSeat {
         true
     }
 
-    pub fn push(&mut self, id: AttachmentId, kind: u16, code: u16, value: i32) -> Option<SeatReport> {
+    pub fn push(
+        &mut self,
+        id: AttachmentId,
+        kind: u16,
+        code: u16,
+        value: i32,
+    ) -> Option<SeatReport> {
         let device = self.devices.get_mut(&id)?;
         if device.needs_snapshot || (kind == EV_KEY && code > MAX_KEY_CODE) {
             return None;
@@ -229,10 +261,13 @@ impl ReportSeat {
             }
             ReportResult::Report(mut report) => {
                 report.keys.retain(|change| match change.value {
-                    KeyValue::Pressed => device.held.insert(change.code)
-                        && add_owner(&mut self.owners, change.code),
-                    KeyValue::Released => device.held.remove(&change.code)
-                        && remove_owner(&mut self.owners, change.code),
+                    KeyValue::Pressed => {
+                        device.held.insert(change.code) && add_owner(&mut self.owners, change.code)
+                    }
+                    KeyValue::Released => {
+                        device.held.remove(&change.code)
+                            && remove_owner(&mut self.owners, change.code)
+                    }
                     KeyValue::Repeated => device.held.contains(&change.code),
                 });
                 (report != InputReport::default()).then_some(SeatReport::Input(report))
@@ -335,16 +370,31 @@ mod seat_tests {
     fn lost_drag_release_is_a_correction_not_a_click_and_motion_is_not_replayed() {
         let mut seat = ReportSeat::default();
         assert!(seat.attach(A));
-        assert_eq!(key(&mut seat, A, LEFT, 1), key_report(LEFT, KeyValue::Pressed));
+        assert_eq!(
+            key(&mut seat, A, LEFT, 1),
+            key_report(LEFT, KeyValue::Pressed)
+        );
         assert_eq!(seat.push(A, EV_REL, 0, 100), None);
         assert_eq!(seat.push(A, EV_SYN, SYN_DROPPED, 0), None);
-        assert_eq!(key(&mut seat, A, LEFT, 0), Some(SeatReport::SnapshotRequired(A)));
+        assert_eq!(
+            key(&mut seat, A, LEFT, 0),
+            Some(SeatReport::SnapshotRequired(A))
+        );
         assert_eq!(key(&mut seat, A, LEFT, 1), None);
         assert_eq!(seat.reconcile(A, &[MAX_KEY_CODE + 1]), None);
         assert_eq!(key(&mut seat, A, LEFT, 1), None);
-        assert_eq!(seat.reconcile(A, &[]), Some(vec![HeldCorrection { code: LEFT, held: false }]));
+        assert_eq!(
+            seat.reconcile(A, &[]),
+            Some(vec![HeldCorrection {
+                code: LEFT,
+                held: false
+            }])
+        );
         assert_eq!(seat.push(A, EV_SYN, SYN_REPORT, 0), None);
-        assert_eq!(key(&mut seat, A, LEFT, 1), key_report(LEFT, KeyValue::Pressed));
+        assert_eq!(
+            key(&mut seat, A, LEFT, 1),
+            key_report(LEFT, KeyValue::Pressed)
+        );
     }
 
     #[test]
@@ -352,11 +402,17 @@ mod seat_tests {
         let mut seat = ReportSeat::default();
         assert!(seat.attach(A));
         assert!(seat.attach(B));
-        assert_eq!(key(&mut seat, A, SHIFT, 1), key_report(SHIFT, KeyValue::Pressed));
+        assert_eq!(
+            key(&mut seat, A, SHIFT, 1),
+            key_report(SHIFT, KeyValue::Pressed)
+        );
         assert_eq!(key(&mut seat, B, SHIFT, 1), None);
         assert!(seat.detach(A).is_empty());
         assert_eq!(key(&mut seat, A, SHIFT, 0), None);
-        assert_eq!(key(&mut seat, B, SHIFT, 0), key_report(SHIFT, KeyValue::Released));
+        assert_eq!(
+            key(&mut seat, B, SHIFT, 0),
+            key_report(SHIFT, KeyValue::Released)
+        );
         assert!(seat.detach(B).is_empty());
     }
 
@@ -366,11 +422,26 @@ mod seat_tests {
         assert!(seat.attach(A));
         assert_eq!(seat.reconcile(A, &[SHIFT]), None);
         seat.push(A, EV_SYN, SYN_DROPPED, 0);
-        assert_eq!(seat.push(A, EV_SYN, SYN_REPORT, 0), Some(SeatReport::SnapshotRequired(A)));
-        assert_eq!(seat.reconcile(A, &[SHIFT, SHIFT]), Some(vec![HeldCorrection { code: SHIFT, held: true }]));
+        assert_eq!(
+            seat.push(A, EV_SYN, SYN_REPORT, 0),
+            Some(SeatReport::SnapshotRequired(A))
+        );
+        assert_eq!(
+            seat.reconcile(A, &[SHIFT, SHIFT]),
+            Some(vec![HeldCorrection {
+                code: SHIFT,
+                held: true
+            }])
+        );
         assert_eq!(key(&mut seat, A, SHIFT, 1), None);
         assert_eq!(seat.push(A, EV_REL, 0, 70), None);
-        assert_eq!(seat.deactivate(), vec![HeldCorrection { code: SHIFT, held: false }]);
+        assert_eq!(
+            seat.deactivate(),
+            vec![HeldCorrection {
+                code: SHIFT,
+                held: false
+            }]
+        );
         assert_eq!(seat.push(A, EV_SYN, SYN_REPORT, 0), None);
         assert!(seat.attach(B));
         assert_eq!(seat.push(B, EV_SYN, SYN_REPORT, 0), None);

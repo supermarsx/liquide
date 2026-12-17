@@ -834,7 +834,10 @@ impl Shell {
     /// AOT band is honored consistently (paint, flat-scan hit-test fallback, and
     /// the tree restack mirror).
     fn stacking_key(w: &Window) -> (u8, i32) {
-        (u8::from(w.flags.contains(WindowFlags::ALWAYS_ON_TOP)), w.z_order)
+        (
+            u8::from(w.flags.contains(WindowFlags::ALWAYS_ON_TOP)),
+            w.z_order,
+        )
     }
 
     /// Whether `id` is currently flagged always-on-top.
@@ -869,9 +872,7 @@ impl Shell {
         let others_band_max = self
             .windows
             .values()
-            .filter(|w| {
-                w.id != id && w.flags.contains(WindowFlags::ALWAYS_ON_TOP) == target_aot
-            })
+            .filter(|w| w.id != id && w.flags.contains(WindowFlags::ALWAYS_ON_TOP) == target_aot)
             .map(|w| w.z_order)
             .max();
         // Already strictly on top of its band (no peer at or above) → nothing to do.
@@ -1176,7 +1177,10 @@ impl Shell {
 
         // Construct the view before creating the window or marking the dock
         // item running. The host can return None when startup fails.
-        let view = self.app_view_factory.as_mut().and_then(|factory| factory(app_id));
+        let view = self
+            .app_view_factory
+            .as_mut()
+            .and_then(|factory| factory(app_id));
         let Some(view) = view else {
             let message = if has_external_plan {
                 "This session cannot launch external applications."
@@ -1205,7 +1209,11 @@ impl Shell {
     /// the desktop launcher: it does not construct an application runtime.
     #[doc(hidden)]
     pub fn open_fixture_app_window(&mut self, app_id: &str) -> WindowId {
-        if let Some(existing) = self.windows.values().find(|w| w.app_id == app_id && w.visible) {
+        if let Some(existing) = self
+            .windows
+            .values()
+            .find(|w| w.app_id == app_id && w.visible)
+        {
             let id = existing.id;
             let _ = self.set_focus(id);
             let _ = self.raise_window(id);
@@ -1350,18 +1358,42 @@ mod hittest_behind_tests {
         let (shell, a, b) = two_windows_a_above_b();
 
         // Overlap region -> A (the top window).
-        assert_eq!(shell.pick_window_at(400.0, 300.0), Some(a), "overlap -> A (top)");
-        assert_eq!(shell.window_at_point(400.0, 300.0), Some(a), "overlap tree -> A");
+        assert_eq!(
+            shell.pick_window_at(400.0, 300.0),
+            Some(a),
+            "overlap -> A (top)"
+        );
+        assert_eq!(
+            shell.window_at_point(400.0, 300.0),
+            Some(a),
+            "overlap tree -> A"
+        );
 
         // A's exposed region (inside A only) -> A.
-        assert_eq!(shell.pick_window_at(150.0, 150.0), Some(a), "A-exposed -> A");
+        assert_eq!(
+            shell.pick_window_at(150.0, 150.0),
+            Some(a),
+            "A-exposed -> A"
+        );
 
         // B's exposed lower-right region (inside B only, NOT under A) -> B.
-        assert_eq!(shell.pick_window_at(600.0, 500.0), Some(b), "B-exposed -> B");
-        assert_eq!(shell.window_at_point(600.0, 500.0), Some(b), "B-exposed tree -> B");
+        assert_eq!(
+            shell.pick_window_at(600.0, 500.0),
+            Some(b),
+            "B-exposed -> B"
+        );
+        assert_eq!(
+            shell.window_at_point(600.0, 500.0),
+            Some(b),
+            "B-exposed tree -> B"
+        );
 
         // Outside both -> neither (None). (1000,900) is below/right of both.
-        assert_eq!(shell.pick_window_at(1000.0, 900.0), None, "outside both -> None");
+        assert_eq!(
+            shell.pick_window_at(1000.0, 900.0),
+            None,
+            "outside both -> None"
+        );
     }
 
     /// FULL-FIX TEST. Clicking B raises B above A; afterwards the overlap that
@@ -1500,7 +1532,13 @@ mod open_window_aot_band_tests {
         // Open a NORMAL window B that overlaps A. The open path appends B to the
         // top of the tree; the AOT band must be re-asserted so A stays on top.
         let b = shell.open_window("B", Rect::new(200.0, 200.0, 400.0, 300.0));
-        assert!(!shell.window(b).unwrap().flags.contains(WindowFlags::ALWAYS_ON_TOP));
+        assert!(
+            !shell
+                .window(b)
+                .unwrap()
+                .flags
+                .contains(WindowFlags::ALWAYS_ON_TOP)
+        );
 
         assert_eq!(
             shell.window_at_point(300.0, 300.0),
@@ -1529,12 +1567,15 @@ mod open_window_aot_band_tests {
         let a = shell.open_window("A", Rect::new(100.0, 100.0, 400.0, 300.0));
         pin(&mut shell, a);
 
-        let b = shell.open_window_with_app(
-            "B",
-            Rect::new(200.0, 200.0, 400.0, 300.0),
-            "com.example.b",
+        let b =
+            shell.open_window_with_app("B", Rect::new(200.0, 200.0, 400.0, 300.0), "com.example.b");
+        assert!(
+            !shell
+                .window(b)
+                .unwrap()
+                .flags
+                .contains(WindowFlags::ALWAYS_ON_TOP)
         );
-        assert!(!shell.window(b).unwrap().flags.contains(WindowFlags::ALWAYS_ON_TOP));
         assert_eq!(
             shell.window_at_point(300.0, 300.0),
             Some(a),

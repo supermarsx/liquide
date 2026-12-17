@@ -54,7 +54,10 @@ fn current_crumb_not_clickable() {
         q.box_of_part(root, "crumb-2").expect("crumb-2 box")
     };
     g.left_click(last.x + 4.0, last.y + last.height / 2.0);
-    assert!(g.process().is_empty(), "the current crumb must not navigate");
+    assert!(
+        g.process().is_empty(),
+        "the current crumb must not navigate"
+    );
     assert_eq!(as_bc(&g, "bc").current_index(), Some(2));
 }
 
@@ -80,7 +83,11 @@ fn crumb_hit_comes_from_layout_not_constant() {
     };
     g.left_click(c0.x + 2.0, c0.y + c0.height / 2.0);
     let a = g.process();
-    assert_eq!(a[0].payload.as_deref(), Some("0"), "click in crumb-0's REAL box -> 0");
+    assert_eq!(
+        a[0].payload.as_deref(),
+        Some("0"),
+        "click in crumb-0's REAL box -> 0"
+    );
 }
 
 /// Keyboard: Right moves the cursor across links, Enter navigates.
@@ -96,7 +103,11 @@ fn keyboard_navigates() {
     assert_eq!(as_bc(&g, "bc").cursor(), 1, "cursor moves to the last link");
     // Cannot move past the last link (index 1; index 2 is current).
     g.key(KeyInput::new(keys::ARROW_RIGHT, 0));
-    assert_eq!(as_bc(&g, "bc").cursor(), 1, "cursor clamps at the last link");
+    assert_eq!(
+        as_bc(&g, "bc").cursor(),
+        1,
+        "cursor clamps at the last link"
+    );
 
     let a = g.key(KeyInput::new(keys::ENTER, 0));
     assert_eq!(a[0].payload.as_deref(), Some("1"));

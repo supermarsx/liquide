@@ -204,7 +204,10 @@ fn click_on_background_window_is_swallowed_while_modal_open() {
         "Quit?",
         "Discard changes?",
     );
-    assert!(shell.has_active_modal(), "a dialog must establish a modal grab");
+    assert!(
+        shell.has_active_modal(),
+        "a dialog must establish a modal grab"
+    );
 
     // A real left press squarely on background window B.
     shell.handle_platform_event(&left_press(900.0, 200.0));
@@ -282,7 +285,10 @@ fn dismissing_modal_releases_the_grab() {
 
     // Dismiss → grab released → click now focuses B.
     shell.dismiss_active_dialog();
-    assert!(!shell.has_active_modal(), "dismiss must release the modal grab");
+    assert!(
+        !shell.has_active_modal(),
+        "dismiss must release the modal grab"
+    );
     shell.handle_platform_event(&left_press(900.0, 200.0));
     assert_eq!(
         shell.focus.focused(),
@@ -371,7 +377,11 @@ fn modal_stack_dedups_and_supports_out_of_order_removal() {
     let mut fm = FocusManager::new(FocusPolicy::ClickToFocus);
     fm.push_modal(7);
     fm.push_modal(7); // re-push same token
-    assert_eq!(fm.modal_depth(), 1, "re-pushing the same token must not stack twice");
+    assert_eq!(
+        fm.modal_depth(),
+        1,
+        "re-pushing the same token must not stack twice"
+    );
 
     fm.push_modal(8);
     fm.push_modal(9);

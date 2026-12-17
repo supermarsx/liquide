@@ -886,7 +886,9 @@ mod tests {
     fn lcg_fill(n: usize, mut seed: u64) -> Vec<u8> {
         let mut v = Vec::with_capacity(n);
         for _ in 0..n {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             v.push((seed >> 33) as u8);
         }
         v

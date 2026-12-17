@@ -107,7 +107,10 @@ impl XyPad {
         y: f32,
         layout: &LayoutQuery,
     ) -> WidgetOutcome {
-        let Some(pad) = layout.box_of_part(root, "pad").or_else(|| layout.box_of(root)) else {
+        let Some(pad) = layout
+            .box_of_part(root, "pad")
+            .or_else(|| layout.box_of(root))
+        else {
             return WidgetOutcome::Ignored;
         };
         let p = Point::new(x, y);

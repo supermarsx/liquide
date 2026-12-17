@@ -108,9 +108,7 @@ impl Shell {
             .desktop_dom
             .doc
             .get_element_by_id("lockscreen-password")?;
-        self.hit_test_engine
-            .as_ref()?
-            .bounds_for_node(node)
+        self.hit_test_engine.as_ref()?.bounds_for_node(node)
     }
 
     /// Handle a primary press on the locked screen at `(x, y)`.

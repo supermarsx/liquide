@@ -11,9 +11,9 @@ pub mod present_verify;
 
 pub use dxgi::{DxgiPresentCapabilities, DxgiPresentMode};
 pub use present_verify::{
+    FrameComparison, PartialPresentCheck, PixelRect, PresentPath, PresentVerifyMetrics,
     changed_pixels_in_region, compare_frames, encode_png_bgra, evaluate_partial_present,
-    fill_dib_from_source, make_frame_with_cursor, make_test_pattern, FrameComparison,
-    PartialPresentCheck, PixelRect, PresentPath, PresentVerifyMetrics,
+    fill_dib_from_source, make_frame_with_cursor, make_test_pattern,
 };
 
 use std::cell::UnsafeCell;
@@ -101,13 +101,15 @@ fn damage_rect_to_pixels(r: &Rect, width: u32, height: u32) -> Option<PixelRect>
     }
     let x = x0 as u32;
     let y = y0 as u32;
-    Some(PixelRect {
-        x,
-        y,
-        w: (x1 as u32).saturating_sub(x),
-        h: (y1 as u32).saturating_sub(y),
-    }
-    .clamped(width, height))
+    Some(
+        PixelRect {
+            x,
+            y,
+            w: (x1 as u32).saturating_sub(x),
+            h: (y1 as u32).saturating_sub(y),
+        }
+        .clamped(width, height),
+    )
 }
 
 /// Normalize damage into clamped integer pixel rectangles ready to blit.
@@ -529,17 +531,10 @@ unsafe extern "system" fn wndproc(
                 let paint_dc = ffi::BeginPaint(hwnd, &mut ps);
                 // Read the published back-buffer (set by the present path on the
                 // same thread). `0` means no frame presented yet → just validate.
-                let bb_dc = wd
-                    .backbuffer_dc
-                    .load(std::sync::atomic::Ordering::Acquire)
-                    as ffi::HDC;
+                let bb_dc = wd.backbuffer_dc.load(std::sync::atomic::Ordering::Acquire) as ffi::HDC;
                 if !paint_dc.is_null() && !bb_dc.is_null() {
-                    let w = wd
-                        .backbuffer_w
-                        .load(std::sync::atomic::Ordering::Relaxed);
-                    let h = wd
-                        .backbuffer_h
-                        .load(std::sync::atomic::Ordering::Relaxed);
+                    let w = wd.backbuffer_w.load(std::sync::atomic::Ordering::Relaxed);
+                    let h = wd.backbuffer_h.load(std::sync::atomic::Ordering::Relaxed);
                     if w != 0 && h != 0 {
                         // One BitBlt of the whole authoritative frame: atomic
                         // from the compositor's view, no partial/stale region.
@@ -1118,9 +1113,8 @@ fn query_monitor_dpi_scale(hmonitor: ffi::HMONITOR) -> f32 {
     // SAFETY: GetDpiForMonitor accepts a valid HMONITOR and two writable
     // UINT out-pointers. On failure it returns a non-zero HRESULT and we ignore
     // the (untouched) outputs.
-    let hr = unsafe {
-        ffi::GetDpiForMonitor(hmonitor, ffi::MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y)
-    };
+    let hr =
+        unsafe { ffi::GetDpiForMonitor(hmonitor, ffi::MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) };
     if hr == 0 && dpi_x > 0 {
         dpi_x as f32 / 96.0
     } else {
@@ -2150,10 +2144,7 @@ impl PlatformBackend for Win32Platform {
         }
     }
 
-    fn wait_event_timeout(
-        &mut self,
-        timeout: std::time::Duration,
-    ) -> Option<PlatformEvent> {
+    fn wait_event_timeout(&mut self, timeout: std::time::Duration) -> Option<PlatformEvent> {
         // Fast path: anything already translated and queued returns with zero
         // latency — no wait at all. This is what makes an ACTIVE/ready frame
         // present ASAP instead of waiting out a fixed sleep.
@@ -2273,7 +2264,6 @@ impl PlatformBackend for Win32Platform {
             }
         }
     }
-
 
     fn set_cursor_shape(&mut self, handle: NativeWindowHandle, shape: &str) -> bool {
         let cursor_id = match shape {
@@ -2575,7 +2565,10 @@ impl Win32Platform {
             // latency: identical to the prior per-frame local path).
             let coalescer = info.remote_coalescer.get_or_insert_with(|| {
                 let enabled = remote_session && remote_cap_hz.is_some();
-                RemotePresentCoalescer::new(enabled, remote_cap_hz.unwrap_or(DEFAULT_REMOTE_PRESENT_HZ))
+                RemotePresentCoalescer::new(
+                    enabled,
+                    remote_cap_hz.unwrap_or(DEFAULT_REMOTE_PRESENT_HZ),
+                )
             });
 
             // A realloc invalidates any prior on-screen content → force a full
@@ -2847,9 +2840,7 @@ mod tests {
         assert!(damage_rect_to_pixels(&rect(10.0, 10.0, 0.0, 10.0), 100, 100).is_none());
         // Non-finite → dropped (never produces a bogus rect).
         assert!(damage_rect_to_pixels(&rect(f32::NAN, 0.0, 10.0, 10.0), 100, 100).is_none());
-        assert!(
-            damage_rect_to_pixels(&rect(0.0, 0.0, f32::INFINITY, 10.0), 100, 100).is_none()
-        );
+        assert!(damage_rect_to_pixels(&rect(0.0, 0.0, f32::INFINITY, 10.0), 100, 100).is_none());
     }
 
     #[test]
@@ -2965,7 +2956,11 @@ mod tests {
         let src = dib_solid(0x11);
         // `None` (full present) → whole-frame copy. Written px == W*H.
         let written = apply_present_to_dib(&mut dib, &src, DIBW * 4, DIBH, None, true);
-        assert_eq!(written, (DIBW * DIBH) as usize, "full present must copy the whole frame");
+        assert_eq!(
+            written,
+            (DIBW * DIBH) as usize,
+            "full present must copy the whole frame"
+        );
         assert_eq!(dib_px(&dib, 0, 0), [0x11; 4]);
         assert_eq!(dib_px(&dib, DIBW - 1, DIBH - 1), [0x11; 4]);
     }
@@ -2974,11 +2969,19 @@ mod tests {
     fn dib_partial_present_copies_only_damaged_rects() {
         let mut dib = dib_solid(0x11); // existing valid frame
         let src = dib_solid(0x22); // new frame, but only a 2x2 tile damaged
-        let dmg = [PixelRect { x: 1, y: 1, w: 2, h: 2 }];
+        let dmg = [PixelRect {
+            x: 1,
+            y: 1,
+            w: 2,
+            h: 2,
+        }];
         let written = apply_present_to_dib(&mut dib, &src, DIBW * 4, DIBH, Some(&dmg), false);
         // ONLY 4 px must be written — a "copy whole frame on Some" regression
         // would write W*H here and fail this assertion (the core teeth of Fix 1).
-        assert_eq!(written, 4, "partial present must copy only the damaged tile into the DIB");
+        assert_eq!(
+            written, 4,
+            "partial present must copy only the damaged tile into the DIB"
+        );
         // Inside the damage rect → new content.
         assert_eq!(dib_px(&dib, 1, 1), [0x22; 4]);
         assert_eq!(dib_px(&dib, 2, 2), [0x22; 4]);
@@ -3006,7 +3009,12 @@ mod tests {
             &f1,
             DIBW * 4,
             DIBH,
-            Some(&[PixelRect { x: 0, y: 0, w: 2, h: 2 }]),
+            Some(&[PixelRect {
+                x: 0,
+                y: 0,
+                w: 2,
+                h: 2,
+            }]),
             false,
         );
 
@@ -3023,7 +3031,12 @@ mod tests {
             &f2,
             DIBW * 4,
             DIBH,
-            Some(&[PixelRect { x: DIBW - 2, y: DIBH - 2, w: 2, h: 2 }]),
+            Some(&[PixelRect {
+                x: DIBW - 2,
+                y: DIBH - 2,
+                w: 2,
+                h: 2,
+            }]),
             false,
         );
 
@@ -3031,11 +3044,26 @@ mod tests {
         // region, AND the untouched majority all hold the right pixels — no
         // region was left stale (zeroed) or torn.
         assert_eq!(dib_px(&dib, 0, 0), [0xBB; 4], "present-1 region present");
-        assert_eq!(dib_px(&dib, DIBW - 1, DIBH - 1), [0xCC; 4], "present-2 region present");
-        assert_eq!(dib_px(&dib, 4, 4), [0xAA; 4], "untouched center retained from full present");
-        assert_eq!(dib_px(&dib, 0, DIBH - 1), [0xAA; 4], "untouched corner retained");
+        assert_eq!(
+            dib_px(&dib, DIBW - 1, DIBH - 1),
+            [0xCC; 4],
+            "present-2 region present"
+        );
+        assert_eq!(
+            dib_px(&dib, 4, 4),
+            [0xAA; 4],
+            "untouched center retained from full present"
+        );
+        assert_eq!(
+            dib_px(&dib, 0, DIBH - 1),
+            [0xAA; 4],
+            "untouched corner retained"
+        );
         // Whole-buffer sanity: no zero (stale/uninitialized) pixels remain.
-        assert!(dib.iter().all(|&b| b != 0x00), "no stale/uninitialized DIB region");
+        assert!(
+            dib.iter().all(|&b| b != 0x00),
+            "no stale/uninitialized DIB region"
+        );
     }
 
     #[test]
@@ -3077,7 +3105,11 @@ mod tests {
         let r0 = present_now_rects(d0).expect("local present must flip immediately");
         let r1 = present_now_rects(d1).expect("local present must flip immediately");
         assert_eq!(r0, vec![pr(0, 0, 4, 4)]);
-        assert_eq!(r1, vec![pr(4, 4, 4, 4)], "local path must not coalesce / add latency");
+        assert_eq!(
+            r1,
+            vec![pr(4, 4, 4, 4)],
+            "local path must not coalesce / add latency"
+        );
     }
 
     #[test]
@@ -3092,23 +3124,40 @@ mod tests {
             .expect("first remote present flips");
 
         // t=2,4,6 ms: three presents inside the interval → all DEFER.
-        assert!(matches!(c.on_present(Some(&[pr(10, 10, 2, 2)]), 2), CoalesceDecision::Defer));
-        assert!(matches!(c.on_present(Some(&[pr(20, 20, 2, 2)]), 4), CoalesceDecision::Defer));
-        assert!(matches!(c.on_present(Some(&[pr(30, 30, 2, 2)]), 6), CoalesceDecision::Defer));
+        assert!(matches!(
+            c.on_present(Some(&[pr(10, 10, 2, 2)]), 2),
+            CoalesceDecision::Defer
+        ));
+        assert!(matches!(
+            c.on_present(Some(&[pr(20, 20, 2, 2)]), 4),
+            CoalesceDecision::Defer
+        ));
+        assert!(matches!(
+            c.on_present(Some(&[pr(30, 30, 2, 2)]), 6),
+            CoalesceDecision::Defer
+        ));
 
         // t=20 ms (>= 16ms interval): flips the UNION of the 3 deferred rects.
         let flipped = present_now_rects(c.on_present(Some(&[pr(40, 40, 2, 2)]), 20))
             .expect("present past the cap interval must flip");
         // All four damaged regions must be covered (disjoint here → 4 rects).
         // A coalescer that DROPPED deferred damage would miss some of these.
-        for want in [pr(10, 10, 2, 2), pr(20, 20, 2, 2), pr(30, 30, 2, 2), pr(40, 40, 2, 2)] {
+        for want in [
+            pr(10, 10, 2, 2),
+            pr(20, 20, 2, 2),
+            pr(30, 30, 2, 2),
+            pr(40, 40, 2, 2),
+        ] {
             assert!(
                 flipped.iter().any(|g| pr_contains(g, &want)),
                 "deferred damage {want:?} must be covered by the coalesced flip {flipped:?}"
             );
         }
         // After the flip, the accumulator is empty (no leftover damage).
-        assert!(matches!(c.on_present(Some(&[pr(0, 0, 2, 2)]), 21), CoalesceDecision::Defer));
+        assert!(matches!(
+            c.on_present(Some(&[pr(0, 0, 2, 2)]), 21),
+            CoalesceDecision::Defer
+        ));
     }
 
     #[test]
@@ -3117,16 +3166,23 @@ mod tests {
         // First flips.
         let _ = c.on_present(Some(&[pr(0, 0, 2, 2)]), 0);
         // Defer a partial, then a FULL present arrives (still within interval).
-        assert!(matches!(c.on_present(Some(&[pr(10, 10, 2, 2)]), 2), CoalesceDecision::Defer));
+        assert!(matches!(
+            c.on_present(Some(&[pr(10, 10, 2, 2)]), 2),
+            CoalesceDecision::Defer
+        ));
         assert!(matches!(c.on_present(None, 4), CoalesceDecision::Defer));
         // The flip past the interval must be a FULL present (None), because a
         // full present subsumes every accumulated rect.
         match c.on_present(Some(&[pr(20, 20, 2, 2)]), 20) {
             CoalesceDecision::PresentNow(None) => {}
-            other => panic!("a coalesced full present must flip the WHOLE surface, got {:?}",
-                match other { CoalesceDecision::PresentNow(Some(_)) => "PresentNow(partial)",
-                              CoalesceDecision::PresentNow(None) => "PresentNow(full)",
-                              CoalesceDecision::Defer => "Defer" }),
+            other => panic!(
+                "a coalesced full present must flip the WHOLE surface, got {:?}",
+                match other {
+                    CoalesceDecision::PresentNow(Some(_)) => "PresentNow(partial)",
+                    CoalesceDecision::PresentNow(None) => "PresentNow(full)",
+                    CoalesceDecision::Defer => "Defer",
+                }
+            ),
         }
     }
 
@@ -3138,7 +3194,10 @@ mod tests {
         let mut platform = Win32Platform::new().expect("create Win32 platform");
         platform.set_remote_session_override(Some(true));
         platform.set_remote_present_cap_hz(None);
-        assert!(platform.is_remote_session(), "override must force remote=true");
+        assert!(
+            platform.is_remote_session(),
+            "override must force remote=true"
+        );
         assert_eq!(platform.remote_present_cap_hz(), None, "cap disabled");
 
         // And the override can force a non-remote answer regardless of host.

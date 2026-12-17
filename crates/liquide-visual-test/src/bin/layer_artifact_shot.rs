@@ -53,10 +53,20 @@ fn layer(id: u64, bounds: Rect, opacity: f32) -> FlatNode {
 }
 
 fn full_damage() -> DamageSet {
-    DamageSet::full(TILE, W.div_ceil(TILE), H.div_ceil(TILE), DamageClass::UiPrimitive)
+    DamageSet::full(
+        TILE,
+        W.div_ceil(TILE),
+        H.div_ceil(TILE),
+        DamageClass::UiPrimitive,
+    )
 }
 
-fn render(rnd: &mut SoftwareRenderer, base: Option<&FrameBuffer>, nodes: &[FlatNode], damage: &DamageSet) -> FrameBuffer {
+fn render(
+    rnd: &mut SoftwareRenderer,
+    base: Option<&FrameBuffer>,
+    nodes: &[FlatNode],
+    damage: &DamageSet,
+) -> FrameBuffer {
     let mut fb = FrameBuffer::new(W, H, PixelFormat::Bgra8);
     if let Some(b) = base {
         fb.pixels_mut().unwrap().copy_from_slice(b.pixels());
@@ -69,7 +79,9 @@ fn render(rnd: &mut SoftwareRenderer, base: Option<&FrameBuffer>, nodes: &[FlatN
             }
         }
     }
-    let _ = rnd.render_live(nodes, &mut fb, damage, RenderMode::Capture).unwrap();
+    let _ = rnd
+        .render_live(nodes, &mut fb, damage, RenderMode::Capture)
+        .unwrap();
     fb
 }
 
@@ -98,7 +110,10 @@ fn main() {
     let group = Rect::new(8.0, 32.0, 240.0, 32.0);
 
     // Frame N: translucent red across the whole strip.
-    let nodes_n = vec![layer(900, group, 0.5), bg(10, red, Rect::new(8.0, 32.0, 240.0, 32.0))];
+    let nodes_n = vec![
+        layer(900, group, 0.5),
+        bg(10, red, Rect::new(8.0, 32.0, 240.0, 32.0)),
+    ];
     // Frame N+1: yellow only at the two ENDS; middle has no child (should empty).
     let nodes_n1 = vec![
         layer(900, group, 0.5),
@@ -117,13 +132,21 @@ fn main() {
     // Sparse damage: end tiles only, GAP across the middle (tile row 48/32 = 1).
     let mut sparse = DamageSet::new(TILE);
     for tx in [0u32, 1, 6, 7] {
-        sparse.add(DamageTile { x: tx, y: 1, class: DamageClass::UiPrimitive });
+        sparse.add(DamageTile {
+            x: tx,
+            y: 1,
+            class: DamageClass::UiPrimitive,
+        });
     }
     // FIXED: expand the sparse damage to the group's full tile bounds (cols 0..8).
     let mut expanded = sparse.clone();
     for tx in 0..8u32 {
         if !expanded.tiles.iter().any(|t| t.x == tx && t.y == 1) {
-            expanded.add(DamageTile { x: tx, y: 1, class: DamageClass::UiPrimitive });
+            expanded.add(DamageTile {
+                x: tx,
+                y: 1,
+                class: DamageClass::UiPrimitive,
+            });
         }
     }
 
@@ -138,7 +161,8 @@ fn main() {
     let gp = (128u32, 48u32);
     println!(
         "gap-tile centre ({},{}): full={:?} fixed={:?} buggy={:?}",
-        gp.0, gp.1,
+        gp.0,
+        gp.1,
         full.get_pixel(gp.0, gp.1),
         fixed.get_pixel(gp.0, gp.1),
         buggy.get_pixel(gp.0, gp.1),

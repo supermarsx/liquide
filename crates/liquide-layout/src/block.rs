@@ -232,9 +232,7 @@ pub fn layout_block<TM: TextMeasurer + ?Sized, IM: ImageMeasurer + ?Sized>(
             // content-box height. For content-box, `height` already IS the
             // content height; for border-box, subtract padding+border.
             let inner = match style.box_sizing {
-                BoxSizing::BorderBox => {
-                    used_h - pad_top - pad_bottom - border_top - border_bottom
-                }
+                BoxSizing::BorderBox => used_h - pad_top - pad_bottom - border_top - border_bottom,
                 BoxSizing::ContentBox => used_h,
             };
             inner.max(0.0)
@@ -1792,7 +1790,12 @@ fn generate_pseudo_box<TM: TextMeasurer + ?Sized>(
         let margin_w = border_w + margin_left;
         let border_x = margin_left;
         let border_y = child_y + margin_top;
-        pb.margin_rect = Rect::new(0.0, child_y, margin_w, margin_top + border_h + margin_bottom);
+        pb.margin_rect = Rect::new(
+            0.0,
+            child_y,
+            margin_w,
+            margin_top + border_h + margin_bottom,
+        );
         pb.border_rect = Rect::new(border_x, border_y, border_w, border_h);
         pb.padding_rect = Rect::new(
             border_x + bl,

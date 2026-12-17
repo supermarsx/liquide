@@ -80,13 +80,20 @@ impl<S: ReportSource> ReportPump<S> {
             let Some(source) = self.sources.get_mut(&id) else {
                 return batch;
             };
-            if self.seat.devices.get(&id).is_some_and(|device| device.needs_snapshot) {
+            if self
+                .seat
+                .devices
+                .get(&id)
+                .is_some_and(|device| device.needs_snapshot)
+            {
                 match source.held_snapshot() {
                     Ok(snapshot) => {
                         let Some(corrections) = self.seat.reconcile(id, &snapshot) else {
                             return self.lose(id, batch, io::ErrorKind::InvalidData.into());
                         };
-                        batch.events.extend(corrections.into_iter().map(Dispatch::CorrectHeld));
+                        batch
+                            .events
+                            .extend(corrections.into_iter().map(Dispatch::CorrectHeld));
                     }
                     Err(error) if retryable(&error) => {
                         batch.snapshot_pending = true;
@@ -110,19 +117,28 @@ impl<S: ReportSource> ReportPump<S> {
             }
         }
         batch.budget_exhausted = true;
-        batch.snapshot_pending = self.seat.devices.get(&id).is_some_and(|device| device.needs_snapshot);
+        batch.snapshot_pending = self
+            .seat
+            .devices
+            .get(&id)
+            .is_some_and(|device| device.needs_snapshot);
         batch
     }
 
     fn lose(&mut self, id: AttachmentId, mut batch: PollBatch, error: io::Error) -> PollBatch {
-        batch.events.extend(self.detach(id).into_iter().map(Dispatch::CorrectHeld));
+        batch
+            .events
+            .extend(self.detach(id).into_iter().map(Dispatch::CorrectHeld));
         batch.lost_source = Some(error);
         batch
     }
 }
 
 fn retryable(error: &io::Error) -> bool {
-    matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted)
+    matches!(
+        error.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+    )
 }
 
 #[cfg(test)]
@@ -153,7 +169,11 @@ mod tests {
         }
 
         fn held_snapshot(&mut self) -> io::Result<Vec<u16>> {
-            self.0.borrow_mut().snapshots.pop_front().expect("unexpected snapshot request")
+            self.0
+                .borrow_mut()
+                .snapshots
+                .pop_front()
+                .expect("unexpected snapshot request")
         }
     }
 
@@ -172,7 +192,8 @@ mod tests {
                 ev(EV_SYN, SYN_REPORT, 0),
                 ev(EV_REL, 0, 7),
                 ev(EV_SYN, SYN_REPORT, 0),
-            ].into(),
+            ]
+            .into(),
             snapshots: [Err(io::ErrorKind::WouldBlock.into()), Ok(vec![])].into(),
             reads: 0,
         }));
@@ -187,7 +208,13 @@ mod tests {
         let [Dispatch::CorrectHeld(release), Dispatch::Input(motion)] = &after.events[..] else {
             panic!("expected repair before later motion");
         };
-        assert_eq!(*release, HeldCorrection { code: LEFT, held: false });
+        assert_eq!(
+            *release,
+            HeldCorrection {
+                code: LEFT,
+                held: false
+            }
+        );
         assert_eq!(motion.dx, 7);
     }
 
@@ -199,16 +226,26 @@ mod tests {
                 ev(EV_SYN, SYN_REPORT, 0),
                 ev(EV_REL, 0, 500),
                 Err(io::ErrorKind::UnexpectedEof.into()),
-            ].into(),
+            ]
+            .into(),
             ..Script::default()
         }));
         let mut pump = ReportPump::default();
         pump.attach(ID, Fake(script)).unwrap();
         let batch = pump.poll(ID);
-        assert_eq!(batch.lost_source.unwrap().kind(), io::ErrorKind::UnexpectedEof);
+        assert_eq!(
+            batch.lost_source.unwrap().kind(),
+            io::ErrorKind::UnexpectedEof
+        );
         assert!(matches!(
             batch.events.as_slice(),
-            [Dispatch::Input(_), Dispatch::CorrectHeld(HeldCorrection { code: LEFT, held: false })]
+            [
+                Dispatch::Input(_),
+                Dispatch::CorrectHeld(HeldCorrection {
+                    code: LEFT,
+                    held: false
+                })
+            ]
         ));
         assert!(pump.poll(ID).lost_source.is_none());
         assert!(pump.deactivate().is_empty());
@@ -217,7 +254,10 @@ mod tests {
     #[test]
     fn noisy_device_cannot_exhaust_the_seat_poll() {
         let events = (0..=EVENTS_PER_POLL).map(|_| ev(EV_REL, 0, 1)).collect();
-        let script = Rc::new(RefCell::new(Script { events, ..Script::default() }));
+        let script = Rc::new(RefCell::new(Script {
+            events,
+            ..Script::default()
+        }));
         let mut pump = ReportPump::default();
         pump.attach(ID, Fake(Rc::clone(&script))).unwrap();
         assert!(pump.poll(ID).budget_exhausted);

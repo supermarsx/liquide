@@ -21,14 +21,12 @@ pub(super) static DEVTOOLS_CSS: &str =
 /// all fail to resolve and every `background: var(--…)` drops, rendering the
 /// window fully black. Embedded from the same source the shell uses (single
 /// source of truth), so the window's tokens never drift from the live DE.
-pub(super) static VARIABLES_CSS: &str =
-    include_str!("../../../../assets/themes/variables.css");
+pub(super) static VARIABLES_CSS: &str = include_str!("../../../../assets/themes/variables.css");
 
 /// Shared component defaults that `devtools.css` builds on. Loaded into the
 /// window pipeline AFTER variables (so its `var(--…)` resolve) and BEFORE
 /// `DEVTOOLS_CSS`, mirroring the shell's `variables → components → …` cascade.
-pub(super) static COMPONENTS_CSS: &str =
-    include_str!("../../../../assets/themes/components.css");
+pub(super) static COMPONENTS_CSS: &str = include_str!("../../../../assets/themes/components.css");
 
 /// How many main frames may elapse between two PERIODIC devtools refreshes.
 ///
@@ -599,10 +597,7 @@ impl DevToolsState {
     /// Test-only: rasterise the separate devtools window into its framebuffer and
     /// return the BGRA pixels (no present). `None` if no window / panel is open.
     #[cfg(test)]
-    pub(super) fn render_window_to_pixels_for_test(
-        &mut self,
-        shell: &Shell,
-    ) -> Option<Vec<u8>> {
+    pub(super) fn render_window_to_pixels_for_test(&mut self, shell: &Shell) -> Option<Vec<u8>> {
         let (Some(win), Some(panel)) = (self.window.as_mut(), self.devtools.as_ref()) else {
             return None;
         };
@@ -719,7 +714,10 @@ mod tests {
             "a visible panel in dev mode must request a window"
         );
         dt.sync_window(&mut platform);
-        assert!(dt.has_window(), "dev-mode show must spawn the devtools window");
+        assert!(
+            dt.has_window(),
+            "dev-mode show must spawn the devtools window"
+        );
         let handle = dt.window_handle().expect("window handle must exist");
 
         // Hide the panel → follow-visibility raises a teardown → reconcile
@@ -805,7 +803,9 @@ mod tests {
 
     /// Count non-black (any non-zero channel) BGRA pixels in a frame buffer.
     fn count_nonblack(px: &[u8]) -> usize {
-        px.chunks_exact(4).filter(|p| p[0] != 0 || p[1] != 0 || p[2] != 0).count()
+        px.chunks_exact(4)
+            .filter(|p| p[0] != 0 || p[1] != 0 || p[2] != 0)
+            .count()
     }
 
     /// Build the MAIN DE scene exactly as the desktop loop does: mount the
@@ -932,16 +932,20 @@ mod tests {
             .find(|&id| doc.get_attribute(id, "data-tab").as_deref() == Some("console"));
         // The tab element MUST exist + be laid out — no silent fallback (that
         // would let a broken tab strip pass this test green).
-        let console_tab =
-            console_tab.expect("a devtools-tab carrying data-tab=console must be in the window DOM");
-        let b = hit_test.layout().find_by_node(console_tab).map(|lb| {
-            hit_test.layout().absolute_border_rect(lb.id)
-        });
+        let console_tab = console_tab
+            .expect("a devtools-tab carrying data-tab=console must be in the window DOM");
+        let b = hit_test
+            .layout()
+            .find_by_node(console_tab)
+            .map(|lb| hit_test.layout().absolute_border_rect(lb.id));
         let b = b.expect("console tab must be laid out in the window");
         let (cx, cy) = (b.x + b.width / 2.0, b.y + b.height / 2.0);
 
         let consumed = dt.route_window_click(cx, cy, false);
-        assert!(consumed, "a click on a devtools tab must be consumed by the panel");
+        assert!(
+            consumed,
+            "a click on a devtools tab must be consumed by the panel"
+        );
         assert_eq!(
             dt.devtools.as_ref().unwrap().active_tab(),
             liquide_devtools::DevToolsTab::Console,
@@ -954,7 +958,9 @@ mod tests {
         // is now present and the Performance heading is gone. This proves the
         // click→content loop end to end through the window pipeline, not just the
         // state flag.
-        let scene = dt.build_window_scene_for_test(&shell).expect("window scene");
+        let scene = dt
+            .build_window_scene_for_test(&shell)
+            .expect("window scene");
         let mut text = Vec::new();
         collect_text(&scene, &mut text);
         assert!(
@@ -1060,7 +1066,14 @@ mod tests {
         // The tab strip must be mounted: every main tab label present, and the
         // tab elements must carry data-tab so they are clickable + laid out.
         let mounted = shell_dom_text(&shell);
-        for label in ["Elements", "Console", "Sources", "Performance", "Mutations", "Scene"] {
+        for label in [
+            "Elements",
+            "Console",
+            "Sources",
+            "Performance",
+            "Mutations",
+            "Scene",
+        ] {
             assert!(
                 mounted.iter().any(|t| t == label),
                 "tab '{label}' must be mounted within the first frames; the panel must \
@@ -1162,7 +1175,8 @@ mod tests {
         // average extra per-frame cost is a small fraction — not a full second
         // render+serialize every frame.
         assert!(
-            devtools_serializations * REFRESH_INTERVAL_FRAMES <= FRAMES + REFRESH_INTERVAL_FRAMES * 2,
+            devtools_serializations * REFRESH_INTERVAL_FRAMES
+                <= FRAMES + REFRESH_INTERVAL_FRAMES * 2,
             "open-devtools per-frame serialize cost must amortise close to the \
              closed-devtools (zero) cost: {devtools_serializations} serializations over \
              {FRAMES} frames is too many (≈ every frame = the regression)"
