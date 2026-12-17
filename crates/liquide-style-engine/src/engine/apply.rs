@@ -43,6 +43,58 @@ fn background_spec_for_gradient(gradient: &CssGradient, color: Option<Color>) ->
     }
 }
 
+fn css_gradient_half_direction(angle: f32) -> (f32, f32) {
+    // Exact CSS cardinal directions, without giving nearby arbitrary angles
+    // an epsilon snap. A trig residual at 180deg creates a false diagonal
+    // and excludes the renderer's exact horizontal/vertical scanline path.
+    match angle % 360.0 {
+        0.0 => (0.0, -0.5),
+        90.0 | -270.0 => (0.5, 0.0),
+        180.0 | -180.0 => (0.0, 0.5),
+        270.0 | -90.0 => (-0.5, 0.0),
+        _ => {
+            let radians = angle.to_radians();
+            (radians.sin() * 0.5, -radians.cos() * 0.5)
+        }
+    }
+}
+
+#[cfg(test)]
+mod css_gradient_direction_tests {
+    use super::*;
+
+    #[test]
+    fn exact_cardinal_css_gradients_have_no_cross_axis_component() {
+        for (angle, direction) in [
+            (0.0, (0.0, -0.5)),
+            (90.0, (0.5, 0.0)),
+            (180.0, (0.0, 0.5)),
+            (270.0, (-0.5, 0.0)),
+            (450.0, (0.5, 0.0)),
+            (-270.0, (0.5, 0.0)),
+            (-180.0, (0.0, 0.5)),
+            (-90.0, (-0.5, 0.0)),
+        ] {
+            assert_eq!(css_gradient_half_direction(angle), direction);
+        }
+        let spec = gradient_to_spec(&CssGradient::Linear { angle: 180.0, stops: Vec::new() });
+        let GradientSpec::Linear { start_x, start_y, end_x, end_y, .. } = spec else {
+            panic!("expected a linear gradient");
+        };
+        assert_eq!((start_x, start_y, end_x, end_y), (0.5, 0.0, 0.5, 1.0));
+    }
+
+    #[test]
+    fn nearby_non_cardinal_css_angles_keep_their_trigonometric_direction() {
+        for angle in [89.99_f32, 90.01, 179.99, 180.01, -90.01, -89.99] {
+            let radians = angle.to_radians();
+            assert_eq!(css_gradient_half_direction(angle), (radians.sin() * 0.5, -radians.cos() * 0.5));
+            let (dx, dy) = css_gradient_half_direction(angle);
+            assert!(dx != 0.0 && dy != 0.0);
+        }
+    }
+}
+
 fn gradient_to_spec(gradient: &CssGradient) -> GradientSpec {
     // CSS `repeating-*-gradient()` carries a distinct upstream variant; propagate
     // the repeating flag onto the compositor GradientSpec so the painter/renderer
@@ -61,9 +113,7 @@ fn gradient_to_spec(gradient: &CssGradient) -> GradientSpec {
             // angle's end-direction to (sin θ, -cos θ): 0deg→(0,-1)=up, 90deg→(1,0)=
             // right, 180deg→(0,1)=down. (Previously cos/sin gave a 90deg rotation,
             // so the default `to bottom` painted right-to-left.)
-            let radians = angle.to_radians();
-            let dx = radians.sin() * 0.5;
-            let dy = -radians.cos() * 0.5;
+            let (dx, dy) = css_gradient_half_direction(*angle);
             GradientSpec::Linear {
                 start_x: 0.5 - dx,
                 start_y: 0.5 - dy,
