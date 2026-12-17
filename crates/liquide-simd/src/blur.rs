@@ -48,9 +48,7 @@ pub fn blur_horizontal(
             unsafe { return blur_horizontal_fma(src, dst, width, height, half_width, weights) }
         }
         // SAFETY: SSE2 is always available on x86-64
-        unsafe {
-            return blur_horizontal_sse2(src, dst, width, height, half_width, weights);
-        }
+        unsafe { blur_horizontal_sse2(src, dst, width, height, half_width, weights) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blur_horizontal_scalar(src, dst, width, height, half_width, weights);
@@ -78,9 +76,7 @@ pub fn blur_vertical(
         if crate::detect::has_fma() {
             unsafe { return blur_vertical_fma(src, dst, width, height, half_width, weights) }
         }
-        unsafe {
-            return blur_vertical_sse2(src, dst, width, height, half_width, weights);
-        }
+        unsafe { blur_vertical_sse2(src, dst, width, height, half_width, weights) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blur_vertical_scalar(src, dst, width, height, half_width, weights);
@@ -619,7 +615,7 @@ pub fn downsample_2x(src: &[u8], width: u32, height: u32) -> (Vec<u8>, u32, u32)
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return downsample_2x_sse2(src, width, height, dw, dh) }
+        unsafe { downsample_2x_sse2(src, width, height, dw, dh) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     downsample_2x_scalar(src, width, dw, dh)

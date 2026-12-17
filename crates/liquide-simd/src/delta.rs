@@ -20,7 +20,7 @@ pub fn xor_delta(dst: &mut [u8], current: &[u8], previous: &[u8]) {
         if crate::detect::has_avx2() {
             unsafe { return xor_delta_avx2(dst, current, previous) }
         }
-        unsafe { return xor_delta_sse2(dst, current, previous) }
+        unsafe { xor_delta_sse2(dst, current, previous) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     xor_delta_scalar(dst, current, previous);
@@ -57,7 +57,7 @@ pub fn xor_popcount(delta: &[u8]) -> usize {
         if crate::detect::has_avx2() {
             unsafe { return xor_popcount_avx2(delta) }
         }
-        unsafe { return xor_popcount_sse2(delta) }
+        unsafe { xor_popcount_sse2(delta) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     delta.iter().filter(|&&b| b != 0).count()
@@ -126,8 +126,8 @@ unsafe fn xor_popcount_sse2(delta: &[u8]) -> usize {
         offset += 16;
     }
 
-    for i in offset..len {
-        if delta[i] != 0 {
+    for &byte in &delta[offset..len] {
+        if byte != 0 {
             count += 1;
         }
     }
@@ -212,8 +212,8 @@ unsafe fn xor_popcount_avx2(delta: &[u8]) -> usize {
     if offset + 16 <= len {
         count += xor_popcount_sse2(&delta[offset..]);
     } else {
-        for i in offset..len {
-            if delta[i] != 0 {
+        for &byte in &delta[offset..len] {
+            if byte != 0 {
                 count += 1;
             }
         }
@@ -252,8 +252,8 @@ unsafe fn xor_popcount_popcnt_avx2(delta: &[u8]) -> usize {
     if offset + 16 <= len {
         count += xor_popcount_sse2(&delta[offset..]);
     } else {
-        for i in offset..len {
-            if delta[i] != 0 {
+        for &byte in &delta[offset..len] {
+            if byte != 0 {
                 count += 1;
             }
         }

@@ -622,8 +622,7 @@ pub fn crc32c_tile(fb: &FrameBuffer, tile_x: u32, tile_y: u32, tile_size: u32) -
         tile_x,
         tile_y,
         tile_size,
-        fb.width,
-        fb.height,
+        (fb.width, fb.height),
         fb.format.bytes_per_pixel(),
     )
 }

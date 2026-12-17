@@ -21,7 +21,7 @@ pub fn blend_scanline_src_over(dst: &mut [u8], src: &[u8]) {
             unsafe { return blend_scanline_src_over_avx2(dst, src) }
         }
         // SSE2 is always available on x86-64
-        unsafe { return blend_scanline_src_over_sse2(dst, src) }
+        unsafe { blend_scanline_src_over_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blend_scanline_src_over_scalar(dst, src);
@@ -274,7 +274,7 @@ pub fn blend_scanline_multiply(dst: &mut [u8], src: &[u8]) {
         if crate::detect::has_avx2() {
             unsafe { return blend_scanline_multiply_avx2(dst, src) }
         }
-        unsafe { return blend_scanline_multiply_sse2(dst, src) }
+        unsafe { blend_scanline_multiply_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blend_scanline_multiply_scalar(dst, src);
@@ -652,7 +652,7 @@ pub fn blend_scanline_darken(dst: &mut [u8], src: &[u8]) {
         if crate::detect::has_avx512() {
             unsafe { return blend_scanline_darken_avx512(dst, src) }
         }
-        unsafe { return blend_scanline_darken_sse2(dst, src) }
+        unsafe { blend_scanline_darken_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
@@ -675,7 +675,7 @@ unsafe fn blend_scanline_darken_avx512(dst: &mut [u8], src: &[u8]) {
     let mut offset = 0;
 
     // Alpha mask: 0xFF at every 4th byte (alpha channel in BGRA), 0x00 elsewhere
-    let alpha_mask = _mm512_set1_epi32(i32::from_ne_bytes([0x00, 0x00, 0x00, 0xFF_u8 as u8]));
+    let alpha_mask = _mm512_set1_epi32(i32::from_ne_bytes([0x00, 0x00, 0x00, 0xFF_u8]));
 
     for _ in 0..chunks {
         let d_ptr = dst.as_mut_ptr().add(offset) as *mut __m512i;
@@ -714,7 +714,7 @@ unsafe fn blend_scanline_darken_sse2(dst: &mut [u8], src: &[u8]) {
     let mut offset = 0;
 
     // Alpha mask: 0xFF at every 4th byte (alpha channel in BGRA), 0x00 elsewhere
-    let alpha_mask = _mm_set1_epi32(i32::from_ne_bytes([0x00, 0x00, 0x00, 0xFF_u8 as u8]));
+    let alpha_mask = _mm_set1_epi32(i32::from_ne_bytes([0x00, 0x00, 0x00, 0xFF_u8]));
 
     for _ in 0..chunks {
         let d_ptr = dst.as_mut_ptr().add(offset) as *mut __m128i;
@@ -752,7 +752,7 @@ pub fn blend_scanline_lighten(dst: &mut [u8], src: &[u8]) {
         if crate::detect::has_avx512() {
             unsafe { return blend_scanline_lighten_avx512(dst, src) }
         }
-        unsafe { return blend_scanline_lighten_sse2(dst, src) }
+        unsafe { blend_scanline_lighten_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
@@ -813,7 +813,7 @@ pub fn blend_scanline_difference(dst: &mut [u8], src: &[u8]) {
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return blend_scanline_difference_sse2(dst, src) }
+        unsafe { blend_scanline_difference_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
@@ -845,7 +845,7 @@ unsafe fn blend_scanline_difference_sse2(dst: &mut [u8], src: &[u8]) {
         let min_val = _mm_min_epu8(d, s);
         let diff = _mm_sub_epi8(max_val, min_val);
         // Alpha channel should be max(d, s), not abs_diff
-        let alpha_mask = _mm_set1_epi32(i32::from_ne_bytes([0x00, 0x00, 0x00, 0xFF_u8 as u8]));
+        let alpha_mask = _mm_set1_epi32(i32::from_ne_bytes([0x00, 0x00, 0x00, 0xFF_u8]));
         let result = _mm_or_si128(
             _mm_and_si128(alpha_mask, max_val),
             _mm_andnot_si128(alpha_mask, diff),
@@ -878,7 +878,7 @@ pub fn blend_scanline_screen(dst: &mut [u8], src: &[u8]) {
         if crate::detect::has_avx2() {
             unsafe { return blend_scanline_screen_avx2(dst, src) }
         }
-        unsafe { return blend_scanline_screen_sse2(dst, src) }
+        unsafe { blend_scanline_screen_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blend_scanline_screen_scalar(dst, src);
@@ -1072,7 +1072,7 @@ pub fn invert_scanline(buf: &mut [u8]) {
         if crate::detect::has_avx512() {
             unsafe { return invert_scanline_avx512(buf) }
         }
-        unsafe { return invert_scanline_sse2(buf) }
+        unsafe { invert_scanline_sse2(buf) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
@@ -1171,7 +1171,7 @@ pub fn blend_scanline_overlay(dst: &mut [u8], src: &[u8]) {
         if crate::detect::has_avx2() {
             unsafe { return blend_scanline_overlay_avx2(dst, src) }
         }
-        unsafe { return blend_scanline_overlay_sse2(dst, src) }
+        unsafe { blend_scanline_overlay_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blend_scanline_overlay_scalar(dst, src);
@@ -1505,7 +1505,7 @@ pub fn blend_scanline_hard_light(dst: &mut [u8], src: &[u8]) {
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return blend_scanline_hard_light_sse2(dst, src) }
+        unsafe { blend_scanline_hard_light_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blend_scanline_hard_light_scalar(dst, src);
@@ -1631,7 +1631,7 @@ pub fn blend_scanline_exclusion(dst: &mut [u8], src: &[u8]) {
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return blend_scanline_exclusion_sse2(dst, src) }
+        unsafe { blend_scanline_exclusion_sse2(dst, src) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blend_scanline_exclusion_scalar(dst, src);
@@ -2295,7 +2295,7 @@ mod tests {
         let src = make_pixel(128, 128, 128, 255);
         blend_scanline_color_dodge(&mut dst, &src);
         // 100*255/(255-128) = 100*255/127 ≈ 200
-        let expected = (100u32 * 255 / 127).min(255) as u8;
+        let expected = (100u32 * 255 / 127) as u8;
         assert_eq!(dst[0], expected);
     }
 
@@ -2327,7 +2327,7 @@ mod tests {
         let src = make_pixel(128, 128, 128, 255);
         blend_scanline_color_burn(&mut dst, &src);
         // 255 - min(255, (255-200)*255/128) = 255 - min(255, 55*255/128) ≈ 255 - 109 = 146
-        let expected = (255 - ((255 - 200u32) * 255 / 128).min(255)) as u8;
+        let expected = (255 - (255 - 200u32) * 255 / 128) as u8;
         assert_eq!(dst[0], expected);
     }
 
@@ -2339,7 +2339,8 @@ mod tests {
         let sa = 220u8;
         let expected_alpha = da.max(sa);
 
-        let test_modes: Vec<(&str, fn(&mut [u8], &[u8]))> = vec![
+        type Mode = (&'static str, fn(&mut [u8], &[u8]));
+        let test_modes: Vec<Mode> = vec![
             ("overlay", blend_scanline_overlay),
             ("hard_light", blend_scanline_hard_light),
             ("exclusion", blend_scanline_exclusion),
