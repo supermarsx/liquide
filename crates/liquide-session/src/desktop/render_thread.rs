@@ -4293,6 +4293,11 @@ impl DesktopCompositor {
         // double-composites them (trails / stale glass). See the helper for the
         // full correctness argument. No-op on a full/empty damage set, and the
         // post-raster hash trim keeps the PRESENTED damage minimal.
+        #[cfg(all(test, windows))]
+        let bench_expansion = std::env::var_os("LIQUIDE_BENCH_WIDTH").map(|_| {
+            let tiles = damage.len();
+            (Instant::now(), tiles)
+        });
         expand_damage_for_group_layers(
             &mut damage,
             flat_nodes_buf,
@@ -4300,6 +4305,9 @@ impl DesktopCompositor {
             latest_job.width,
             latest_job.height,
         );
+
+        #[cfg(all(test, windows))]
+        let bench_expanded = bench_expansion.map(|(t, tiles)| (t.elapsed(), tiles, damage.len()));
 
         // 5a-blit. SELF-BLIT the window's previously-presented pixels from its
         // OLD position to its NEW position BEFORE clearing/rastering. The copy
@@ -4370,7 +4378,11 @@ impl DesktopCompositor {
 
         // 5b. Clear only the damaged tiles. The framebuffer is intentionally
         // preserved between frames so partial damage has valid previous pixels.
+        #[cfg(all(test, windows))]
+        let bench_clear = bench_expanded.map(|_| Instant::now());
         clear_damage_tiles(framebuf, &damage);
+        #[cfg(all(test, windows))]
+        let bench_cleared = bench_clear.map(|t| t.elapsed());
 
         // 6. Render with performance optimizations for dragging.
         let t_render = Instant::now();
@@ -4402,6 +4414,8 @@ impl DesktopCompositor {
         // single in-flight render job never block-stalls present cadence on text.
         let render_result =
             renderer.render_live(flat_nodes_buf, framebuf, &damage, RenderMode::LiveFull);
+        #[cfg(all(test, windows))]
+        let bench_raster = bench_expanded.map(|_| t_render.elapsed());
         compositor.end_frame();
         compositor.present_frame();
 
@@ -4474,8 +4488,25 @@ impl DesktopCompositor {
         // Send completed frame back. t90 Lever 1: damage-scoped content hash
         // (only this frame's damaged tiles). t90 Lever 3: recycle the snapshot
         // buffer (damage-sized copy) instead of a full 8 MB `pixels().to_vec()`.
+        #[cfg(all(test, windows))]
+        let bench_hash = bench_expanded.map(|_| Instant::now());
         let content_hash = framebuf.content_hash_damaged(&damage);
+        #[cfg(all(test, windows))]
+        let bench_hashed = bench_hash.map(|t| t.elapsed());
+        #[cfg(all(test, windows))]
+        let bench_snap = bench_expanded.map(|_| Instant::now());
         let pixels = snapshot_recycler.snapshot(framebuf, &damage);
+        #[cfg(all(test, windows))]
+        if let (Some((expand, input, expanded)), Some(clear), Some(raster), Some(hash), Some(snap)) =
+            (bench_expanded, bench_cleared, bench_raster, bench_hashed, bench_snap)
+        {
+            let ms = |duration: Duration| duration.as_secs_f64() * 1000.0;
+            eprintln!(
+                "BENCH_WORKER dimensions={}x{} skeleton={} tiles_in={} expanded={} changed={} worker_ms={:.3} expand_ms={:.3} clear_ms={:.3} raster_ms={:.3} hash_ms={:.3} snapshot_ms={:.3}",
+                framebuf.width, framebuf.height, skeleton_drag, input, expanded, damage.len(),
+                ms(t_total.elapsed()), ms(expand), ms(clear), ms(raster), ms(hash), ms(snap.elapsed())
+            );
+        }
         let result = RenderedFrame {
             submission: latest_job.submission,
             nested_revision: latest_job.nested_revision,
