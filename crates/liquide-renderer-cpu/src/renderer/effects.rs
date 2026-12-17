@@ -2074,6 +2074,20 @@ mod tests {
         }
     }
 
+    #[test]
+    fn shadow_fractional_move_should_match_fresh() {
+        let start = Rect::new(60.125, 60.125, 120.0, 40.0);
+        let moved = Rect::new(60.875, 61.625, 120.0, 40.0);
+        let shadow = default_shadow();
+        let mut renderer = SoftwareRenderer::new();
+        render_box_shadows_on(&mut renderer, 1, start, shadow.clone(), 320, 200);
+        let actual = render_box_shadows_on(&mut renderer, 2, moved, shadow.clone(), 320, 200);
+        let fresh = render_box_shadows_fresh(moved, shadow, 320, 200);
+        let mismatch_count = actual.pixels().iter()
+            .zip(fresh.pixels()).filter(|(a, b)| a != b).count();
+        assert_eq!(mismatch_count, 0, "fractional motion must match fresh shadow bytes");
+    }
+
     /// (b) A SEQUENCE of move frames must reuse the cached shape via translate: the
     /// fresh-generate counter increments ONCE (the first frame) then stays put as
     /// the window slides — not once per frame (the t175 regression this fixes).

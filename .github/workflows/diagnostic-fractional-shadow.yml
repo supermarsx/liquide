@@ -1,0 +1,16 @@
+name: Fractional shadow cache correctness
+on:
+  push:
+    branches: [diagnostics/liquide-fractional-shadow]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - run: cargo +1.100.1 test --locked -p liquide-renderer-cpu shadow_fractional_move_should_match_fresh
