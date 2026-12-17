@@ -1,7 +1,7 @@
-name: LiquiDE 8K gradient transfer comparison
+name: LiquiDE 8K cardinal CSS gradient comparison
 on:
   push:
-    branches: [diagnostics/liquide-8k-gradient-transfer]
+    branches: [diagnostics/liquide-8k-cardinal-gradient]
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify native gradient rows against scalar and existing gradient tests
         run: cargo +1.100.1 test --locked --release -p liquide-renderer-cpu gradient
+      - name: Verify the exact CSS direction contract
+        run: cargo +1.100.1 test --locked --release -p liquide-style-engine css_gradient_direction_tests
       - name: Alternate native and scalar on the same 8K runner
         shell: pwsh
         run: |
@@ -31,9 +33,9 @@ jobs:
           $env:LIQUIDE_BENCH_HEIGHT = "4320"
           New-Item -ItemType Directory -Force -Path bench | Out-Null
           $failed = 0
-          foreach ($trial in @("lut-1","reference-1","reference-2","lut-2")) {
-            if ($trial -like "lut-*") { $env:LIQUIDE_BENCH_GRADIENT_TRANSFER = '1' }
-            else { Remove-Item Env:LIQUIDE_BENCH_GRADIENT_TRANSFER -ErrorAction SilentlyContinue }
+          foreach ($trial in @("axes-1","reference-1","reference-2","axes-2")) {
+            if ($trial -like "reference-*") { $env:LIQUIDE_BENCH_CARDINAL_REFERENCE = '1' }
+            else { Remove-Item Env:LIQUIDE_BENCH_CARDINAL_REFERENCE -ErrorAction SilentlyContinue }
             Write-Output "BENCH_VARIANT $trial"
             $log = "bench/$trial.txt"
             cargo +1.100.1 test --locked --release -p liquide-session --lib native_windows_latency_bench -- --ignored --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath $log
