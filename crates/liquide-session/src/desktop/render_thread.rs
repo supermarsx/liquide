@@ -4201,6 +4201,7 @@ impl DesktopCompositor {
         }
         let framebuf = fb.as_mut().expect("framebuffer was just allocated above");
 
+        let bench_damage_start = Instant::now();
         // 5. Build damage set.
         //
         // Precedence, correctness-first (t76-damage):
@@ -4370,7 +4371,9 @@ impl DesktopCompositor {
 
         // 5b. Clear only the damaged tiles. The framebuffer is intentionally
         // preserved between frames so partial damage has valid previous pixels.
+        let bench_clear_start = Instant::now();
         clear_damage_tiles(framebuf, &damage);
+        let bench_clear_end = Instant::now();
 
         // 6. Render with performance optimizations for dragging.
         let t_render = Instant::now();
@@ -4448,7 +4451,9 @@ impl DesktopCompositor {
                 damage.dedup();
             }
         }
+        let bench_trim_start = Instant::now();
         let damage = tile_hash_tracker.trim_damage(latest_job.tile_size, framebuf, damage);
+        let bench_trim_end = Instant::now();
 
         // Restore rendering quality.
         renderer.set_skeleton_window(None);
@@ -4474,8 +4479,24 @@ impl DesktopCompositor {
         // Send completed frame back. t90 Lever 1: damage-scoped content hash
         // (only this frame's damaged tiles). t90 Lever 3: recycle the snapshot
         // buffer (damage-sized copy) instead of a full 8 MB `pixels().to_vec()`.
+        let bench_hash_start = Instant::now();
         let content_hash = framebuf.content_hash_damaged(&damage);
+        let bench_snapshot_start = Instant::now();
         let pixels = snapshot_recycler.snapshot(framebuf, &damage);
+        let bench_done = Instant::now();
+        if latest_job.width == 7680 && latest_job.height == 4320 {
+            eprintln!(
+                "BENCH_WORKER up_to_damage_ms={:.3} damage_and_setup_ms={:.3} clear_ms={:.3} pre_trim_ms={:.3} trim_ms={:.3} hash_ms={:.3} snapshot_ms={:.3} worker_ms={:.3}",
+                (bench_damage_start - t_total).as_secs_f64() * 1000.0,
+                (bench_clear_start - bench_damage_start).as_secs_f64() * 1000.0,
+                (bench_clear_end - bench_clear_start).as_secs_f64() * 1000.0,
+                (bench_trim_start - bench_clear_end).as_secs_f64() * 1000.0,
+                (bench_trim_end - bench_trim_start).as_secs_f64() * 1000.0,
+                (bench_snapshot_start - bench_hash_start).as_secs_f64() * 1000.0,
+                (bench_done - bench_snapshot_start).as_secs_f64() * 1000.0,
+                (bench_done - t_total).as_secs_f64() * 1000.0,
+            );
+        }
         let result = RenderedFrame {
             submission: latest_job.submission,
             nested_revision: latest_job.nested_revision,
