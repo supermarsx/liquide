@@ -88,100 +88,6 @@ fn delinearize_dithered(linear: f32, bias: f32) -> u8 {
     quantize_dithered(srgb_byte_value(linear), bias)
 }
 
-// Binary subdivisions are exact in f32. Only a bin whose two
-// conservatively widened endpoints quantize to the same byte can be cached.
-const TRANSFER_BINS: usize = 4096;
-const TRANSFER_FALLBACK: u16 = 256;
-type TransferTable = Vec<u16>;
-
-fn gradient_transfer_table() -> &'static TransferTable {
-    static TABLE: OnceLock<TransferTable> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        let mut table = vec![TRANSFER_FALLBACK; TRANSFER_BINS * 64];
-        for bin in 0..TRANSFER_BINS {
-            let lo = bin as f32 / TRANSFER_BINS as f32;
-            let hi = (bin + 1) as f32 / TRANSFER_BINS as f32;
-            // Deliberately widen by many f32 ULPs before the existing transfer
-            // function. Near a rounding edge, retain that exact function.
-            let guard = 1.0 / 524_288.0;
-            let low_srgb = srgb_byte_value(lo - guard);
-            let high_srgb = srgb_byte_value(hi + guard);
-            for phase in 0..64 {
-                let bias = (phase as f32 + 0.5) / 64.0 - 0.5;
-                let low = quantize_dithered(low_srgb, bias);
-                let high = quantize_dithered(high_srgb, bias);
-                if low == high {
-                    table[bin * 64 + phase] = u16::from(low);
-                }
-            }
-        }
-        table
-    })
-}
-
-#[inline]
-fn lookup_dithered(linear: f32, phase: usize, table: &TransferTable) -> u8 {
-    if linear.is_finite() {
-        let bin = ((linear.clamp(0.0, 1.0) * TRANSFER_BINS as f32) as usize)
-            .min(TRANSFER_BINS - 1);
-        let cached = table[bin * 64 + phase];
-        if cached != TRANSFER_FALLBACK {
-            return cached as u8;
-        }
-    }
-    delinearize_dithered(linear, (phase as f32 + 0.5) / 64.0 - 0.5)
-}
-
-/// The caller has already clamped this span to the framebuffer and write scissor.
-#[inline]
-fn paint_gradient_row(
-    fb: &mut FrameBuffer,
-    y: u32,
-    x0: u32,
-    x1: u32,
-    native_rows: bool,
-    mut color_at: impl FnMut(u32) -> Color,
-) {
-    use crate::blend::blend_src_over;
-    let format = fb.format;
-    if native_rows && axis_dither_supports_format(format) {
-        if let Some(pixels) = fb.row_mut(y) {
-            let rgba = format == PixelFormat::Rgba8;
-            for (x, dst) in (x0..x1).zip(
-                pixels[x0 as usize * 4..x1 as usize * 4].chunks_exact_mut(4),
-            ) {
-                let src = color_at(x);
-                if src.a == 0 {
-                    continue;
-                }
-                let mixed = if src.a == 255 {
-                    src
-                } else {
-                    let old = if rgba {
-                        Color::new(dst[0], dst[1], dst[2], dst[3])
-                    } else {
-                        Color::new(dst[2], dst[1], dst[0], dst[3])
-                    };
-                    blend_src_over(old, src.premultiply())
-                };
-                if rgba {
-                    dst.copy_from_slice(&[mixed.r, mixed.g, mixed.b, mixed.a]);
-                } else {
-                    dst.copy_from_slice(&mixed.to_bgra_bytes());
-                }
-            }
-        }
-        return;
-    }
-    for x in x0..x1 {
-        let src = color_at(x);
-        if src.a > 0 {
-            let old = fb.get_pixel(x, y);
-            fb.set_pixel(x, y, blend_src_over(old, src.premultiply()));
-        }
-    }
-}
-
 impl SoftwareRenderer {
     /// Render a gradient fill within `bounds`.
     ///
@@ -211,27 +117,8 @@ impl SoftwareRenderer {
             return;
         }
 
-        // Diagnostic baseline uses the exact previous per-pixel primitives.
-        let native_rows = std::env::var_os("LIQUIDE_BENCH_GRADIENT_SCALAR").is_none();
         let (r_tl, r_tr, r_br, r_bl) = corner_radius;
         let has_radius = r_tl > 0.5 || r_tr > 0.5 || r_br > 0.5 || r_bl > 0.5;
-
-        // Diagnostic-only: reveal the large paint shape without logging every draw.
-        static SHAPE_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        if u64::from(x1 - x0) * u64::from(y1 - y0) > 250_000
-            && std::env::var_os("LIQUIDE_BENCH_GRADIENT_SHAPES").is_some()
-            && SHAPE_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 16
-        {
-            let shape = match gradient {
-                GradientSpec::Linear { start_x, start_y, end_x, end_y, stops, repeating } =>
-                    format!("linear from=({start_x},{start_y}) to=({end_x},{end_y}) stops={} repeating={repeating}", stops.len()),
-                GradientSpec::Radial { .. } => "radial".to_string(),
-                GradientSpec::Conic { .. } => "conic".to_string(),
-                GradientSpec::Mesh { .. } => "mesh".to_string(),
-            };
-            eprintln!("BENCH_GRADIENT_SHAPE size={}x{} clip=({x0},{y0})-({x1},{y1}) radius={corner_radius:?} fmt={:?} opacity={opacity} {shape}",
-                bounds.width, bounds.height, fb.format);
-        }
 
         match gradient {
             GradientSpec::Linear {
@@ -385,9 +272,91 @@ impl SoftwareRenderer {
                     return;
                 }
 
+                // Small but nonzero horizontal components can yield only a
+                // handful of distinct scalar f32 t values in an entire row.
+                // Reuse only proven equal runs, not approximately equal t.
+                if axis_fast_eligible
+                    && std::env::var_os("LIQUIDE_BENCH_CARDINAL_REFERENCE").is_none()
+                    && !*repeating
+                    && x1 - x0 >= 64
+                    && dx.is_finite()
+                    && dy.is_finite()
+                    // Keep the projection finite even for an off-screen start.
+                    && sx.abs() <= 16_777_216.0
+                    && sy.abs() <= 16_777_216.0
+                    && inv_len2.is_finite()
+                    && inv_len2 > 0.0
+                    && dx.abs() <= dy.abs() * 0.0001
+                    && opacity == 1.0
+                    && !stops.is_empty()
+                    && stops.iter().all(|(at, color)| at.is_finite() && color.a == 255)
+                {
+                    let mut src_row = vec![0; (x1 - x0) as usize * 4];
+                    for y in y0..y1 {
+                        let fy = y as f32 + 0.5;
+                        let vertical = (fy - sy) * dy;
+                        let t_at = |x: u32| {
+                            let fx = x as f32 + 0.5;
+                            (((fx - sx) * dx + vertical) * inv_len2).clamp(0.0, 1.0)
+                        };
+                        let last_t = t_at(x1 - 1);
+                        let mut x = x0;
+                        for _ in 0..64 {
+                            if x == x1 {
+                                break;
+                            }
+                            let t = t_at(x);
+                            let end = if t == last_t {
+                                x1
+                            } else {
+                                let (mut lo, mut hi) = (x + 1, x1 - 1);
+                                while lo < hi {
+                                    let mid = lo + (hi - lo) / 2;
+                                    if t_at(mid) == t {
+                                        lo = mid + 1;
+                                    } else {
+                                        hi = mid;
+                                    }
+                                }
+                                lo
+                            };
+                            let (linear, a) = sample_gradient_linear(stops, t, opacity);
+                            let srgb = linear.map(srgb_byte_value);
+                            let span = &mut src_row[(x - x0) as usize * 4..(end - x0) as usize * 4];
+                            let period = span.len().min(32);
+                            for (i, dst) in span[..period].chunks_exact_mut(4).enumerate() {
+                                dst.copy_from_slice(&dithered_native(srgb, a, x + i as u32, y));
+                            }
+                            let mut filled = period;
+                            while filled < span.len() {
+                                let n = filled.min(span.len() - filled);
+                                span.copy_within(..n, filled);
+                                filled += n;
+                            }
+                            x = end;
+                        }
+                        // Bound the search cost even when early rows have many
+                        // f32 steps. Remaining pixels take the exact sampler.
+                        for x in x..x1 {
+                            let color =
+                                sample_gradient_stops_dithered(stops, t_at(x), opacity, x, y);
+                            let off = (x - x0) as usize * 4;
+                            src_row[off..off + 4].copy_from_slice(&to_native(color.premultiply()));
+                        }
+                        if let Some(row) = fb.row_mut(y) {
+                            crate::blend::blend_scanline(
+                                &mut row[x0 as usize * 4..x1 as usize * 4],
+                                &src_row,
+                                BlendMode::SrcOver,
+                            );
+                        }
+                    }
+                    return;
+                }
+
                 for y in y0..y1 {
                     let fy = y as f32 + 0.5;
-                    paint_gradient_row(fb, y, x0, x1, native_rows, |x| {
+                    for x in x0..x1 {
                         let fx = x as f32 + 0.5;
                         // Apply rounded rect SDF mask (compute once, reuse)
                         let coverage = if has_radius {
@@ -396,7 +365,7 @@ impl SoftwareRenderer {
                             );
                             let c = (-d + 0.5).clamp(0.0, 1.0);
                             if c <= 0.0 {
-                                return Color::TRANSPARENT;
+                                continue;
                             }
                             c
                         } else {
@@ -414,8 +383,13 @@ impl SoftwareRenderer {
                         if coverage < 1.0 {
                             color.a = (color.a as f32 * coverage + 0.5) as u8;
                         }
-                        color
-                    });
+                        if color.a > 0 {
+                            let dst = fb.get_pixel(x, y);
+                            let blended =
+                                crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
+                            fb.set_pixel(x, y, blended);
+                        }
+                    }
                 }
             }
             GradientSpec::Radial {
@@ -438,7 +412,7 @@ impl SoftwareRenderer {
 
                 for y in y0..y1 {
                     let fy = y as f32 + 0.5;
-                    paint_gradient_row(fb, y, x0, x1, native_rows, |x| {
+                    for x in x0..x1 {
                         let fx = x as f32 + 0.5;
                         let coverage = if has_radius {
                             let sd = rasterizer::sdf_rounded_rect_per_corner(
@@ -446,7 +420,7 @@ impl SoftwareRenderer {
                             );
                             let c = (-sd + 0.5).clamp(0.0, 1.0);
                             if c <= 0.0 {
-                                return Color::TRANSPARENT;
+                                continue;
                             }
                             c
                         } else {
@@ -464,8 +438,13 @@ impl SoftwareRenderer {
                         if coverage < 1.0 {
                             color.a = (color.a as f32 * coverage + 0.5) as u8;
                         }
-                        color
-                    });
+                        if color.a > 0 {
+                            let dst = fb.get_pixel(x, y);
+                            let blended =
+                                crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
+                            fb.set_pixel(x, y, blended);
+                        }
+                    }
                 }
             }
             GradientSpec::Conic {
@@ -484,7 +463,7 @@ impl SoftwareRenderer {
 
                 for y in y0..y1 {
                     let fy = y as f32 + 0.5;
-                    paint_gradient_row(fb, y, x0, x1, native_rows, |x| {
+                    for x in x0..x1 {
                         let fx = x as f32 + 0.5;
                         let coverage = if has_radius {
                             let sd = rasterizer::sdf_rounded_rect_per_corner(
@@ -492,7 +471,7 @@ impl SoftwareRenderer {
                             );
                             let c = (-sd + 0.5).clamp(0.0, 1.0);
                             if c <= 0.0 {
-                                return Color::TRANSPARENT;
+                                continue;
                             }
                             c
                         } else {
@@ -512,8 +491,13 @@ impl SoftwareRenderer {
                         if coverage < 1.0 {
                             color.a = (color.a as f32 * coverage + 0.5) as u8;
                         }
-                        color
-                    });
+                        if color.a > 0 {
+                            let dst = fb.get_pixel(x, y);
+                            let blended =
+                                crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
+                            fb.set_pixel(x, y, blended);
+                        }
+                    }
                 }
             }
             GradientSpec::Mesh { .. } => {
@@ -639,18 +623,6 @@ pub(crate) fn sample_gradient_stops_dithered(
     y: u32,
 ) -> Color {
     let (linear, a) = sample_gradient_linear(stops, t, opacity);
-    static BENCH_TABLE: OnceLock<Option<&'static TransferTable>> = OnceLock::new();
-    if let Some(table) = *BENCH_TABLE.get_or_init(|| {
-        std::env::var_os("LIQUIDE_BENCH_GRADIENT_TRANSFER").map(|_| gradient_transfer_table())
-    }) {
-        let phase = BAYER_8X8[(y & 7) as usize][(x & 7) as usize] as usize;
-        return Color::new(
-            lookup_dithered(linear[0], phase, table),
-            lookup_dithered(linear[1], phase, table),
-            lookup_dithered(linear[2], phase, table),
-            a,
-        );
-    }
     let bias = dither_bias(x, y);
     Color::new(
         delinearize_dithered(linear[0], bias),
@@ -685,52 +657,6 @@ mod tests {
         let bounds = Rect::new(0.0, 0.0, 64.0, 4.0);
         r.render_gradient(&mut fb, bounds, spec, 1.0, (0.0, 0.0, 0.0, 0.0));
         fb
-    }
-
-    #[test]
-    fn dither_transfer_cache_matches_reference_across_bins_and_phases() {
-        let table = gradient_transfer_table();
-        let hits = table.iter().filter(|&&value| value != TRANSFER_FALLBACK).count();
-        assert!(hits > table.len() * 9 / 10, "cache too sparse: {hits}");
-        for step in 0..=262_144 {
-            let at = step as f32 / 262_144.0;
-            for phase in 0..64 {
-                let bias = (phase as f32 + 0.5) / 64.0 - 0.5;
-                assert_eq!(
-                    lookup_dithered(at, phase, table),
-                    delinearize_dithered(at, bias),
-                    "linear={at}, phase={phase}"
-                );
-            }
-        }
-        for bin in 1..TRANSFER_BINS {
-            let at = bin as f32 / TRANSFER_BINS as f32;
-            for value in [at.next_down(), at.next_up()] {
-                for phase in 0..64 {
-                    let bias = (phase as f32 + 0.5) / 64.0 - 0.5;
-                    assert_eq!(lookup_dithered(value, phase, table), delinearize_dithered(value, bias));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn native_gradient_row_matches_scalar_for_mixed_alpha_and_formats() {
-        for format in [PixelFormat::Bgra8, PixelFormat::Rgba8, PixelFormat::Rgb8] {
-            let mut native = FrameBuffer::new(17, 3, format);
-            let mut scalar = FrameBuffer::new(17, 3, format);
-            for y in 0..3 {
-                for x in 0..17 {
-                    let backdrop = Color::new(37, 45, 93, 120);
-                    native.set_pixel(x, y, backdrop);
-                    scalar.set_pixel(x, y, backdrop);
-                }
-            }
-            let sample = |x| Color::new(241, 53, 12, [0, 1, 128, 254, 255][x as usize % 5]);
-            paint_gradient_row(&mut native, 1, 2, 15, true, sample);
-            paint_gradient_row(&mut scalar, 1, 2, 15, false, sample);
-            assert_eq!(native.pixels(), scalar.pixels(), "{format:?}");
-        }
     }
 
     #[test]
@@ -878,6 +804,35 @@ mod tests {
             (1.0, Color::new(0, 0, 0, 90)),
         ];
         assert_gradient_identical(96, 48, &lin(0.0, 1.0, 0.0, 0.0, stops3), 0.7);
+    }
+
+    #[test]
+    fn near_vertical_plateaus_preserve_full_and_clipped_native_bytes() {
+        let bounds = Rect::new(0.0, 0.0, 7680.0, 4320.0);
+        let stops = vec![
+            (0.0, Color::new(23, 55, 118, 255)),
+            (0.5, Color::new(240, 120, 21, 255)),
+            (1.0, Color::new(6, 94, 31, 255)),
+        ];
+        for (start, end) in [(0.50000006, 0.49999997), (0.49999997, 0.50000006)] {
+            let spec = lin(start, 0.0, end, 1.0, stops.clone());
+            assert_gradient_identical(320, 96, &spec, 1.0);
+            let mut actual = FrameBuffer::with_stride(7680, 8, 7680 * 4 + 13, PixelFormat::Rgba8);
+            actual.pixels_mut().unwrap().fill(0xdd);
+            let mut expected = FrameBuffer::with_stride(7680, 8, 7680 * 4 + 13, PixelFormat::Rgba8);
+            expected.pixels_mut().unwrap().fill(0xdd);
+            let old = rasterizer::set_write_scissor(Some(Rect::new(1632.25, 1.5, 3007.5, 6.0)));
+            scalar_linear_reference(&mut expected, bounds, &spec, 1.0);
+            SoftwareRenderer::new().render_gradient(
+                &mut actual,
+                bounds,
+                &spec,
+                1.0,
+                (0.0, 0.0, 0.0, 0.0),
+            );
+            rasterizer::set_write_scissor(old);
+            assert!(actual.pixels() == expected.pixels());
+        }
     }
 
     #[test]

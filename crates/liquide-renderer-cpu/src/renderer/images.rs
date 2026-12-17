@@ -1247,6 +1247,63 @@ impl SoftwareRenderer {
             }
         };
 
+        // The bilinear coordinates separate by axis. Large images used to
+        // compute the same x coordinates for every row and the same y
+        // coordinates for every pixel. Don't change the arithmetic order.
+        let full_source_len = (texture.width as usize)
+            .checked_mul(texture.height as usize)
+            .and_then(|pixels| pixels.checked_mul(4));
+        if scaled
+            && simd_eligible
+            && full_source_len == Some(texture.data.len())
+            && (sc_x1 - sc_x0) as u64 * (sc_y1 - sc_y0) as u64 >= 16_384
+        {
+            let axis = |dst: u32, origin: f32, span: f32, s0: u32, s1: u32, sw: f32| {
+                let rel = (dst as f32 - origin) / span;
+                let sample = s0 as f32 + rel * sw - 0.5;
+                let floor = sample.floor();
+                let clamp = |v: f32| (v as i32).clamp(s0 as i32, s1 as i32 - 1) as usize;
+                (clamp(floor), clamp(floor + 1.0), sample - floor)
+            };
+            let x_map: Vec<_> = (sc_x0..sc_x1)
+                .map(|x| axis(x, dst_x0, dst_w, src_x0, src_x1, src_w))
+                .collect();
+            let input_stride = texture.width as usize * 4;
+            let mut src_row = vec![0_u8; x_map.len() * 4];
+            for dy in sc_y0..sc_y1 {
+                let (ya, yb, ty) = axis(dy, dst_y0, dst_h, src_y0, src_y1, src_h);
+                let top_row = &texture.data[ya * input_stride..(ya + 1) * input_stride];
+                let bot_row = &texture.data[yb * input_stride..(yb + 1) * input_stride];
+                for ((xa, xb, tx), bytes) in x_map.iter().copied().zip(src_row.chunks_exact_mut(4))
+                {
+                    let aa = xa * 4;
+                    let bb = xb * 4;
+                    let channel = |k: usize| {
+                        let c00 = f32::from(top_row[aa + k]);
+                        let c10 = f32::from(top_row[bb + k]);
+                        let c01 = f32::from(bot_row[aa + k]);
+                        let c11 = f32::from(bot_row[bb + k]);
+                        let top = c00 + (c10 - c00) * tx;
+                        let bot = c01 + (c11 - c01) * tx;
+                        (top + (bot - top) * ty + 0.5) as u8
+                    };
+                    let mut color = Color::new(channel(0), channel(1), channel(2), channel(3));
+                    if opacity < 1.0 {
+                        color.a = (color.a as f32 * opacity + 0.5) as u8;
+                    }
+                    bytes.copy_from_slice(&to_native(color.premultiply()));
+                }
+                if let Some(row) = fb.row_mut(dy) {
+                    crate::blend::blend_scanline(
+                        &mut row[sc_x0 as usize * 4..sc_x1 as usize * 4],
+                        &src_row,
+                        BlendMode::SrcOver,
+                    );
+                }
+            }
+            return;
+        }
+
         // Sample a single destination pixel → premultiplied straight Color, or
         // `None` when the scalar path would `continue` (skip the write entirely).
         let sample_px = |dst_x: u32, dst_y: u32| -> Option<Color> {
@@ -2230,6 +2287,21 @@ mod tests {
             .texture_cache
             .get_by_key(image_texture_key(id))
             .unwrap()
+    }
+
+    #[test]
+    fn precomputed_bilinear_axes_match_scalar_for_fractional_damage_clip() {
+        let mut renderer = SoftwareRenderer::new();
+        let texture = semi_texture(&mut renderer, 340, 39, 61);
+        let src = Rect::new(1.75, 4.25, 30.875, 49.25);
+        let dst = Rect::new(4.875, -7.125, 255.5, 245.0);
+        let mut actual = gradient_dst(280, 260);
+        let mut reference = gradient_dst(280, 260);
+        let prev = rasterizer::set_write_scissor(Some(Rect::new(13.5, 25.25, 200.0, 174.0)));
+        renderer.draw_scaled_texture(&mut actual, &texture, src, dst, 0.79);
+        scalar_blit_reference(&mut reference, &texture, src, dst, 0.79);
+        rasterizer::set_write_scissor(prev);
+        assert_eq!(actual.pixels(), reference.pixels());
     }
 
     #[test]

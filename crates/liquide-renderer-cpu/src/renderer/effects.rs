@@ -274,25 +274,28 @@ impl SoftwareRenderer {
                         shadow_color,
                     };
 
-                    // On a partial-damage frame `generate_shadow_mask` confines the
-                    // mask to (shadow rect ∩ scissor + blur margin) — byte-identical
-                    // inside the damage rect but CLIP-SPECIFIC, so it must NOT be
-                    // cached (a later frame with a different clip would wrongly reuse
-                    // it). Compute fresh + composite, exactly the Shadow-node
-                    // discipline. The FULL-frame path (no scissor) caches the mask by
-                    // a signature of all its inputs so a steady chrome drop-shadow
-                    // (statusbar/dock) reuses the once-computed SDF + blur instead of
-                    // regenerating it every full frame (the t173 ~35-50 ms culprit).
+                    let key = box_shadow_mask_key(fb.width, fb.height, &params);
                     if crate::rasterizer::write_scissor().is_some() {
-                        if let Some(mask) =
+                        // Only an exact full-mask hit is reusable here. The
+                        // compositor clips its writes without changing the mask.
+                        // A cold partial mask is clip-specific and never cached.
+                        let cached = if std::env::var_os("LIQUIDE_BENCH_CARDINAL_REFERENCE").is_none() {
+                            self.box_shadow_cache_get(key)
+                        } else {
+                            None
+                        };
+                        if let Some(mask) = cached {
+                            BoxShadow::composite_shadow_mask(fb, mask);
+                        } else if let Some(mask) =
                             BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
                         {
+                            #[cfg(test)]
+                            BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(c.get() + 1));
                             BoxShadow::composite_shadow_mask(fb, &mask);
                         }
                         continue;
                     }
 
-                    let key = box_shadow_mask_key(fb.width, fb.height, &params);
                     if self.box_shadow_cache_get(key).is_some() {
                         // Exact-key HIT: same shape AND same position — reuse as-is
                         // (the steady-chrome / identical-frame path, unchanged). The
@@ -311,18 +314,17 @@ impl SoftwareRenderer {
                         let shape_key = box_shadow_shape_key(fb.width, fb.height, &params);
                         let (dst_x0, dst_y0, dst_unclamped) =
                             box_shadow_mask_origin(fb.width, fb.height, &params);
-                        if dst_unclamped
-                            && self.box_shadow_cache_translate(
-                                key,
-                                shape_key,
-                                dst_unclamped,
-                                dst_x0,
-                                dst_y0,
-                            )
-                        {
-                            // Translated into the cache under `key`; composite it.
-                            let mask = self.box_shadow_cache_get(key).unwrap();
-                            BoxShadow::composite_shadow_mask(fb, mask);
+                        // Integer-aligned input geometry is the domain in which
+                        // translating the pixel grid preserves the sampled SDF.
+                        // A rounded u32 origin alone does not establish this.
+                        let can_translate = dst_unclamped && shadow_geometry_pixel_aligned(&params);
+                        let translated = if can_translate {
+                            self.box_shadow_cache_shape(shape_key)
+                        } else {
+                            None
+                        };
+                        if let Some(mask) = translated {
+                            BoxShadow::composite_shadow_mask_at(fb, mask, dst_x0, dst_y0);
                         } else if let Some(mask) =
                             BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
                         {
@@ -333,7 +335,7 @@ impl SoftwareRenderer {
                             #[cfg(test)]
                             BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(c.get() + 1));
                             BoxShadow::composite_shadow_mask(fb, &mask);
-                            self.box_shadow_cache_insert(key, shape_key, dst_unclamped, mask);
+                            self.box_shadow_cache_insert(key, shape_key, can_translate, mask);
                         }
                     }
                 }
@@ -833,6 +835,22 @@ fn box_shadow_mask_key(fb_width: u32, fb_height: u32, params: &ShadowParams) -> 
     params.shadow_color.b.hash(&mut h);
     params.shadow_color.a.hash(&mut h);
     h.finish()
+}
+
+fn shadow_geometry_pixel_aligned(params: &ShadowParams) -> bool {
+    let rect = params.surface_rect;
+    [
+        rect.x,
+        rect.y,
+        rect.width,
+        rect.height,
+        params.corner_radius,
+        params.spread,
+        params.offset_x,
+        params.offset_y,
+    ]
+    .iter()
+    .all(|v| v.abs() <= 32768.0 && v.fract() == 0.0)
 }
 
 /// Derive a POSITION-INDEPENDENT signature of a chrome box-shadow mask's SHAPE:
@@ -1899,6 +1917,36 @@ mod tests {
         }
     }
 
+    #[test]
+    fn exact_full_shadow_reuses_mask_across_partial_clips() {
+        let bounds = Rect::new(67.25, 45.75, 120.0, 40.0);
+        let shadow = default_shadow();
+        let (w, h) = (310, 190);
+        let mut warm = SoftwareRenderer::new();
+        render_box_shadows_on(&mut warm, 1, bounds, shadow.clone(), w, h);
+        assert_eq!(warm.box_shadow_cache.len(), 1);
+        for clip in [
+            Rect::new(61.25, 34.75, 50.0, 27.0),
+            Rect::new(161.5, 64.5, 65.0, 39.0),
+        ] {
+            let prev = rasterizer::set_write_scissor(Some(clip));
+            let before = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
+            let actual = render_box_shadows_on(&mut warm, 2, bounds, shadow.clone(), w, h);
+            let after = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
+            let mut cold = SoftwareRenderer::new();
+            let expected = render_box_shadows_on(&mut cold, 3, bounds, shadow.clone(), w, h);
+            rasterizer::set_write_scissor(prev);
+            assert_eq!(after, before, "exact partial hit must not regenerate");
+            assert_eq!(
+                BOX_SHADOW_GENERATE_COUNT.with(|c| c.get()),
+                after + 1,
+                "cold clipped shadow must generate"
+            );
+            assert!(cold.box_shadow_cache.is_empty());
+            assert_eq!(actual.pixels(), expected.pixels());
+        }
+    }
+
     /// A scissored (partial-damage) frame must NOT poison the cache: the
     /// clip-confined mask is never stored, so a later FULL frame still computes +
     /// caches the true full mask. Guards against caching a clip-specific mask.
@@ -2074,6 +2122,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn shadow_fractional_move_should_match_fresh() {
+        let start = Rect::new(60.125, 60.125, 120.0, 40.0);
+        let moved = Rect::new(60.875, 61.625, 120.0, 40.0);
+        let shadow = default_shadow();
+        let mut renderer = SoftwareRenderer::new();
+        render_box_shadows_on(&mut renderer, 1, start, shadow.clone(), 320, 200);
+        let actual = render_box_shadows_on(&mut renderer, 2, moved, shadow.clone(), 320, 200);
+        let fresh = render_box_shadows_fresh(moved, shadow, 320, 200);
+        let mismatch_count = actual
+            .pixels()
+            .iter()
+            .zip(fresh.pixels())
+            .filter(|(a, b)| a != b)
+            .count();
+        assert_eq!(
+            mismatch_count, 0,
+            "fractional motion must match fresh shadow bytes"
+        );
+    }
+
     /// (b) A SEQUENCE of move frames must reuse the cached shape via translate: the
     /// fresh-generate counter increments ONCE (the first frame) then stays put as
     /// the window slides — not once per frame (the t175 regression this fixes).
@@ -2108,6 +2177,11 @@ mod tests {
             // counter, so measure the delta around the move render specifically).
             let before = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
             let got = render_box_shadows_on(&mut renderer, 100 + i as u64, b, shadow.clone(), w, h);
+            assert_eq!(
+                renderer.box_shadow_cache.len(),
+                1,
+                "moves must not cache copies"
+            );
             assert_eq!(
                 BOX_SHADOW_GENERATE_COUNT.with(|c| c.get()),
                 before,
@@ -2269,13 +2343,14 @@ mod tests {
         // base mask under the big-shape's exact key. The base shape key must use
         // the BASE shadow's inputs (the cached entry's shape), not the big one.
         let base_shape_key = box_shadow_shape_key(w, h, &params_for(base_bounds, &base));
-        assert!(
-            renderer.box_shadow_cache_translate(key, base_shape_key, unclamped, ox, oy),
-            "forced translate of the base shape should succeed (bug simulation)"
-        );
         let mut wrong = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         paint_backdrop(&mut wrong);
-        BoxShadow::composite_shadow_mask(&mut wrong, renderer.box_shadow_cache_get(key).unwrap());
+        BoxShadow::composite_shadow_mask_at(
+            &mut wrong,
+            renderer.box_shadow_cache_shape(base_shape_key).unwrap(),
+            ox,
+            oy,
+        );
 
         // The correct render for the BIG shape at `moved`.
         let fresh = render_box_shadows_fresh(moved, big.clone(), w, h);
@@ -2312,13 +2387,14 @@ mod tests {
 
         // Force the bug: translate the interior mask to the clamped origin under
         // the clamped key, BYPASSING the dst_unclamped guard (passing `true`).
-        assert!(
-            renderer.box_shadow_cache_translate(key, shape_key, true, ox, oy),
-            "forced translate onto a clamped spot should succeed (bug simulation)"
-        );
         let mut wrong = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         paint_backdrop(&mut wrong);
-        BoxShadow::composite_shadow_mask(&mut wrong, renderer.box_shadow_cache_get(key).unwrap());
+        BoxShadow::composite_shadow_mask_at(
+            &mut wrong,
+            renderer.box_shadow_cache_shape(shape_key).unwrap(),
+            ox,
+            oy,
+        );
 
         let fresh = render_box_shadows_fresh(clamped, shadow.clone(), w, h);
         assert_ne!(
@@ -2386,6 +2462,34 @@ mod tests {
             "translate path must be faster than regenerate (got translate={translate:.3} \
              >= regen={regen:.3})"
         );
+    }
+
+    #[test]
+    fn box_shadow_cache_does_not_retain_more_than_32_mib() {
+        let mut renderer = SoftwareRenderer::new();
+        const SIZE: usize = 12 * 1024 * 1024;
+        for key in 0..5 {
+            renderer.box_shadow_cache_insert(
+                key,
+                key,
+                true,
+                crate::effects::ShadowMask {
+                    pixels: vec![0; SIZE],
+                    x0: 0,
+                    y0: 0,
+                    width: 3072,
+                    height: 1024,
+                },
+            );
+        }
+        let bytes: usize = renderer
+            .box_shadow_cache
+            .iter()
+            .map(|entry| entry.mask.pixels.capacity())
+            .sum();
+        assert_eq!(bytes, 2 * SIZE);
+        assert!(renderer.box_shadow_cache_get(0).is_none());
+        assert!(renderer.box_shadow_cache_get(4).is_some());
     }
 
     /// The shape key must be invariant to position (x/y) and sensitive to every
