@@ -1,0 +1,42 @@
+name: Scoped style-engine lint probe
+on:
+  push:
+    branches: [diagnostics/overnight-style-lint-probe]
+permissions:
+  contents: read
+jobs:
+  style:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - name: Generate candidate locally without pushing
+        shell: bash
+        run: |
+          set +e
+          cargo clippy --locked -p liquide-style-engine --all-targets --all-features --fix --no-deps -- -D warnings
+          fix_status=$?
+          set -e
+          printf 'Initial Clippy status: %s\n' "$fix_status"
+          cargo fmt -p liquide-style-engine
+          git diff --check
+          git diff --name-only | awk '!/^crates\/liquide-style-engine\// { print; bad=1 } END { exit bad+0 }'
+          git diff --binary -- crates/liquide-style-engine > "${RUNNER_TEMP}/style-engine.patch"
+          git diff --stat -- crates/liquide-style-engine
+      - name: Retain the unreviewed candidate patch
+        uses: actions/upload-artifact@v4
+        with:
+          name: style-engine-review-only
+          path: ${{ runner.temp }}/style-engine.patch
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify the resulting crate tests
+        run: cargo test --locked -p liquide-style-engine --all-features
+      - name: Check that strict Clippy passes
+        if: always()
+        run: cargo clippy --locked -p liquide-style-engine --all-targets --all-features --no-deps -- -D warnings
