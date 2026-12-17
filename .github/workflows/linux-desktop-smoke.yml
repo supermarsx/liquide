@@ -2,7 +2,7 @@ name: Linux native desktop build
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-cursor-wait-budget]
     paths:
       - '.github/workflows/linux-desktop-smoke.yml'
       - 'Cargo.toml'
@@ -38,6 +38,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Measure software cursor wait-budget regression
+        run: cargo +1.100.1 test --locked -p liquide-session --lib cursor_only_motion_uses_remaining_frame_wait_budget
       - name: Install host display headers and link libraries
         run: |
           sudo apt-get update
