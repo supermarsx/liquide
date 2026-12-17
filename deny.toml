@@ -1,10 +1,12 @@
 # cargo-deny configuration for LiquiDE
 
 [advisories]
-vulnerability = "deny"
-unmaintained = "warn"
+# Current cargo-deny rejects all vulnerability advisories unconditionally.
+unmaintained = "all"
 
 [licenses]
+# Deny every license outside this unchanged allowlist, including unlisted copyleft.
+# cargo-deny v2 policy: https://github.com/EmbarkStudios/cargo-deny/pull/611
 allow = [
     "MIT",
     "Apache-2.0",
@@ -16,7 +18,6 @@ allow = [
     "Unicode-DFS-2016",
     "Unicode-3.0",
 ]
-copyleft = "deny"
 
 [bans]
 multiple-versions = "warn"

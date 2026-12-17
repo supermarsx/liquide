@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-path-versions]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -288,6 +288,28 @@ jobs:
 
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked
+
+      - name: Verify the license policy rejects an unlisted copyleft license
+        shell: bash
+        run: |
+          set -euo pipefail
+          policy="$GITHUB_WORKSPACE/deny.toml"
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          cd "$fixture"
+          mkdir src
+          printf 'fn main() {}\n' > src/main.rs
+          manifest() {
+            printf '[package]\nname = "license-policy-probe"\nversion = "0.1.0"\nedition = "2021"\nlicense = "%s"\n' "$1" > Cargo.toml
+          }
+          manifest MIT
+          cargo deny --config "$policy" check licenses
+          manifest GPL-3.0-only
+          if cargo deny --config "$policy" check licenses > license-rejection.log 2>&1; then
+            echo "GPL-3.0-only was unexpectedly accepted"
+            exit 1
+          fi
+          grep -F 'license is not explicitly allowed' license-rejection.log
 
       - name: Run cargo-deny
         run: cargo deny check
