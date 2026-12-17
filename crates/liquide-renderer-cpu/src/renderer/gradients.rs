@@ -280,8 +280,9 @@ impl SoftwareRenderer {
                     && x1 - x0 >= 64
                     && dx.is_finite()
                     && dy.is_finite()
-                    && sx.is_finite()
-                    && sy.is_finite()
+                    // Keep the projection finite even for an off-screen start.
+                    && sx.abs() <= 16_777_216.0
+                    && sy.abs() <= 16_777_216.0
                     && inv_len2.is_finite()
                     && inv_len2 > 0.0
                     && dx.abs() <= dy.abs() * 0.0001
@@ -336,7 +337,8 @@ impl SoftwareRenderer {
                         // Bound the search cost even when early rows have many
                         // f32 steps. Remaining pixels take the exact sampler.
                         for x in x..x1 {
-                            let color = sample_gradient_stops_dithered(stops, t_at(x), opacity, x, y);
+                            let color =
+                                sample_gradient_stops_dithered(stops, t_at(x), opacity, x, y);
                             let off = (x - x0) as usize * 4;
                             src_row[off..off + 4].copy_from_slice(&to_native(color.premultiply()));
                         }
@@ -816,7 +818,8 @@ mod tests {
             assert_gradient_identical(320, 96, &spec, 1.0);
             let mut actual = FrameBuffer::with_stride(7680, 8, 7680 * 4 + 13, PixelFormat::Rgba8);
             actual.pixels_mut().unwrap().fill(0xdd);
-            let mut expected = FrameBuffer::with_stride(7680, 8, 7680 * 4 + 13, PixelFormat::Rgba8);
+            let mut expected =
+                FrameBuffer::with_stride(7680, 8, 7680 * 4 + 13, PixelFormat::Rgba8);
             expected.pixels_mut().unwrap().fill(0xdd);
             let old = rasterizer::set_write_scissor(Some(Rect::new(1632.25, 1.5, 3007.5, 6.0)));
             scalar_linear_reference(&mut expected, bounds, &spec, 1.0);
