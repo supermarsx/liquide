@@ -88,6 +88,56 @@ fn delinearize_dithered(linear: f32, bias: f32) -> u8 {
     quantize_dithered(srgb_byte_value(linear), bias)
 }
 
+/// The caller has already clamped this span to the framebuffer and write scissor.
+#[inline]
+fn paint_gradient_row(
+    fb: &mut FrameBuffer,
+    y: u32,
+    x0: u32,
+    x1: u32,
+    native_rows: bool,
+    mut color_at: impl FnMut(u32) -> Color,
+) {
+    use crate::blend::blend_src_over;
+    let format = fb.format;
+    if native_rows && axis_dither_supports_format(format) {
+        if let Some(pixels) = fb.row_mut(y) {
+            let rgba = format == PixelFormat::Rgba8;
+            for (x, dst) in (x0..x1).zip(
+                pixels[x0 as usize * 4..x1 as usize * 4].chunks_exact_mut(4),
+            ) {
+                let src = color_at(x);
+                if src.a == 0 {
+                    continue;
+                }
+                let mixed = if src.a == 255 {
+                    src
+                } else {
+                    let old = if rgba {
+                        Color::new(dst[0], dst[1], dst[2], dst[3])
+                    } else {
+                        Color::new(dst[2], dst[1], dst[0], dst[3])
+                    };
+                    blend_src_over(old, src.premultiply())
+                };
+                if rgba {
+                    dst.copy_from_slice(&[mixed.r, mixed.g, mixed.b, mixed.a]);
+                } else {
+                    dst.copy_from_slice(&mixed.to_bgra_bytes());
+                }
+            }
+        }
+        return;
+    }
+    for x in x0..x1 {
+        let src = color_at(x);
+        if src.a > 0 {
+            let old = fb.get_pixel(x, y);
+            fb.set_pixel(x, y, blend_src_over(old, src.premultiply()));
+        }
+    }
+}
+
 impl SoftwareRenderer {
     /// Render a gradient fill within `bounds`.
     ///
@@ -117,6 +167,8 @@ impl SoftwareRenderer {
             return;
         }
 
+        // Diagnostic baseline uses the exact previous per-pixel primitives.
+        let native_rows = std::env::var_os("LIQUIDE_BENCH_GRADIENT_SCALAR").is_none();
         let (r_tl, r_tr, r_br, r_bl) = corner_radius;
         let has_radius = r_tl > 0.5 || r_tr > 0.5 || r_br > 0.5 || r_bl > 0.5;
 
@@ -274,7 +326,7 @@ impl SoftwareRenderer {
 
                 for y in y0..y1 {
                     let fy = y as f32 + 0.5;
-                    for x in x0..x1 {
+                    paint_gradient_row(fb, y, x0, x1, native_rows, |x| {
                         let fx = x as f32 + 0.5;
                         // Apply rounded rect SDF mask (compute once, reuse)
                         let coverage = if has_radius {
@@ -283,7 +335,7 @@ impl SoftwareRenderer {
                             );
                             let c = (-d + 0.5).clamp(0.0, 1.0);
                             if c <= 0.0 {
-                                continue;
+                                return Color::TRANSPARENT;
                             }
                             c
                         } else {
@@ -301,13 +353,8 @@ impl SoftwareRenderer {
                         if coverage < 1.0 {
                             color.a = (color.a as f32 * coverage + 0.5) as u8;
                         }
-                        if color.a > 0 {
-                            let dst = fb.get_pixel(x, y);
-                            let blended =
-                                crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
-                            fb.set_pixel(x, y, blended);
-                        }
-                    }
+                        color
+                    });
                 }
             }
             GradientSpec::Radial {
@@ -330,7 +377,7 @@ impl SoftwareRenderer {
 
                 for y in y0..y1 {
                     let fy = y as f32 + 0.5;
-                    for x in x0..x1 {
+                    paint_gradient_row(fb, y, x0, x1, native_rows, |x| {
                         let fx = x as f32 + 0.5;
                         let coverage = if has_radius {
                             let sd = rasterizer::sdf_rounded_rect_per_corner(
@@ -338,7 +385,7 @@ impl SoftwareRenderer {
                             );
                             let c = (-sd + 0.5).clamp(0.0, 1.0);
                             if c <= 0.0 {
-                                continue;
+                                return Color::TRANSPARENT;
                             }
                             c
                         } else {
@@ -356,13 +403,8 @@ impl SoftwareRenderer {
                         if coverage < 1.0 {
                             color.a = (color.a as f32 * coverage + 0.5) as u8;
                         }
-                        if color.a > 0 {
-                            let dst = fb.get_pixel(x, y);
-                            let blended =
-                                crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
-                            fb.set_pixel(x, y, blended);
-                        }
-                    }
+                        color
+                    });
                 }
             }
             GradientSpec::Conic {
@@ -381,7 +423,7 @@ impl SoftwareRenderer {
 
                 for y in y0..y1 {
                     let fy = y as f32 + 0.5;
-                    for x in x0..x1 {
+                    paint_gradient_row(fb, y, x0, x1, native_rows, |x| {
                         let fx = x as f32 + 0.5;
                         let coverage = if has_radius {
                             let sd = rasterizer::sdf_rounded_rect_per_corner(
@@ -389,7 +431,7 @@ impl SoftwareRenderer {
                             );
                             let c = (-sd + 0.5).clamp(0.0, 1.0);
                             if c <= 0.0 {
-                                continue;
+                                return Color::TRANSPARENT;
                             }
                             c
                         } else {
@@ -409,13 +451,8 @@ impl SoftwareRenderer {
                         if coverage < 1.0 {
                             color.a = (color.a as f32 * coverage + 0.5) as u8;
                         }
-                        if color.a > 0 {
-                            let dst = fb.get_pixel(x, y);
-                            let blended =
-                                crate::blend::blend(dst, color.premultiply(), BlendMode::SrcOver);
-                            fb.set_pixel(x, y, blended);
-                        }
-                    }
+                        color
+                    });
                 }
             }
             GradientSpec::Mesh { .. } => {
@@ -575,6 +612,25 @@ mod tests {
         let bounds = Rect::new(0.0, 0.0, 64.0, 4.0);
         r.render_gradient(&mut fb, bounds, spec, 1.0, (0.0, 0.0, 0.0, 0.0));
         fb
+    }
+
+    #[test]
+    fn native_gradient_row_matches_scalar_for_mixed_alpha_and_formats() {
+        for format in [PixelFormat::Bgra8, PixelFormat::Rgba8, PixelFormat::Rgb8] {
+            let mut native = FrameBuffer::new(17, 3, format);
+            let mut scalar = FrameBuffer::new(17, 3, format);
+            for y in 0..3 {
+                for x in 0..17 {
+                    let backdrop = Color::new(37, 45, 93, 120);
+                    native.set_pixel(x, y, backdrop);
+                    scalar.set_pixel(x, y, backdrop);
+                }
+            }
+            let sample = |x| Color::new(241, 53, 12, [0, 1, 128, 254, 255][x as usize % 5]);
+            paint_gradient_row(&mut native, 1, 2, 15, true, sample);
+            paint_gradient_row(&mut scalar, 1, 2, 15, false, sample);
+            assert_eq!(native.pixels(), scalar.pixels(), "{format:?}");
+        }
     }
 
     #[test]
