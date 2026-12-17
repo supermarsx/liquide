@@ -1274,7 +1274,8 @@ impl SoftwareRenderer {
                 let (ya, yb, ty) = axis(dy, dst_y0, dst_h, src_y0, src_y1, src_h);
                 let top_row = &texture.data[ya * input_stride..(ya + 1) * input_stride];
                 let bot_row = &texture.data[yb * input_stride..(yb + 1) * input_stride];
-                for ((xa, xb, tx), bytes) in x_map.iter().copied().zip(src_row.chunks_exact_mut(4)) {
+                for ((xa, xb, tx), bytes) in x_map.iter().copied().zip(src_row.chunks_exact_mut(4))
+                {
                     let aa = xa * 4;
                     let bb = xb * 4;
                     let channel = |k: usize| {

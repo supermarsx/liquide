@@ -268,7 +268,12 @@ impl BoxShadow {
         Self::composite_shadow_mask_at(fb, mask, mask.x0, mask.y0);
     }
 
-    pub(crate) fn composite_shadow_mask_at(fb: &mut FrameBuffer, mask: &ShadowMask, x0: u32, y0: u32) {
+    pub(crate) fn composite_shadow_mask_at(
+        fb: &mut FrameBuffer,
+        mask: &ShadowMask,
+        x0: u32,
+        y0: u32,
+    ) {
         use liquide_compositor::pixel::PixelFormat;
 
         // Vectorized fast path: only valid when the framebuffer's byte order

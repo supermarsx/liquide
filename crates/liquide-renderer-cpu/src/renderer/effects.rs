@@ -837,13 +837,18 @@ fn box_shadow_mask_key(fb_width: u32, fb_height: u32, params: &ShadowParams) -> 
 fn shadow_geometry_pixel_aligned(params: &ShadowParams) -> bool {
     let rect = params.surface_rect;
     [
-        rect.x, rect.y, rect.width, rect.height, params.corner_radius,
-        params.spread, params.offset_x, params.offset_y,
+        rect.x,
+        rect.y,
+        rect.width,
+        rect.height,
+        params.corner_radius,
+        params.spread,
+        params.offset_x,
+        params.offset_y,
     ]
     .iter()
     .all(|v| v.abs() <= 32768.0 && v.fract() == 0.0)
 }
-
 
 /// Derive a POSITION-INDEPENDENT signature of a chrome box-shadow mask's SHAPE:
 /// every input [`box_shadow_mask_key`] hashes EXCEPT `surface_rect.x`/`.y`. Two
@@ -2093,9 +2098,16 @@ mod tests {
         render_box_shadows_on(&mut renderer, 1, start, shadow.clone(), 320, 200);
         let actual = render_box_shadows_on(&mut renderer, 2, moved, shadow.clone(), 320, 200);
         let fresh = render_box_shadows_fresh(moved, shadow, 320, 200);
-        let mismatch_count = actual.pixels().iter()
-            .zip(fresh.pixels()).filter(|(a, b)| a != b).count();
-        assert_eq!(mismatch_count, 0, "fractional motion must match fresh shadow bytes");
+        let mismatch_count = actual
+            .pixels()
+            .iter()
+            .zip(fresh.pixels())
+            .filter(|(a, b)| a != b)
+            .count();
+        assert_eq!(
+            mismatch_count, 0,
+            "fractional motion must match fresh shadow bytes"
+        );
     }
 
     /// (b) A SEQUENCE of move frames must reuse the cached shape via translate: the
@@ -2132,7 +2144,11 @@ mod tests {
             // counter, so measure the delta around the move render specifically).
             let before = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
             let got = render_box_shadows_on(&mut renderer, 100 + i as u64, b, shadow.clone(), w, h);
-            assert_eq!(renderer.box_shadow_cache.len(), 1, "moves must not cache copies");
+            assert_eq!(
+                renderer.box_shadow_cache.len(),
+                1,
+                "moves must not cache copies"
+            );
             assert_eq!(
                 BOX_SHADOW_GENERATE_COUNT.with(|c| c.get()),
                 before,
@@ -2297,7 +2313,10 @@ mod tests {
         let mut wrong = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         paint_backdrop(&mut wrong);
         BoxShadow::composite_shadow_mask_at(
-            &mut wrong, renderer.box_shadow_cache_shape(base_shape_key).unwrap(), ox, oy,
+            &mut wrong,
+            renderer.box_shadow_cache_shape(base_shape_key).unwrap(),
+            ox,
+            oy,
         );
 
         // The correct render for the BIG shape at `moved`.
@@ -2338,7 +2357,10 @@ mod tests {
         let mut wrong = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         paint_backdrop(&mut wrong);
         BoxShadow::composite_shadow_mask_at(
-            &mut wrong, renderer.box_shadow_cache_shape(shape_key).unwrap(), ox, oy,
+            &mut wrong,
+            renderer.box_shadow_cache_shape(shape_key).unwrap(),
+            ox,
+            oy,
         );
 
         let fresh = render_box_shadows_fresh(clamped, shadow.clone(), w, h);
@@ -2414,16 +2436,24 @@ mod tests {
         let mut renderer = SoftwareRenderer::new();
         const SIZE: usize = 12 * 1024 * 1024;
         for key in 0..5 {
-            renderer.box_shadow_cache_insert(key, key, true, crate::effects::ShadowMask {
-                pixels: vec![0; SIZE],
-                x0: 0,
-                y0: 0,
-                width: 3072,
-                height: 1024,
-            });
+            renderer.box_shadow_cache_insert(
+                key,
+                key,
+                true,
+                crate::effects::ShadowMask {
+                    pixels: vec![0; SIZE],
+                    x0: 0,
+                    y0: 0,
+                    width: 3072,
+                    height: 1024,
+                },
+            );
         }
-        let bytes: usize = renderer.box_shadow_cache.iter()
-            .map(|entry| entry.mask.pixels.capacity()).sum();
+        let bytes: usize = renderer
+            .box_shadow_cache
+            .iter()
+            .map(|entry| entry.mask.pixels.capacity())
+            .sum();
         assert_eq!(bytes, 2 * SIZE);
         assert!(renderer.box_shadow_cache_get(0).is_none());
         assert!(renderer.box_shadow_cache_get(4).is_some());

@@ -673,8 +673,11 @@ impl SoftwareRenderer {
             return;
         }
         self.box_shadow_cache.retain(|entry| entry.key != key);
-        let mut resident: usize = self.box_shadow_cache.iter()
-            .map(|entry| entry.mask.pixels.capacity()).sum();
+        let mut resident: usize = self
+            .box_shadow_cache
+            .iter()
+            .map(|entry| entry.mask.pixels.capacity())
+            .sum();
         while self.box_shadow_cache.len() >= MAX_BOX_SHADOW_CACHE
             || resident + incoming > BYTE_LIMIT
         {
@@ -690,7 +693,8 @@ impl SoftwareRenderer {
 
     /// Borrow an existing complete mask suitable for an integral move.
     pub(crate) fn box_shadow_cache_shape(&self, shape_key: u64) -> Option<&ShadowMask> {
-        self.box_shadow_cache.iter()
+        self.box_shadow_cache
+            .iter()
             .find(|entry| entry.unclamped && entry.shape_key == shape_key)
             .map(|entry| &entry.mask)
     }
