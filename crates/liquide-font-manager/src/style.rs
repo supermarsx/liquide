@@ -1,9 +1,10 @@
 //! Font style (upright, italic, oblique).
 
 /// The stylistic variant of a font face.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum FontStyle {
     /// Upright (normal) glyphs.
+    #[default]
     Regular,
     /// True italic glyphs designed by the type designer.
     Italic,
@@ -33,12 +34,6 @@ impl FontStyle {
             Self::Italic => "Italic",
             Self::Oblique => "Oblique",
         }
-    }
-}
-
-impl Default for FontStyle {
-    fn default() -> Self {
-        Self::Regular
     }
 }
 
