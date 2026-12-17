@@ -2,7 +2,7 @@ name: Linux native desktop build
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-bounded-render-join]
     paths:
       - '.github/workflows/linux-desktop-smoke.yml'
       - 'Cargo.toml'
