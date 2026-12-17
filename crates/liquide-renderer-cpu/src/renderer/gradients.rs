@@ -272,6 +272,85 @@ impl SoftwareRenderer {
                     return;
                 }
 
+                // Small but nonzero horizontal components can yield only a
+                // handful of distinct scalar f32 t values in an entire row.
+                // Reuse only proven equal runs, not approximately equal t.
+                if axis_fast_eligible
+                    && !*repeating
+                    && x1 - x0 >= 64
+                    && dx.is_finite()
+                    && dy.is_finite()
+                    && sx.is_finite()
+                    && sy.is_finite()
+                    && inv_len2.is_finite()
+                    && inv_len2 > 0.0
+                    && dx.abs() <= dy.abs() * 0.0001
+                    && opacity == 1.0
+                    && !stops.is_empty()
+                    && stops.iter().all(|(at, color)| at.is_finite() && color.a == 255)
+                {
+                    let mut src_row = vec![0; (x1 - x0) as usize * 4];
+                    for y in y0..y1 {
+                        let fy = y as f32 + 0.5;
+                        let vertical = (fy - sy) * dy;
+                        let t_at = |x: u32| {
+                            let fx = x as f32 + 0.5;
+                            (((fx - sx) * dx + vertical) * inv_len2).clamp(0.0, 1.0)
+                        };
+                        let last_t = t_at(x1 - 1);
+                        let mut x = x0;
+                        for _ in 0..64 {
+                            if x == x1 {
+                                break;
+                            }
+                            let t = t_at(x);
+                            let end = if t == last_t {
+                                x1
+                            } else {
+                                let (mut lo, mut hi) = (x + 1, x1 - 1);
+                                while lo < hi {
+                                    let mid = lo + (hi - lo) / 2;
+                                    if t_at(mid) == t {
+                                        lo = mid + 1;
+                                    } else {
+                                        hi = mid;
+                                    }
+                                }
+                                lo
+                            };
+                            let (linear, a) = sample_gradient_linear(stops, t, opacity);
+                            let srgb = linear.map(srgb_byte_value);
+                            let span = &mut src_row[(x - x0) as usize * 4..(end - x0) as usize * 4];
+                            let period = span.len().min(32);
+                            for (i, dst) in span[..period].chunks_exact_mut(4).enumerate() {
+                                dst.copy_from_slice(&dithered_native(srgb, a, x + i as u32, y));
+                            }
+                            let mut filled = period;
+                            while filled < span.len() {
+                                let n = filled.min(span.len() - filled);
+                                span.copy_within(..n, filled);
+                                filled += n;
+                            }
+                            x = end;
+                        }
+                        // Bound the search cost even when early rows have many
+                        // f32 steps. Remaining pixels take the exact sampler.
+                        for x in x..x1 {
+                            let color = sample_gradient_stops_dithered(stops, t_at(x), opacity, x, y);
+                            let off = (x - x0) as usize * 4;
+                            src_row[off..off + 4].copy_from_slice(&to_native(color.premultiply()));
+                        }
+                        if let Some(row) = fb.row_mut(y) {
+                            crate::blend::blend_scanline(
+                                &mut row[x0 as usize * 4..x1 as usize * 4],
+                                &src_row,
+                                BlendMode::SrcOver,
+                            );
+                        }
+                    }
+                    return;
+                }
+
                 for y in y0..y1 {
                     let fy = y as f32 + 0.5;
                     for x in x0..x1 {
@@ -722,6 +801,35 @@ mod tests {
             (1.0, Color::new(0, 0, 0, 90)),
         ];
         assert_gradient_identical(96, 48, &lin(0.0, 1.0, 0.0, 0.0, stops3), 0.7);
+    }
+
+    #[test]
+    fn near_vertical_plateaus_preserve_full_and_clipped_native_bytes() {
+        let bounds = Rect::new(0.0, 0.0, 7680.0, 4320.0);
+        let stops = vec![
+            (0.0, Color::new(23, 55, 118, 255)),
+            (0.5, Color::new(240, 120, 21, 255)),
+            (1.0, Color::new(6, 94, 31, 255)),
+        ];
+        for (start, end) in [(0.50000006, 0.49999997), (0.49999997, 0.50000006)] {
+            let spec = lin(start, 0.0, end, 1.0, stops.clone());
+            assert_gradient_identical(320, 96, &spec, 1.0);
+            let mut actual = FrameBuffer::with_stride(7680, 8, 7680 * 4 + 13, PixelFormat::Rgba8);
+            actual.pixels_mut().unwrap().fill(0xdd);
+            let mut expected = FrameBuffer::with_stride(7680, 8, 7680 * 4 + 13, PixelFormat::Rgba8);
+            expected.pixels_mut().unwrap().fill(0xdd);
+            let old = rasterizer::set_write_scissor(Some(Rect::new(1632.25, 1.5, 3007.5, 6.0)));
+            scalar_linear_reference(&mut expected, bounds, &spec, 1.0);
+            SoftwareRenderer::new().render_gradient(
+                &mut actual,
+                bounds,
+                &spec,
+                1.0,
+                (0.0, 0.0, 0.0, 0.0),
+            );
+            rasterizer::set_write_scissor(old);
+            assert!(actual.pixels() == expected.pixels());
+        }
     }
 
     #[test]
