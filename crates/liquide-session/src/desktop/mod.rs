@@ -36,6 +36,8 @@ mod screenshot;
 mod session_actions;
 mod tile_state;
 mod window_render;
+#[cfg(all(test, target_os = "windows"))]
+mod windows_latency_bench;
 
 use std::sync::Arc;
 use std::sync::mpsc;
