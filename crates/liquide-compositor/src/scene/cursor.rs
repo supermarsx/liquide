@@ -10,8 +10,10 @@ pub use liquide_cursor::{CursorShape as NewCursorShape, ResizeDirection};
 /// **Deprecated**: Use `liquide_cursor::CursorShape` directly.
 /// This enum provides compatibility with existing code but will be removed in a future version.
 #[deprecated(since = "0.1.0", note = "use liquide_cursor::CursorShape instead")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[allow(deprecated)] // The derived default constructs this deprecated compatibility enum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum LegacyCursorShape {
+    #[default]
     Arrow,
     Move,
     ResizeNS,
@@ -76,13 +78,5 @@ impl From<LegacyCursorShape> for NewCursorShape {
             LegacyCursorShape::ExpandH => NewCursorShape::ColResize,
             LegacyCursorShape::ExpandV => NewCursorShape::RowResize,
         }
-    }
-}
-
-#[allow(deprecated)]
-impl Default for LegacyCursorShape {
-    fn default() -> Self {
-        #[allow(deprecated)]
-        Self::Arrow
     }
 }

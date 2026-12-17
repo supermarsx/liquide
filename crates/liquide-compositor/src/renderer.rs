@@ -1424,12 +1424,16 @@ mod tests {
 
     #[test]
     fn fallback_capabilities_are_union_of_primary_and_fallback() {
-        let mut gpu_caps = RendererCapabilities::default();
-        gpu_caps.frame_memory_kinds = vec![FrameMemoryKind::Gpu];
-        gpu_caps.pixel_formats = vec![PixelFormat::Bgra8];
-        let mut cpu_caps = RendererCapabilities::default();
-        cpu_caps.frame_memory_kinds = vec![FrameMemoryKind::Cpu];
-        cpu_caps.pixel_formats = vec![PixelFormat::Rgba8];
+        let gpu_caps = RendererCapabilities {
+            frame_memory_kinds: vec![FrameMemoryKind::Gpu],
+            pixel_formats: vec![PixelFormat::Bgra8],
+            ..RendererCapabilities::default()
+        };
+        let cpu_caps = RendererCapabilities {
+            frame_memory_kinds: vec![FrameMemoryKind::Cpu],
+            pixel_formats: vec![PixelFormat::Rgba8],
+            ..RendererCapabilities::default()
+        };
 
         let (primary, _primary_state) = MockRenderer::new("primary", RendererBackendKind::Wgpu);
         let (fallback, _fallback_state) =

@@ -286,7 +286,7 @@ fn damage_set_mark_rect_spanning_tiles() {
 #[test]
 fn damage_set_mark_rect_with_class_preserves_class() {
     let mut ds = DamageSet::new(64);
-    ds.mark_rect_with_class(60, 60, 10, 10, 4, 4, DamageClass::BitmapRegion);
+    ds.mark_rect_with_class(60, 60, 10, 10, (4, 4), DamageClass::BitmapRegion);
     assert_eq!(ds.len(), 4);
     assert!(
         ds.tiles

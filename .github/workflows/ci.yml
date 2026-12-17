@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-cursor-strict-lint]
+    branches: [diagnostics/overnight-compositor-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -46,6 +46,9 @@ jobs:
 
       - name: Check formatting
         run: cargo fmt --all --check
+
+      - name: Verify compositor unit tests after lint refactoring
+        run: cargo test --locked -p liquide-compositor --all-features
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings

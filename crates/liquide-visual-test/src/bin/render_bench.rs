@@ -480,7 +480,7 @@ fn main() {
         } else {
             let (ox, oy) = damage_origin(sc.w, sc.h, sc.place);
             let mut d = DamageSet::new(TILE);
-            d.mark_rect_with_class(ox, oy, sc.w, sc.h, grid_w, grid_h, sc.class);
+            d.mark_rect_with_class(ox, oy, sc.w, sc.h, (grid_w, grid_h), sc.class);
             d
         };
 

@@ -111,11 +111,7 @@ impl EffectBudget {
     fn with_scaled_budgets(
         profile: QualityProfile,
         base_target_fps: u32,
-        base_total_effects_budget_ms: f64,
-        base_total_frame_budget_ms: f64,
-        base_blur_budget_ms: f64,
-        base_shadow_budget_ms: f64,
-        base_text_budget_ms: f64,
+        base_budgets_ms: [f64; 5],
         target_fps: u32,
     ) -> Self {
         let target_fps = if target_fps == 0 {
@@ -124,6 +120,13 @@ impl EffectBudget {
             target_fps
         };
         let scale = base_target_fps as f64 / target_fps as f64;
+        let [
+            base_total_effects_budget_ms,
+            base_total_frame_budget_ms,
+            base_blur_budget_ms,
+            base_shadow_budget_ms,
+            base_text_budget_ms,
+        ] = base_budgets_ms;
 
         Self {
             profile,
@@ -147,16 +150,16 @@ impl EffectBudget {
     pub fn for_profile_with_target_fps(profile: QualityProfile, target_fps: u32) -> Self {
         match profile {
             QualityProfile::Quality => {
-                Self::with_scaled_budgets(profile, 60, 10.0, 16.67, 4.0, 1.0, 3.0, target_fps)
+                Self::with_scaled_budgets(profile, 60, [10.0, 16.67, 4.0, 1.0, 3.0], target_fps)
             }
             QualityProfile::Balanced => {
-                Self::with_scaled_budgets(profile, 60, 6.0, 12.0, 3.0, 0.8, 3.0, target_fps)
+                Self::with_scaled_budgets(profile, 60, [6.0, 12.0, 3.0, 0.8, 3.0], target_fps)
             }
             QualityProfile::Performance => {
-                Self::with_scaled_budgets(profile, 60, 3.0, 8.0, 1.5, 0.5, 3.0, target_fps)
+                Self::with_scaled_budgets(profile, 60, [3.0, 8.0, 1.5, 0.5, 3.0], target_fps)
             }
             QualityProfile::Minimal => {
-                Self::with_scaled_budgets(profile, 30, 1.0, 5.0, 0.0, 0.0, 3.0, target_fps)
+                Self::with_scaled_budgets(profile, 30, [1.0, 5.0, 0.0, 0.0, 3.0], target_fps)
             }
         }
     }

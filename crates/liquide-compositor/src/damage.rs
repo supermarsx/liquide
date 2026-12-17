@@ -448,8 +448,7 @@ impl DamageSet {
             y,
             width,
             height,
-            grid_width,
-            grid_height,
+            (grid_width, grid_height),
             DamageClass::UiPrimitive,
         );
     }
@@ -462,10 +461,10 @@ impl DamageSet {
         y: u32,
         width: u32,
         height: u32,
-        grid_width: u32,
-        grid_height: u32,
+        grid: (u32, u32),
         class: DamageClass,
     ) {
+        let (grid_width, grid_height) = grid;
         if self.tile_size == 0 || width == 0 || height == 0 {
             return;
         }
@@ -814,7 +813,7 @@ mod full_frame_damage_tests {
         set.mark_tile_with_class(0, 0, DamageClass::CursorOnly);
         assert!(set.is_full(), "mark_tile must not drop full-frame coverage");
 
-        set.mark_rect_with_class(0, 0, 64, 64, 4, 4, DamageClass::CursorOnly);
+        set.mark_rect_with_class(0, 0, 64, 64, (4, 4), DamageClass::CursorOnly);
         assert!(set.is_full(), "mark_rect must not drop full-frame coverage");
         assert_eq!(set.len(), 16);
     }

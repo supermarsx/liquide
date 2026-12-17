@@ -26,8 +26,9 @@ fn default_skip_ink() -> bool {
 }
 
 /// Which line(s) to render for text-decoration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum TextDecorationLine {
+    #[default]
     None,
     Underline,
     Overline,
@@ -37,8 +38,9 @@ pub enum TextDecorationLine {
 }
 
 /// Visual style of the text decoration line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum TextDecorationStyle {
+    #[default]
     Solid,
     Double,
     Dotted,
@@ -60,9 +62,10 @@ pub struct TextShadow {
 /// Controls where soft line breaks may be inserted inside a run of text.
 /// Mirrors `liquide_style_engine::computed::WordBreak`; the scene layer keeps
 /// its own copy so the compositor crate has no dependency on the style engine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum WordBreak {
     /// Default: break only at allowed break points (whitespace / hyphens).
+    #[default]
     Normal,
     /// Break between any two characters (CJK-style), even mid-word.
     BreakAll,
@@ -72,25 +75,14 @@ pub enum WordBreak {
     BreakWord,
 }
 
-impl Default for WordBreak {
-    fn default() -> Self {
-        Self::Normal
-    }
-}
-
 /// Position of text-emphasis marks relative to the text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum TextEmphasisPosition {
     /// Marks drawn above the text (horizontal writing mode default).
+    #[default]
     Over,
     /// Marks drawn below the text.
     Under,
-}
-
-impl Default for TextEmphasisPosition {
-    fn default() -> Self {
-        Self::Over
-    }
 }
 
 /// CSS `text-emphasis` specification carried on a `Text` scene node.
@@ -107,16 +99,4 @@ pub struct TextEmphasis {
     pub color: Option<Color>,
     /// Whether the mark is drawn over or under the text.
     pub position: TextEmphasisPosition,
-}
-
-impl Default for TextDecorationLine {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
-impl Default for TextDecorationStyle {
-    fn default() -> Self {
-        Self::Solid
-    }
 }
