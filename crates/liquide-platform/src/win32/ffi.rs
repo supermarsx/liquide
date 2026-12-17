@@ -931,6 +931,15 @@ unsafe extern "system" {
 unsafe extern "system" {
     pub fn GetModuleHandleW(lpModuleName: LPCWSTR) -> HMODULE;
     pub fn GetLastError() -> DWORD;
+    pub fn CreateEventW(
+        lpEventAttributes: *const c_void,
+        bManualReset: BOOL,
+        bInitialState: BOOL,
+        lpName: LPCWSTR,
+    ) -> *mut c_void;
+    pub fn SetEvent(hEvent: *mut c_void) -> BOOL;
+    #[cfg(test)]
+    pub fn WaitForSingleObject(hHandle: *mut c_void, dwMilliseconds: DWORD) -> DWORD;
 }
 
 // ---------------------------------------------------------------------------

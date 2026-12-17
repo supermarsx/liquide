@@ -311,6 +311,9 @@ impl FramePresentationMetadata {
     }
 }
 
+/// Thread-safe notification that interrupts a platform's timed event wait.
+pub type EventLoopWake = std::sync::Arc<dyn Fn() + Send + Sync>;
+
 /// Unified access to all platform backends.
 ///
 /// Each method returns the corresponding sub-backend.  Implementations
@@ -364,6 +367,12 @@ pub trait PlatformBackend: Send {
         PlatformEvent::Quit
     }
 
+    /// Return a notifier for background work ready to be consumed by the event loop.
+    /// A backend without one must still honor its timed-wait fallback.
+    fn event_loop_wake(&self) -> Option<EventLoopWake> {
+        None
+    }
+
     /// Wait up to `timeout` for the next platform event, returning as soon as
     /// one is available OR the timeout elapses — whichever happens first.
     ///
@@ -381,8 +390,8 @@ pub trait PlatformBackend: Send {
     ///
     /// Return value:
     /// - `Some(event)` — an event was available within the timeout.
-    /// - `None` — the timeout elapsed with no event (the caller should loop /
-    ///   render / re-evaluate state).
+    /// - `None` — no platform event was produced, including when a background
+    ///   notifier woke the wait. The caller should re-evaluate other work.
     ///
     /// # Default implementation
     ///

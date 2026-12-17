@@ -487,7 +487,8 @@ impl DesktopCompositor {
             "first desktop frame presented"
         );
 
-        // Spawn the background render thread now that loading is done.
+        // Keep the existing timeout for backends without a wake and for present acks.
+        self.render_reply_wake = platform.event_loop_wake();
         self.spawn_render_thread();
 
         // Register the slow-frame telemetry counter so the present path can

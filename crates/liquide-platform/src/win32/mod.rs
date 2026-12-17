@@ -19,7 +19,9 @@ pub use present_verify::{
 use std::cell::UnsafeCell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::c_void;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use liquide_compositor::geometry::Rect;
@@ -35,7 +37,9 @@ use crate::notifications::{NativeNotificationParams, NativeNotifications};
 use crate::taskbar::{JumpListItem, TaskbarIntegration};
 use crate::tray::{NativeTray, NativeTrayHandle, NativeTrayParams, TrayUpdate};
 use crate::window_host::{NativeWindowHandle, NativeWindowHost, NativeWindowParams};
-use crate::{NativeDragDrop, PlatformBackend, PlatformError, PlatformResult, PresentFeedback};
+use crate::{
+    EventLoopWake, NativeDragDrop, PlatformBackend, PlatformError, PlatformResult, PresentFeedback,
+};
 
 // ---------------------------------------------------------------------------
 // UTF-16 helper
@@ -1754,6 +1758,9 @@ pub struct Win32Platform {
     /// allow the wndproc to push events without creating `&mut` references.
     event_queue: Box<UnsafeCell<VecDeque<PlatformEvent>>>,
 
+    /// Auto-reset notification for work arriving on a background channel.
+    event_wake: Option<Arc<OwnedHandle>>,
+
     /// ATOM from `RegisterClassExW` (needed for unregistration).
     class_atom: ffi::ATOM,
 
@@ -1920,6 +1927,12 @@ impl Win32Platform {
             drag_drop: NullDragDrop,
             keymap: Win32Keymap,
             event_queue,
+            // SAFETY: null attributes/name create a private auto-reset event. A
+            // non-null result is newly owned and closed by the last Arc.
+            event_wake: unsafe {
+                let handle = ffi::CreateEventW(ptr::null(), 0, 0, ptr::null());
+                (!handle.is_null()).then(|| Arc::new(OwnedHandle::from_raw_handle(handle)))
+            },
             class_atom,
             hinstance,
             class_name_wide,
@@ -2144,6 +2157,14 @@ impl PlatformBackend for Win32Platform {
         }
     }
 
+    fn event_loop_wake(&self) -> Option<EventLoopWake> {
+        let handle = self.event_wake.as_ref()?.clone();
+        Some(Arc::new(move || {
+            // SAFETY: the owned handle outlives this call and SetEvent is thread-safe.
+            unsafe { ffi::SetEvent(handle.as_raw_handle()) };
+        }))
+    }
+
     fn wait_event_timeout(&mut self, timeout: std::time::Duration) -> Option<PlatformEvent> {
         // Fast path: anything already translated and queued returns with zero
         // latency — no wait at all. This is what makes an ACTIVE/ready frame
@@ -2173,36 +2194,25 @@ impl PlatformBackend for Win32Platform {
         };
 
         if ms > 0 {
-            // Block until either a message lands in this thread's queue OR the
-            // timeout elapses — whichever first. With nCount == 0 this parks the
-            // thread on the OS message wait (CPU ~0% while idle) and wakes the
-            // INSTANT real input arrives. MWMO_INPUTAVAILABLE makes already-
-            // pending-but-undispatched input wake it too, closing a race where a
-            // message arrives between our queue drain above and the wait.
-            // SAFETY: nCount == 0 with a null handle array is the documented
-            // "wait for input only" form; all other args are plain integers.
-            let rc = unsafe {
+            let handle = self.event_wake.as_ref().map(|event| event.as_raw_handle());
+            let (count, handles) = match &handle {
+                Some(handle) => (1, ptr::from_ref(handle)),
+                None => (0, ptr::null()),
+            };
+            // SAFETY: the optional handle is owned for the duration of this wait;
+            // otherwise the documented zero-count input-only form is used.
+            unsafe {
                 ffi::MsgWaitForMultipleObjectsEx(
-                    0,
-                    ptr::null(),
+                    count,
+                    handles,
                     ms,
                     ffi::QS_ALLINPUT,
                     ffi::MWMO_INPUTAVAILABLE,
-                )
-            };
-            if rc == ffi::WAIT_TIMEOUT {
-                // Timeout elapsed with no input. Still pump once in case a
-                // non-input message (timer/paint) is sitting there, then report
-                // whatever (if anything) it produced.
-                self.pump_messages();
-                let queue = unsafe { &mut *self.event_queue.get() };
-                return queue.pop_front();
+                );
             }
-            // Otherwise an event is available — fall through to pump + drain.
         }
 
-        // Pump the now-available messages through the wndproc, then return the
-        // first PlatformEvent it produced (if any — some messages produce none).
+        // Always pump messages, even after a worker wake, so input isn't starved.
         self.pump_messages();
         // SAFETY: same reasoning as above — exclusive &mut self access.
         let queue = unsafe { &mut *self.event_queue.get() };
@@ -2661,6 +2671,32 @@ impl Win32Platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn background_wake_is_consumed_by_the_native_timed_wait() {
+        let mut platform = Win32Platform::new_software_present().expect("native Windows platform");
+        let wake = platform.event_loop_wake().expect("allocated wake event");
+        while platform.poll_event().is_some() {}
+        std::thread::spawn(move || wake()).join().unwrap();
+        // Pump unrelated native events if any arrive around the notification.
+        for _ in 0..4 {
+            if platform
+                .wait_event_timeout(std::time::Duration::from_secs(2))
+                .is_none()
+            {
+                break;
+            }
+        }
+
+        let handle = platform.event_wake.as_ref().unwrap();
+        // SAFETY: the test holds the owned event; a zero wait does not block.
+        let result = unsafe { ffi::WaitForSingleObject(handle.as_raw_handle(), 0) };
+        assert_eq!(
+            result,
+            ffi::WAIT_TIMEOUT,
+            "timed wait did not consume the wake"
+        );
+    }
 
     #[test]
     fn software_present_uses_gdi_without_a_dxgi_swap_chain() {
