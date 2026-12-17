@@ -179,13 +179,10 @@ impl SoftwareCursorRenderer {
                 stride,
             } => self.composite_rgba8(
                 cursor_data,
-                cursor_width,
-                cursor_height,
-                draw_x,
-                draw_y,
+                (cursor_width, cursor_height),
+                (draw_x, draw_y),
                 pixels,
-                width,
-                height,
+                (width, height),
                 stride,
             ),
             RenderTarget::Bgra8 {
@@ -195,13 +192,10 @@ impl SoftwareCursorRenderer {
                 stride,
             } => self.composite_bgra8(
                 cursor_data,
-                cursor_width,
-                cursor_height,
-                draw_x,
-                draw_y,
+                (cursor_width, cursor_height),
+                (draw_x, draw_y),
                 pixels,
-                width,
-                height,
+                (width, height),
                 stride,
             ),
         }
@@ -211,15 +205,15 @@ impl SoftwareCursorRenderer {
     fn composite_rgba8(
         &self,
         cursor_data: &[u8],
-        cursor_width: u32,
-        cursor_height: u32,
-        draw_x: i32,
-        draw_y: i32,
+        cursor_extent: (u32, u32),
+        origin: (i32, i32),
         pixels: &mut [u8],
-        width: u32,
-        height: u32,
+        target_extent: (u32, u32),
         stride: usize,
     ) -> crate::Result<()> {
+        let (cursor_width, cursor_height) = cursor_extent;
+        let (draw_x, draw_y) = origin;
+        let (width, height) = target_extent;
         for cy in 0..cursor_height {
             let screen_y = draw_y + cy as i32;
             if screen_y < 0 || screen_y >= height as i32 {
@@ -268,15 +262,15 @@ impl SoftwareCursorRenderer {
     fn composite_bgra8(
         &self,
         cursor_data: &[u8],
-        cursor_width: u32,
-        cursor_height: u32,
-        draw_x: i32,
-        draw_y: i32,
+        cursor_extent: (u32, u32),
+        origin: (i32, i32),
         pixels: &mut [u8],
-        width: u32,
-        height: u32,
+        target_extent: (u32, u32),
         stride: usize,
     ) -> crate::Result<()> {
+        let (cursor_width, cursor_height) = cursor_extent;
+        let (draw_x, draw_y) = origin;
+        let (width, height) = target_extent;
         // Similar to RGBA8 but with B/R swapped
         for cy in 0..cursor_height {
             let screen_y = draw_y + cy as i32;
@@ -364,6 +358,53 @@ mod tests {
         assert_eq!(h2, DEFAULT_CURSOR_SIZE * 2);
         // scale 2.0 => 4× pixels (width×height both doubled)
         assert_eq!(d2.len(), d1.len() * 4);
+    }
+
+    #[test]
+    fn composites_custom_cursor_with_clipping_and_channel_order() {
+        let renderer = SoftwareCursorRenderer::new();
+        let mut cursor = CursorState::new(-1.0, 0.0);
+        cursor
+            .set_custom_image(
+                1,
+                vec![
+                    255, 0, 0, 255, 250, 100, 20, 128, 1, 2, 3, 255, 255, 0, 255, 0,
+                ],
+                4,
+                1,
+                0,
+                0,
+            )
+            .unwrap();
+        let mut rgba = [10, 20, 30, 40].repeat(8);
+        let mut bgra = [30, 20, 10, 40].repeat(8);
+        renderer
+            .render(
+                &cursor,
+                RenderTarget::Rgba8 {
+                    pixels: &mut rgba,
+                    width: 3,
+                    height: 2,
+                    stride: 16,
+                },
+            )
+            .unwrap();
+        renderer
+            .render(
+                &cursor,
+                RenderTarget::Bgra8 {
+                    pixels: &mut bgra,
+                    width: 3,
+                    height: 2,
+                    stride: 16,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(&rgba[..8], &[130, 60, 24, 255, 1, 2, 3, 255]);
+        assert_eq!(&bgra[..8], &[24, 60, 130, 255, 3, 2, 1, 255]);
+        assert_eq!(&rgba[8..], &[10, 20, 30, 40].repeat(6));
+        assert_eq!(&bgra[8..], &[30, 20, 10, 40].repeat(6));
     }
 
     #[test]

@@ -102,13 +102,13 @@ fn fill_circle(buf: &mut [u8], size: u32, cx: f32, cy: f32, radius: f32, color: 
 fn fill_rounded_rect(
     buf: &mut [u8],
     size: u32,
-    x: f32,
-    y: f32,
+    origin: (f32, f32),
     w: f32,
     h: f32,
     radius: f32,
     color: [u8; 4],
 ) {
+    let (x, y) = origin;
     let x0 = x.floor() as i32;
     let y0 = y.floor() as i32;
     let x1 = (x + w).ceil() as i32;
@@ -317,8 +317,7 @@ impl ThemedCursorGenerator {
         fill_rounded_rect(
             &mut buf,
             size,
-            cx - s * 0.06,
-            cy,
+            (cx - s * 0.06, cy),
             s * 0.12,
             s * 0.45,
             s * 0.04,
@@ -328,8 +327,7 @@ impl ThemedCursorGenerator {
         fill_rounded_rect(
             &mut buf,
             size,
-            s * 0.18,
-            s * 0.40,
+            (s * 0.18, s * 0.40),
             s * 0.52,
             s * 0.48,
             s * 0.08,
@@ -341,8 +339,7 @@ impl ThemedCursorGenerator {
             fill_rounded_rect(
                 &mut buf,
                 size,
-                fx,
-                s * 0.30,
+                (fx, s * 0.30),
                 s * 0.10,
                 s * 0.22,
                 s * 0.04,
@@ -630,8 +627,7 @@ impl ThemedCursorGenerator {
         fill_rounded_rect(
             &mut buf,
             size,
-            s * 0.20,
-            s * 0.40,
+            (s * 0.20, s * 0.40),
             s * 0.55,
             s * 0.45,
             s * 0.10,
@@ -642,8 +638,7 @@ impl ThemedCursorGenerator {
             fill_rounded_rect(
                 &mut buf,
                 size,
-                fx,
-                s * 0.15,
+                (fx, s * 0.15),
                 s * 0.09,
                 s * 0.30,
                 s * 0.03,
@@ -654,8 +649,7 @@ impl ThemedCursorGenerator {
         fill_rounded_rect(
             &mut buf,
             size,
-            s * 0.12,
-            s * 0.34,
+            (s * 0.12, s * 0.34),
             s * 0.14,
             s * 0.20,
             s * 0.04,
@@ -675,8 +669,7 @@ impl ThemedCursorGenerator {
         fill_rounded_rect(
             &mut buf,
             size,
-            s * 0.20,
-            s * 0.30,
+            (s * 0.20, s * 0.30),
             s * 0.55,
             s * 0.50,
             s * 0.10,
@@ -688,8 +681,7 @@ impl ThemedCursorGenerator {
             fill_rounded_rect(
                 &mut buf,
                 size,
-                fx,
-                s * 0.25,
+                (fx, s * 0.25),
                 s * 0.08,
                 s * 0.14,
                 s * 0.03,

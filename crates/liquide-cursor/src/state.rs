@@ -4,20 +4,15 @@ use crate::shape::CursorShape;
 use serde::{Deserialize, Serialize};
 
 /// Visibility state of the cursor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum CursorVisibility {
     /// Cursor is visible.
+    #[default]
     Visible,
     /// Cursor is hidden.
     Hidden,
     /// Cursor is confined to a region (grabbed by application).
     Confined,
-}
-
-impl Default for CursorVisibility {
-    fn default() -> Self {
-        Self::Visible
-    }
 }
 
 /// Complete state of a cursor including position, shape, and custom image data.
@@ -234,8 +229,10 @@ mod tests {
 
     #[test]
     fn test_effective_size_with_scale() {
-        let mut state = CursorState::default();
-        state.scale = 2.0;
+        let state = CursorState {
+            scale: 2.0,
+            ..CursorState::default()
+        };
 
         let (w, h) = state.effective_size();
         assert_eq!((w, h), (48, 48)); // 24 * 2.0
