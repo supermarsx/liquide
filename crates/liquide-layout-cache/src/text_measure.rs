@@ -60,18 +60,13 @@ impl TextRunIdentity {
 }
 
 /// Font style dimension used by text measurement keys.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum TextFontStyle {
+    #[default]
     Normal,
     Italic,
     Oblique,
     Other(String),
-}
-
-impl Default for TextFontStyle {
-    fn default() -> Self {
-        Self::Normal
-    }
 }
 
 /// Wrapping mode dimension used by text measurement keys.

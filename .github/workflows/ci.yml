@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-font-rasterizer-strict-lint]
+    branches: [diagnostics/overnight-layout-cache-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -64,6 +64,9 @@ jobs:
 
       - name: Verify the font rasterizer after lint refactoring
         run: cargo test --locked -p liquide-font-rasterizer --all-features
+
+      - name: Verify the layout cache after lint refactoring
+        run: cargo test --locked -p liquide-layout-cache --all-features
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
