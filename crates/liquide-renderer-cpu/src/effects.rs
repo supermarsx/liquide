@@ -407,11 +407,7 @@ impl BoxShadow {
             width: w,
             height: h,
         };
-        let compact = if std::env::var_os("LIQUIDE_BENCH_CARDINAL_REFERENCE").is_none() {
-            compact_shadow_pixels(raster, &expanded_surface, r, blur_radius, shadow_color)
-        } else {
-            None
-        };
+        let compact = compact_shadow_pixels(raster, &expanded_surface, r, blur_radius, shadow_color);
         let mask = if let Some(compact) = compact {
             compact
         } else {

@@ -62,6 +62,10 @@ fn native_windows_latency_bench() {
     while platform.poll_event().is_some() {}
 
     let mut desktop = DesktopCompositor::new(width, height);
+    // Same renderer in both variants; compare tile encoder enabled versus local-only.
+    let remote_tiles = std::env::var_os("LIQUIDE_BENCH_CARDINAL_REFERENCE").is_some();
+    desktop.set_remote_tile_output_enabled(remote_tiles);
+    println!("BENCH_TILE_MODE enabled={remote_tiles}");
     desktop.set_fps_cap(0);
     desktop.set_debug_perf(false);
     desktop.window_handle = Some(handle);
