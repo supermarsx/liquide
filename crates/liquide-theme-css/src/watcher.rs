@@ -4,8 +4,8 @@ use crate::error::Result;
 use crate::stylesheet::StyleSheet;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as NotifyWatcher};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use tracing::{debug, error, info};
@@ -22,7 +22,7 @@ pub type ThemeUpdateCallback = Arc<dyn Fn(StyleSheet) + Send + Sync>;
 /// Theme file watcher for hot-reloading
 pub struct ThemeWatcher {
     watcher: Option<RecommendedWatcher>,
-    paths: Vec<PathBuf>,
+    paths: Arc<RwLock<Vec<PathBuf>>>,
     callback: Option<ThemeUpdateCallback>,
 }
 
@@ -31,7 +31,7 @@ impl ThemeWatcher {
     pub fn new() -> Self {
         Self {
             watcher: None,
-            paths: Vec::new(),
+            paths: Arc::new(RwLock::new(Vec::new())),
             callback: None,
         }
     }
@@ -40,16 +40,19 @@ impl ThemeWatcher {
     pub fn watch<P: AsRef<Path>>(&mut self, path: P) -> Result<()> {
         let path = path.as_ref().to_path_buf();
 
-        if !self.paths.contains(&path) {
-            self.paths.push(path.clone());
+        let mut paths = self.paths.write().unwrap_or_else(|e| e.into_inner());
+        if paths.contains(&path) {
+            return Ok(());
         }
 
-        // If watcher is already started, add the path
+        // Publish the root only after native registration succeeds. The
+        // handler sees the same list, including roots added after start().
         if let Some(ref mut watcher) = self.watcher {
             watcher.watch(&path, RecursiveMode::Recursive)?;
             info!("Now watching: {}", path.display());
         }
 
+        paths.push(path);
         Ok(())
     }
 
@@ -61,8 +64,11 @@ impl ThemeWatcher {
         self.callback = Some(Arc::new(callback));
     }
 
-    /// Start watching (blocking)
+    /// Start the background watcher; starting twice is a no-op.
     pub fn start(&mut self) -> Result<()> {
+        if self.watcher.is_some() {
+            return Ok(());
+        }
         let callback = match self.callback.clone() {
             Some(cb) => cb,
             None => {
@@ -72,7 +78,7 @@ impl ThemeWatcher {
         };
 
         let (tx, rx) = channel();
-        let paths = self.paths.clone();
+        let paths = Arc::clone(&self.paths);
 
         // Create watcher
         let mut watcher =
@@ -88,7 +94,7 @@ impl ThemeWatcher {
             })?;
 
         // Watch all paths
-        for path in &self.paths {
+        for path in self.paths.read().unwrap_or_else(|e| e.into_inner()).iter() {
             watcher.watch(path, RecursiveMode::Recursive)?;
             info!("Watching theme file: {}", path.display());
         }
@@ -103,7 +109,14 @@ impl ThemeWatcher {
         Ok(())
     }
 
-    fn handle_events(rx: Receiver<Event>, callback: ThemeUpdateCallback, paths: Vec<PathBuf>) {
+    fn handle_events(
+        rx: Receiver<Event>,
+        callback: ThemeUpdateCallback,
+        paths: Arc<RwLock<Vec<PathBuf>>>,
+    ) {
+        let matches_current_roots = |event: &Event| {
+            event_paths_match(event, &paths.read().unwrap_or_else(|e| e.into_inner()))
+        };
         loop {
             // Block for the first event in a burst...
             let ev = match rx.recv() {
@@ -111,7 +124,7 @@ impl ThemeWatcher {
                 Err(_) => return, // sender hung up
             };
             debug!("File system event: {:?}", ev);
-            let mut pending = event_paths_match(&ev, &paths);
+            let mut pending = matches_current_roots(&ev);
 
             // ...then drain everything arriving within the debounce window
             // so atomic-save bursts (vim, VS Code) produce one reload.
@@ -124,7 +137,7 @@ impl ThemeWatcher {
                 match rx.recv_timeout(remaining) {
                     Ok(e) => {
                         debug!("Coalesced event: {:?}", e);
-                        pending |= event_paths_match(&e, &paths);
+                        pending |= matches_current_roots(&e);
                     }
                     Err(_) => break, // timeout or disconnect
                 }
@@ -134,7 +147,8 @@ impl ThemeWatcher {
                 continue;
             }
 
-            match Self::load_themes(&paths) {
+            let roots = paths.read().unwrap_or_else(|e| e.into_inner()).clone();
+            match Self::load_themes(&roots) {
                 Ok(stylesheet) => {
                     info!("Theme reloaded successfully");
                     callback(stylesheet);
@@ -167,7 +181,7 @@ impl Drop for ThemeWatcher {
     /// code has already gone away.
     fn drop(&mut self) {
         if let Some(ref mut watcher) = self.watcher {
-            for path in &self.paths {
+            for path in self.paths.read().unwrap_or_else(|e| e.into_inner()).iter() {
                 if let Err(e) = watcher.unwatch(path) {
                     debug!("unwatch on drop failed for {}: {e}", path.display());
                 }
@@ -192,7 +206,7 @@ mod tests {
     #[test]
     fn test_watcher_creation() {
         let watcher = ThemeWatcher::new();
-        assert!(watcher.paths.is_empty());
+        assert!(watcher.paths.read().unwrap().is_empty());
     }
 
     #[test]
@@ -201,7 +215,42 @@ mod tests {
         let mut watcher = ThemeWatcher::new();
 
         watcher.watch(temp_file.path()).unwrap();
-        assert_eq!(watcher.paths.len(), 1);
+        assert_eq!(watcher.paths.read().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn hot_reload_watches_a_root_added_after_start() {
+        let original = tempdir().unwrap();
+        let added = tempdir().unwrap();
+        let added_css = added.path().join("late.css");
+        fs::write(original.path().join("base.css"), "label { color: red; }").unwrap();
+        fs::write(&added_css, "button { color: red; }").unwrap();
+
+        let mut watcher = ThemeWatcher::new();
+        let (tx, rx) = channel();
+        watcher.on_update(move |sheet| {
+            let _ = tx.send(sheet);
+        });
+        watcher.watch(original.path()).unwrap();
+        watcher.start().unwrap();
+        watcher.watch(added.path()).unwrap();
+
+        fs::write(&added_css, "button { color: #0000ff; }").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            let sheet = rx
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .expect("editing the newly watched root must reload the theme");
+            let styles = sheet.compute_styles("button", &[], None, &[]);
+            if styles
+                .get("color")
+                .and_then(|value| value.as_color())
+                .is_some_and(|color| color.b == 255)
+            {
+                assert_eq!(sheet.rule_count(), 2);
+                break;
+            }
+        }
     }
 
     #[test]
