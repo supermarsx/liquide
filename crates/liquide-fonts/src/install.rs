@@ -188,10 +188,10 @@ fn scan_dir_recursive(dir: &Path, fonts: &mut Vec<PathBuf>) -> Result<()> {
         let path = entry.path();
         if path.is_dir() {
             scan_dir_recursive(&path, fonts)?;
-        } else if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-            if FONT_EXTENSIONS.contains(&ext.to_lowercase().as_str()) {
-                fonts.push(path);
-            }
+        } else if let Some(ext) = path.extension().and_then(|e| e.to_str())
+            && FONT_EXTENSIONS.contains(&ext.to_lowercase().as_str())
+        {
+            fonts.push(path);
         }
     }
     Ok(())
@@ -259,7 +259,7 @@ mod tests {
 /// Parse a font family name, style, weight, and italic flag from a filename stem.
 fn parse_font_name(stem: &str) -> (String, String, u16, bool) {
     // Common patterns: "FontFamily-Style", "FontFamily_Style", "FontFamilyStyle"
-    let parts: Vec<&str> = stem.split(|c: char| c == '-' || c == '_').collect();
+    let parts: Vec<&str> = stem.split(['-', '_']).collect();
 
     if parts.len() >= 2 {
         let family = parts[0].to_string();

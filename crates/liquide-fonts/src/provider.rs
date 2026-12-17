@@ -1,7 +1,7 @@
 //! Font provider abstraction — unified interface for obtaining fonts
 //! from various sources (local filesystem, Google Fonts, URLs, Git repos).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::catalog::FontEntry;
 use crate::error::Result;
@@ -21,7 +21,7 @@ pub trait FontProvider: Send + Sync {
     fn search(&self, query: &str) -> Result<Vec<String>>;
 
     /// Download / fetch a font family to a local path.
-    fn fetch_family(&self, family: &str, dest: &PathBuf) -> Result<Vec<FontEntry>>;
+    fn fetch_family(&self, family: &str, dest: &Path) -> Result<Vec<FontEntry>>;
 }
 
 /// Local filesystem font provider.
@@ -60,7 +60,7 @@ impl FontProvider for LocalProvider {
                 for path in paths {
                     if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
                         let family = stem
-                            .split(|c: char| c == '-' || c == '_')
+                            .split(['-', '_'])
                             .next()
                             .unwrap_or(stem);
                         let f = family.to_string();
@@ -84,7 +84,7 @@ impl FontProvider for LocalProvider {
             .collect())
     }
 
-    fn fetch_family(&self, _family: &str, _dest: &PathBuf) -> Result<Vec<FontEntry>> {
+    fn fetch_family(&self, _family: &str, _dest: &Path) -> Result<Vec<FontEntry>> {
         // Local provider doesn't need to fetch — fonts are already on disk.
         Ok(Vec::new())
     }

@@ -100,7 +100,7 @@ impl FontIndex {
 
         // Sort by score descending.
         let mut results: Vec<(usize, usize)> = scores.into_iter().collect();
-        results.sort_by(|a, b| b.1.cmp(&a.1));
+        results.sort_by_key(|a| std::cmp::Reverse(a.1));
         results.into_iter().map(|(idx, _)| idx).collect()
     }
 

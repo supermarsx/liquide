@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-font-manager-strict-lint]
+    branches: [diagnostics/overnight-font-library-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -55,6 +55,9 @@ jobs:
 
       - name: Verify the font manager and stable family names
         run: cargo test --locked -p liquide-font-manager
+
+      - name: Verify the font library after lint refactoring
+        run: cargo test --locked -p liquide-fonts --all-features
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
