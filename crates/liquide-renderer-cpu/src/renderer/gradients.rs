@@ -216,6 +216,22 @@ impl SoftwareRenderer {
         let (r_tl, r_tr, r_br, r_bl) = corner_radius;
         let has_radius = r_tl > 0.5 || r_tr > 0.5 || r_br > 0.5 || r_bl > 0.5;
 
+        // Diagnostic-only: reveal the large paint shape without logging every draw.
+        static SHAPE_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        if u64::from(x1 - x0) * u64::from(y1 - y0) > 250_000
+            && std::env::var_os("LIQUIDE_BENCH_GRADIENT_SHAPES").is_some()
+            && SHAPE_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 16
+        {
+            let shape = match gradient {
+                GradientSpec::Linear { start_x, start_y, end_x, end_y, stops, repeating } =>
+                    format!("linear from=({start_x},{start_y}) to=({end_x},{end_y}) stops={} repeating={repeating}", stops.len()),
+                GradientSpec::Radial { .. } => "radial".to_string(),
+                GradientSpec::Conic { .. } => "conic".to_string(),
+            };
+            eprintln!("BENCH_GRADIENT_SHAPE size={}x{} clip=({x0},{y0})-({x1},{y1}) radius={corner_radius:?} fmt={:?} opacity={opacity} {shape}",
+                bounds.width, bounds.height, fb.format);
+        }
+
         match gradient {
             GradientSpec::Linear {
                 start_x,
