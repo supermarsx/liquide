@@ -1,7 +1,7 @@
-name: LiquiDE 8K gradient row comparison
+name: LiquiDE 8K gradient transfer comparison
 on:
   push:
-    branches: [diagnostics/liquide-8k-gradient-rows]
+    branches: [diagnostics/liquide-8k-gradient-transfer]
 permissions:
   contents: read
 jobs:
@@ -31,9 +31,9 @@ jobs:
           $env:LIQUIDE_BENCH_HEIGHT = "4320"
           New-Item -ItemType Directory -Force -Path bench | Out-Null
           $failed = 0
-          foreach ($trial in @("rows-1","scalar-1","scalar-2","rows-2")) {
-            if ($trial -like "scalar-*") { $env:LIQUIDE_BENCH_GRADIENT_SCALAR = '1' }
-            else { Remove-Item Env:LIQUIDE_BENCH_GRADIENT_SCALAR -ErrorAction SilentlyContinue }
+          foreach ($trial in @("lut-1","reference-1","reference-2","lut-2")) {
+            if ($trial -like "lut-*") { $env:LIQUIDE_BENCH_GRADIENT_TRANSFER = '1' }
+            else { Remove-Item Env:LIQUIDE_BENCH_GRADIENT_TRANSFER -ErrorAction SilentlyContinue }
             Write-Output "BENCH_VARIANT $trial"
             $log = "bench/$trial.txt"
             cargo +1.100.1 test --locked --release -p liquide-session --lib native_windows_latency_bench -- --ignored --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath $log

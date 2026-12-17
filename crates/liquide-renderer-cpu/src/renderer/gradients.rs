@@ -88,6 +88,50 @@ fn delinearize_dithered(linear: f32, bias: f32) -> u8 {
     quantize_dithered(srgb_byte_value(linear), bias)
 }
 
+// Binary subdivisions are exact in f32. Only a bin whose two
+// conservatively widened endpoints quantize to the same byte can be cached.
+const TRANSFER_BINS: usize = 4096;
+const TRANSFER_FALLBACK: u16 = 256;
+type TransferTable = Vec<u16>;
+
+fn gradient_transfer_table() -> &'static TransferTable {
+    static TABLE: OnceLock<TransferTable> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut table = vec![TRANSFER_FALLBACK; TRANSFER_BINS * 64];
+        for bin in 0..TRANSFER_BINS {
+            let lo = bin as f32 / TRANSFER_BINS as f32;
+            let hi = (bin + 1) as f32 / TRANSFER_BINS as f32;
+            // Deliberately widen by many f32 ULPs before the existing transfer
+            // function. Near a rounding edge, retain that exact function.
+            let guard = 1.0 / 524_288.0;
+            let low_srgb = srgb_byte_value(lo - guard);
+            let high_srgb = srgb_byte_value(hi + guard);
+            for phase in 0..64 {
+                let bias = (phase as f32 + 0.5) / 64.0 - 0.5;
+                let low = quantize_dithered(low_srgb, bias);
+                let high = quantize_dithered(high_srgb, bias);
+                if low == high {
+                    table[bin * 64 + phase] = u16::from(low);
+                }
+            }
+        }
+        table
+    })
+}
+
+#[inline]
+fn lookup_dithered(linear: f32, phase: usize, table: &TransferTable) -> u8 {
+    if linear.is_finite() {
+        let bin = ((linear.clamp(0.0, 1.0) * TRANSFER_BINS as f32) as usize)
+            .min(TRANSFER_BINS - 1);
+        let cached = table[bin * 64 + phase];
+        if cached != TRANSFER_FALLBACK {
+            return cached as u8;
+        }
+    }
+    delinearize_dithered(linear, (phase as f32 + 0.5) / 64.0 - 0.5)
+}
+
 /// The caller has already clamped this span to the framebuffer and write scissor.
 #[inline]
 fn paint_gradient_row(
@@ -578,6 +622,18 @@ pub(crate) fn sample_gradient_stops_dithered(
     y: u32,
 ) -> Color {
     let (linear, a) = sample_gradient_linear(stops, t, opacity);
+    static BENCH_TABLE: OnceLock<Option<&'static TransferTable>> = OnceLock::new();
+    if let Some(table) = *BENCH_TABLE.get_or_init(|| {
+        std::env::var_os("LIQUIDE_BENCH_GRADIENT_TRANSFER").map(|_| gradient_transfer_table())
+    }) {
+        let phase = BAYER_8X8[(y & 7) as usize][(x & 7) as usize] as usize;
+        return Color::new(
+            lookup_dithered(linear[0], phase, table),
+            lookup_dithered(linear[1], phase, table),
+            lookup_dithered(linear[2], phase, table),
+            a,
+        );
+    }
     let bias = dither_bias(x, y);
     Color::new(
         delinearize_dithered(linear[0], bias),
@@ -612,6 +668,33 @@ mod tests {
         let bounds = Rect::new(0.0, 0.0, 64.0, 4.0);
         r.render_gradient(&mut fb, bounds, spec, 1.0, (0.0, 0.0, 0.0, 0.0));
         fb
+    }
+
+    #[test]
+    fn dither_transfer_cache_matches_reference_across_bins_and_phases() {
+        let table = gradient_transfer_table();
+        let hits = table.iter().filter(|&&value| value != TRANSFER_FALLBACK).count();
+        assert!(hits > table.len() * 9 / 10, "cache too sparse: {hits}");
+        for step in 0..=262_144 {
+            let at = step as f32 / 262_144.0;
+            for phase in 0..64 {
+                let bias = (phase as f32 + 0.5) / 64.0 - 0.5;
+                assert_eq!(
+                    lookup_dithered(at, phase, table),
+                    delinearize_dithered(at, bias),
+                    "linear={at}, phase={phase}"
+                );
+            }
+        }
+        for bin in 1..TRANSFER_BINS {
+            let at = bin as f32 / TRANSFER_BINS as f32;
+            for value in [at.next_down(), at.next_up()] {
+                for phase in 0..64 {
+                    let bias = (phase as f32 + 0.5) / 64.0 - 0.5;
+                    assert_eq!(lookup_dithered(value, phase, table), delinearize_dithered(value, bias));
+                }
+            }
+        }
     }
 
     #[test]
