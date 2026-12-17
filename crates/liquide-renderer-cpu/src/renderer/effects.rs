@@ -275,40 +275,61 @@ impl SoftwareRenderer {
                     };
 
                     let key = box_shadow_mask_key(fb.width, fb.height, &params);
-                    if let Some(mask) = self.box_shadow_cache_get(key) {
-                        BoxShadow::composite_shadow_mask(fb, mask);
+                    if crate::rasterizer::write_scissor().is_some() {
+                        // Only an exact full-mask hit is reusable here. The
+                        // compositor clips its writes without changing the mask.
+                        // A cold partial mask is clip-specific and never cached.
+                        if let Some(mask) = self.box_shadow_cache_get(key) {
+                            BoxShadow::composite_shadow_mask(fb, mask);
+                        } else if let Some(mask) =
+                            BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
+                        {
+                            #[cfg(test)]
+                            BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(c.get() + 1));
+                            BoxShadow::composite_shadow_mask(fb, &mask);
+                        }
                         continue;
                     }
 
-                    // A cache entry always holds a full, unclamped mask for
-                    // translation. Clipped draws only restrict the write span;
-                    // translating the borrowed full mask needs no clip-specific
-                    // pixels or cache mutation.
-                    let shape_key = box_shadow_shape_key(fb.width, fb.height, &params);
-                    let (dst_x0, dst_y0, dst_unclamped) =
-                        box_shadow_mask_origin(fb.width, fb.height, &params);
-                    let can_translate = dst_unclamped && shadow_geometry_pixel_aligned(&params);
-                    let clipped = crate::rasterizer::write_scissor().is_some();
-                    let reference = clipped && std::env::var_os("LIQUIDE_BENCH_CARDINAL_REFERENCE").is_some();
-                    if can_translate && !reference {
-                        if let Some(mask) = self.box_shadow_cache_shape(shape_key) {
-                            if clipped && u64::from(mask.width) * u64::from(mask.height) >= 500_000 {
-                                eprintln!("BENCH_SHADOW_TRANSLATE w={} h={}", mask.width, mask.height);
-                            }
+                    if self.box_shadow_cache_get(key).is_some() {
+                        // Exact-key HIT: same shape AND same position — reuse as-is
+                        // (the steady-chrome / identical-frame path, unchanged). The
+                        // re-get is needed because the `.is_some()` borrow above ends
+                        // before the mutable `fb` borrow in `composite`.
+                        let mask = self.box_shadow_cache_get(key).expect("just checked");
+                        BoxShadow::composite_shadow_mask(fb, mask);
+                    } else {
+                        // Exact-key MISS. A MOVING window keeps the same shadow
+                        // SHAPE but a new position, so the position-bearing `key`
+                        // changes every drag frame while the SHAPE is identical
+                        // (t175 culprit). Compute the shape signature + the mask's
+                        // would-be origin/unclamped state, and try to TRANSLATE a
+                        // cached same-shape mask to the new spot instead of
+                        // regenerating the SDF + blur (t179 fast path).
+                        let shape_key = box_shadow_shape_key(fb.width, fb.height, &params);
+                        let (dst_x0, dst_y0, dst_unclamped) =
+                            box_shadow_mask_origin(fb.width, fb.height, &params);
+                        // Integer-aligned input geometry is the domain in which
+                        // translating the pixel grid preserves the sampled SDF.
+                        // A rounded u32 origin alone does not establish this.
+                        let can_translate = dst_unclamped && shadow_geometry_pixel_aligned(&params);
+                        let translated = if can_translate {
+                            self.box_shadow_cache_shape(shape_key)
+                        } else {
+                            None
+                        };
+                        if let Some(mask) = translated {
                             BoxShadow::composite_shadow_mask_at(fb, mask, dst_x0, dst_y0);
-                            continue;
-                        }
-                    }
-
-                    if let Some(mask) =
-                        BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
-                    {
-                        #[cfg(test)]
-                        BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(c.get() + 1));
-                        BoxShadow::composite_shadow_mask(fb, &mask);
-                        // A cold partial mask is clip-specific and must never
-                        // replace a full mask, even under the full geometry key.
-                        if crate::rasterizer::write_scissor().is_none() {
+                        } else if let Some(mask) =
+                            BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
+                        {
+                            // No same-shape entry to translate (or this position
+                            // clamps at an fb edge): regenerate fresh, exactly as
+                            // t175 did, and cache it under both the exact `key` and
+                            // its shape signature for future translates.
+                            #[cfg(test)]
+                            BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(c.get() + 1));
+                            BoxShadow::composite_shadow_mask(fb, &mask);
                             self.box_shadow_cache_insert(key, shape_key, can_translate, mask);
                         }
                     }
@@ -1916,37 +1937,6 @@ mod tests {
                 after + 1,
                 "cold clipped shadow must generate"
             );
-            assert!(cold.box_shadow_cache.is_empty());
-            assert_eq!(actual.pixels(), expected.pixels());
-        }
-    }
-
-    #[test]
-    fn clipped_integer_move_reuses_only_an_unclamped_full_shadow() {
-        let bounds = Rect::new(67.0, 45.0, 120.0, 40.0);
-        let shadow = default_shadow();
-        let (w, h) = (310, 190);
-        let mut warm = SoftwareRenderer::new();
-        render_box_shadows_on(&mut warm, 1, bounds, shadow.clone(), w, h);
-        assert_eq!(warm.box_shadow_cache.len(), 1);
-        for (x, y, should_generate) in [
-            (75.0, 41.0, false),
-            (56.0, 50.0, false),
-            (75.25, 41.0, true),
-            (0.0, 41.0, true),
-        ] {
-            let moved = Rect::new(x, y, bounds.width, bounds.height);
-            let clip = Rect::new(x + 2.25, y - 10.75, 43.0, 32.0);
-            let prev = rasterizer::set_write_scissor(Some(clip));
-            let before = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
-            let actual = render_box_shadows_on(&mut warm, 2, moved, shadow.clone(), w, h);
-            let after = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
-            let mut cold = SoftwareRenderer::new();
-            let expected = render_box_shadows_on(&mut cold, 3, moved, shadow.clone(), w, h);
-            rasterizer::set_write_scissor(prev);
-            assert_eq!(after - before, usize::from(should_generate));
-            assert_eq!(BOX_SHADOW_GENERATE_COUNT.with(|c| c.get()), after + 1);
-            assert_eq!(warm.box_shadow_cache.len(), 1);
             assert!(cold.box_shadow_cache.is_empty());
             assert_eq!(actual.pixels(), expected.pixels());
         }

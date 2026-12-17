@@ -17,6 +17,28 @@ fn native_windows_latency_bench() {
     let width: u32 = std::env::var("LIQUIDE_BENCH_WIDTH").unwrap().parse().unwrap();
     let height: u32 = std::env::var("LIQUIDE_BENCH_HEIGHT").unwrap().parse().unwrap();
     assert!(matches!((width, height), (3840, 2160) | (7680, 4320)));
+    {
+        use liquide_compositor::pixel::Color;
+        use liquide_renderer_cpu::effects::{BoxShadow, ShadowParams};
+        for (case, rect, spread, blur, offset, radius, clip) in [
+            ("resize", Rect::new(430.0, 260.0, 1907.0, 1216.0), 2.0, 12, 4.0, 12.0, None),
+            ("partial", Rect::new(430.0, 260.0, 1907.0, 1216.0), 0.0, 1, 0.0, 12.0,
+             Some(Rect::new(685.25, 205.5, 751.0, 1165.0))),
+            ("edge", Rect::new(-95.0, -117.0, 640.0, 400.0), 2.0, 2, 0.0, 6.0, None),
+        ] {
+            let previous = liquide_renderer_cpu::rasterizer::set_write_scissor(clip);
+            let mask = BoxShadow::generate_shadow_mask(width, height, &ShadowParams {
+                surface_rect: rect, corner_radius: radius, spread, blur_radius: blur,
+                offset_x: offset, offset_y: offset, shadow_color: Color::new(9, 47, 239, 177),
+            }).expect("diagnostic shadow fixture");
+            liquide_renderer_cpu::rasterizer::set_write_scissor(previous);
+            let hash = mask.pixels.iter().fold(0xcbf29ce484222325_u64, |hash, &byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+            });
+            println!("BENCH_SHADOW_HASH case={case} x={} y={} w={} h={} hash={hash:016x}",
+                mask.x0, mask.y0, mask.width, mask.height);
+        }
+    }
     let scale = width as f32 / 1920.0;
     let scaled = |x, y, w, h| Rect::new(x * scale, y * scale, w * scale, h * scale);
     let _ = tracing_subscriber::fmt()
