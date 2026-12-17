@@ -2,7 +2,7 @@ name: Linux native desktop build
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-bounded-frame-pool]
     paths:
       - '.github/workflows/linux-desktop-smoke.yml'
       - 'Cargo.toml'
@@ -42,6 +42,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libwayland-dev pkg-config xvfb xauth libwayland-bin wayland-protocols python3-pil
+      - name: Verify the recycled surface pool and byte cap
+        run: cargo +1.100.1 test --locked -p liquide-compositor --all-features
+
       - name: Check Linux desktop and standalone test targets
         run: cargo +1.100.1 check --locked -p liquide-session -p liquide-standalone --all-targets
       - name: Build and launch both Linux binary entry points
