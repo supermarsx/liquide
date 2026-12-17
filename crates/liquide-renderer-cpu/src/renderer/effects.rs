@@ -2409,6 +2409,26 @@ mod tests {
         );
     }
 
+    #[test]
+    fn box_shadow_cache_does_not_retain_more_than_32_mib() {
+        let mut renderer = SoftwareRenderer::new();
+        const SIZE: usize = 12 * 1024 * 1024;
+        for key in 0..5 {
+            renderer.box_shadow_cache_insert(key, key, true, crate::effects::ShadowMask {
+                pixels: vec![0; SIZE],
+                x0: 0,
+                y0: 0,
+                width: 3072,
+                height: 1024,
+            });
+        }
+        let bytes: usize = renderer.box_shadow_cache.iter()
+            .map(|entry| entry.mask.pixels.capacity()).sum();
+        assert_eq!(bytes, 2 * SIZE);
+        assert!(renderer.box_shadow_cache_get(0).is_none());
+        assert!(renderer.box_shadow_cache_get(4).is_some());
+    }
+
     /// The shape key must be invariant to position (x/y) and sensitive to every
     /// OTHER mask input — the dual of `box_shadow_mask_key_covers_every_input`.
     #[test]
