@@ -15,6 +15,7 @@ pub mod credential;
 pub mod cursor;
 pub mod decoder;
 pub mod display;
+pub mod drag_overlay;
 pub mod input;
 pub mod machine;
 pub mod overlay;
