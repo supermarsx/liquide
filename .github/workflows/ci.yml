@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-layout-cache-strict-lint]
+    branches: [diagnostics/overnight-interop-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -67,6 +67,9 @@ jobs:
 
       - name: Verify the layout cache after lint refactoring
         run: cargo test --locked -p liquide-layout-cache --all-features
+
+      - name: Verify the widget interop defaults and serialization
+        run: cargo test --locked -p liquide-interop --all-features
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings

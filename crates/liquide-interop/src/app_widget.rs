@@ -28,10 +28,11 @@
 use serde::{Deserialize, Serialize};
 
 /// How a [`Button`](AppWidget::Button) presents itself / what role it plays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ButtonKind {
     /// The default neutral button.
+    #[default]
     Normal,
     /// The emphasised / call-to-action button.
     Primary,
@@ -41,28 +42,17 @@ pub enum ButtonKind {
     Ghost,
 }
 
-impl Default for ButtonKind {
-    fn default() -> Self {
-        ButtonKind::Normal
-    }
-}
-
 /// Selection behaviour for a [`List`](AppWidget::List) / [`Table`](AppWidget::Table).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SelectionMode {
     /// No selection is offered.
     None,
     /// At most one item may be selected.
+    #[default]
     Single,
     /// Any number of items may be selected.
     Multiple,
-}
-
-impl Default for SelectionMode {
-    fn default() -> Self {
-        SelectionMode::Single
-    }
 }
 
 /// The direction a [`Table`](AppWidget::Table) is sorted by, for a column.
@@ -197,20 +187,15 @@ mod serde_bytes_vec {
 }
 
 /// The authoring language of a [`ScriptApp`](AppWidget::ScriptApp)'s `source`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScriptLang {
     /// TypeScript — the host transpiles (type-strips) it to JS before running.
+    #[default]
     TypeScript,
     /// Plain JavaScript — run as-is (still passes through the transpile step,
     /// which is a no-op for type-free JS).
     JavaScript,
-}
-
-impl Default for ScriptLang {
-    fn default() -> Self {
-        ScriptLang::TypeScript
-    }
 }
 
 /// One tab of a [`Tabs`](AppWidget::Tabs) container.
