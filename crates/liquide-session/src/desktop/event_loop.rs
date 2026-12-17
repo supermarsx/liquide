@@ -683,14 +683,18 @@ impl DesktopCompositor {
             }
         }
 
-        // Shut down render thread.
-        if let Some(ref tx) = self.render_tx {
+        // The platform window must close even if the CPU renderer is stalled.
+        if let Some(tx) = self.render_tx.take() {
             let _ = tx.send(RenderMsg::Shutdown);
         }
+        self.frame_rx = None;
         if let Some(handle) = self.render_thread.take() {
-            let _ = handle.join();
+            if join_render_worker_until(handle, Duration::from_millis(250)) {
+                info!("render worker stopped");
+            } else {
+                tracing::warn!("render worker did not stop before the shutdown deadline");
+            }
         }
-        info!("render thread joined");
 
         // Tear down the separate devtools window (dev-mode only) so it is never
         // leaked on exit.
@@ -706,6 +710,51 @@ impl DesktopCompositor {
             uptime_s = format!("{:.1}", run_start.elapsed().as_secs_f64()),
             "event loop exited"
         );
+    }
+}
+
+/// A live worker owns only its render state, not the platform window. Once
+/// the render channels are closed, do not block platform teardown on a stuck
+/// worker. Dropping the handle detaches it; it does not kill the thread.
+fn join_render_worker_until(handle: thread::JoinHandle<()>, budget: Duration) -> bool {
+    let deadline = Instant::now() + budget;
+    while !handle.is_finished() {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return false;
+        }
+        thread::sleep(remaining.min(Duration::from_millis(2)));
+    }
+    let _ = handle.join();
+    true
+}
+
+#[cfg(test)]
+mod render_shutdown_tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    #[test]
+    fn render_shutdown_deadline_does_not_wait_for_a_stalled_worker() {
+        let (release, stalled) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let _ = stalled.recv();
+        });
+        let (finished, result) = mpsc::channel();
+        let waiter = thread::spawn(move || {
+            let _ = finished.send(join_render_worker_until(worker, Duration::from_millis(5)));
+        });
+
+        let outcome = result.recv_timeout(Duration::from_secs(2));
+        let _ = release.send(());
+        waiter.join().unwrap();
+        assert!(!outcome.unwrap());
+    }
+
+    #[test]
+    fn render_shutdown_joins_a_completed_worker() {
+        let worker = thread::spawn(|| {});
+        assert!(join_render_worker_until(worker, Duration::from_secs(2)));
     }
 }
 
