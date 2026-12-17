@@ -350,6 +350,16 @@ impl DesktopCompositor {
         }
     }
 
+    /// Budget a wait when there is no outstanding render or present acknowledgment.
+    fn ready_render_wait_budget(&self, last_render_elapsed: Duration) -> Duration {
+        // A software cursor can be dirty even when the desktop scene is clean.
+        Self::wait_budget(
+            self.dirty || self.cursor.dirty,
+            self.frame_interval,
+            last_render_elapsed,
+        )
+    }
+
     /// Run the desktop event loop using the given platform backend.
     ///
     /// Detects the primary screen size, creates a borderless fullscreen
@@ -660,7 +670,7 @@ impl DesktopCompositor {
                 // CPU-shedding event park (up to IDLE_WAIT_MAX) when idle — the
                 // timed wait makes that park wake on input with sub-ms latency,
                 // so it is NOT a busy-spin and NOT an input-latency cap.
-                Self::wait_budget(self.dirty, self.frame_interval, self.last_render.elapsed())
+                self.ready_render_wait_budget(self.last_render.elapsed())
             };
 
             // ACTIVE/READY (park == ZERO): do NOT spin and do NOT block — fall
@@ -1004,6 +1014,24 @@ mod watchdog_tests {
         // Past the interval: nothing left to wait, render now.
         let s = DesktopCompositor::wait_budget(true, FI_60, FI_60 * 2);
         assert_eq!(s, Duration::ZERO, "overdue frame must not wait");
+    }
+
+    #[test]
+    fn cursor_only_motion_uses_remaining_frame_wait_budget() {
+        let mut desktop = DesktopCompositor::new(64, 64);
+        desktop.dirty = false;
+        desktop.cursor.dirty = true;
+        desktop.frame_interval = FI_60;
+        let elapsed = Duration::from_millis(15);
+
+        assert_eq!(
+            desktop.ready_render_wait_budget(elapsed),
+            Duration::from_millis(1)
+        );
+        assert_eq!(desktop.ready_render_wait_budget(FI_60), Duration::ZERO);
+
+        desktop.cursor.dirty = false;
+        assert_eq!(desktop.ready_render_wait_budget(elapsed), FI_60);
     }
 
     #[test]
