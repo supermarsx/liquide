@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-theme-css-strict-lint]
+    branches: [diagnostics/overnight-theme-css-rustfmt]
 
 concurrency:
   group: ci-${{ github.ref }}

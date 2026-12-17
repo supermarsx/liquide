@@ -264,7 +264,8 @@ impl Selector {
                     index += if is_pseudo_element { 2 } else { 1 };
                     let pseudo = Self::parse_identifier(&chars, &mut index).unwrap_or_default();
 
-                    if index < len && chars[index] == '('
+                    if index < len
+                        && chars[index] == '('
                         && let Some(next_index) = Self::consume_enclosed(&chars, index, '(', ')')
                     {
                         index = next_index;

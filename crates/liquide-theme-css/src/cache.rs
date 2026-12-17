@@ -142,7 +142,8 @@ impl QueryCache {
         // Evict the actual oldest entry when at capacity (true FIFO via
         // `VecDeque<CacheKey>`; the previous `HashMap::keys().next()`
         // approach produced implementation-defined order).
-        if self.max_size > 0 && cache.len() >= self.max_size
+        if self.max_size > 0
+            && cache.len() >= self.max_size
             && let Some(oldest) = order.pop_front()
         {
             cache.remove(&oldest);
