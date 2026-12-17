@@ -13,7 +13,7 @@ path = "src/lib.rs"
 
 [dependencies]
 liquide-common.workspace = true
-liquide-font-manager = { path = "../liquide-font-manager" }
+liquide-font-manager = { version = "0.1.0", path = "../liquide-font-manager" }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

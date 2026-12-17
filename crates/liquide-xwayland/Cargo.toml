@@ -8,7 +8,7 @@ rust-version.workspace = true
 description = "XWayland integration for running X11 applications in LiquiDE standalone compositor"
 
 [dependencies]
-liquide-compositor = { path = "../liquide-compositor" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
 thiserror.workspace = true
 tracing.workspace = true
 

@@ -16,15 +16,15 @@ name = "liquid-standalone"
 path = "src/main.rs"
 
 [dependencies]
-liquide-drm = { path = "../liquide-drm" }
-liquide-gbm = { path = "../liquide-gbm" }
-liquide-logind = { path = "../liquide-logind" }
-liquide-libinput = { path = "../liquide-libinput" }
-liquide-wayland-server = { path = "../liquide-wayland-server" }
-liquide-xwayland = { path = "../liquide-xwayland" }
-liquide-compositor = { path = "../liquide-compositor" }
-liquide-input = { path = "../liquide-input" }
-liquide-common = { path = "../liquide-common" }
+liquide-drm = { version = "0.1.0", path = "../liquide-drm" }
+liquide-gbm = { version = "0.1.0", path = "../liquide-gbm" }
+liquide-logind = { version = "0.1.0", path = "../liquide-logind" }
+liquide-libinput = { version = "0.1.0", path = "../liquide-libinput" }
+liquide-wayland-server = { version = "0.1.0", path = "../liquide-wayland-server" }
+liquide-xwayland = { version = "0.1.0", path = "../liquide-xwayland" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
+liquide-input = { version = "0.1.0", path = "../liquide-input" }
+liquide-common = { version = "0.1.0", path = "../liquide-common" }
 liquide-platform.workspace = true
 liquide-session.workspace = true
 thiserror.workspace = true

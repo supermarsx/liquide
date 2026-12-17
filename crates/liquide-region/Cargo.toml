@@ -7,4 +7,4 @@ license.workspace = true
 description = "Region-based invalidation and clipping for efficient painting"
 
 [dependencies]
-liquide-common = { path = "../liquide-common" }
+liquide-common = { version = "0.1.0", path = "../liquide-common" }

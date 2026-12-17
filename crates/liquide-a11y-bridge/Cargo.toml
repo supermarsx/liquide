@@ -4,4 +4,4 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-liquide-a11y = { path = "../liquide-a11y" }
+liquide-a11y = { version = "0.1.0", path = "../liquide-a11y" }

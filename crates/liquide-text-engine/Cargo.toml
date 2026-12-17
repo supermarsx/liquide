@@ -12,7 +12,7 @@ name = "liquide_text_engine"
 path = "src/lib.rs"
 
 [dependencies]
-liquide-compositor = { path = "../liquide-compositor" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
 serde.workspace = true
 tracing.workspace = true
 thiserror.workspace = true

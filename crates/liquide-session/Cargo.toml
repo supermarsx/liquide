@@ -22,7 +22,7 @@ liquide-authz-runtime.workspace = true
 # `GatedPowerManager` (spec §3.2). `liquide-power` has no workspace.dependencies
 # entry yet and the root manifest is out of this executor's lock, so it is
 # pulled in via a direct path dependency (mirrors this crate's path dev-deps).
-liquide-power = { path = "../liquide-power" }
+liquide-power = { version = "0.1.0", path = "../liquide-power" }
 liquide-protocol.workspace = true
 liquide-transport.workspace = true
 liquide-compositor.workspace = true
@@ -61,12 +61,12 @@ liquide-interop.workspace = true
 # app-agnostic — it only knows the `AppView` trait via liquide-interop). These
 # are path deps (not `[workspace.dependencies]`) to keep the change inside the
 # host's lock and off the root manifest, mirroring the `liquide-power` path dep.
-liquide-apps-terminal = { path = "../liquide-apps-terminal" }
-liquide-apps-text-editor = { path = "../liquide-apps-text-editor" }
-liquide-apps-files = { path = "../liquide-apps-files" }
-liquide-apps-settings = { path = "../liquide-apps-settings" }
-liquide-apps-task-manager = { path = "../liquide-apps-task-manager" }
-liquide-apps-software-center = { path = "../liquide-apps-software-center" }
+liquide-apps-terminal = { version = "0.1.0", path = "../liquide-apps-terminal" }
+liquide-apps-text-editor = { version = "0.1.0", path = "../liquide-apps-text-editor" }
+liquide-apps-files = { version = "0.1.0", path = "../liquide-apps-files" }
+liquide-apps-settings = { version = "0.1.0", path = "../liquide-apps-settings" }
+liquide-apps-task-manager = { version = "0.1.0", path = "../liquide-apps-task-manager" }
+liquide-apps-software-center = { version = "0.1.0", path = "../liquide-apps-software-center" }
 liquide-a11y.workspace = true
 liquide-devtools.workspace = true
 liquide-message-queue.workspace = true
@@ -105,16 +105,16 @@ video = ["dep:liquide-video", "liquide-video/video", "liquide-shell/video"]
 map = ["liquide-http/net", "liquide-map/net", "liquide-shell/map"]
 
 [dev-dependencies]
-liquide-compositor = { path = "../liquide-compositor" }
-liquide-shell = { path = "../liquide-shell" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
+liquide-shell = { version = "0.1.0", path = "../liquide-shell" }
 # t52-e4: the e2e tiling test exercises the canonical layout/snap engine
 # directly (window-geometry computation is single-sourced onto liquide-tiling).
-liquide-tiling = { path = "../liquide-tiling" }
-liquide-devtools = { path = "../liquide-devtools" }
-liquide-input = { path = "../liquide-input" }
-liquide-platform = { path = "../liquide-platform" }
-liquide-layout = { path = "../liquide-layout" }
-liquide-client-renderer = { path = "../liquide-client-renderer" }
+liquide-tiling = { version = "0.1.0", path = "../liquide-tiling" }
+liquide-devtools = { version = "0.1.0", path = "../liquide-devtools" }
+liquide-input = { version = "0.1.0", path = "../liquide-input" }
+liquide-platform = { version = "0.1.0", path = "../liquide-platform" }
+liquide-layout = { version = "0.1.0", path = "../liquide-layout" }
+liquide-client-renderer = { version = "0.1.0", path = "../liquide-client-renderer" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 liquide-wayland-server.workspace = true

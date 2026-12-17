@@ -12,10 +12,10 @@ name = "liquide_ui_core"
 path = "src/lib.rs"
 
 [dependencies]
-liquide-compositor = { path = "../liquide-compositor" }
-liquide-font-rasterizer = { path = "../liquide-font-rasterizer" }
-liquide-text-engine = { path = "../liquide-text-engine" }
-liquide-theme-css = { path = "../liquide-theme-css" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
+liquide-font-rasterizer = { version = "0.1.0", path = "../liquide-font-rasterizer" }
+liquide-text-engine = { version = "0.1.0", path = "../liquide-text-engine" }
+liquide-theme-css = { version = "0.1.0", path = "../liquide-theme-css" }
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true

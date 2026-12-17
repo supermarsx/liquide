@@ -21,9 +21,9 @@ real-gpu = []
 anyhow.workspace = true
 tracing.workspace = true
 
-liquide-ui-core = { path = "../liquide-ui-core" }
-liquide-platform = { path = "../liquide-platform" }
-liquide-input = { path = "../liquide-input" }
-liquide-compositor = { path = "../liquide-compositor" }
-liquide-renderer-cpu = { path = "../liquide-renderer-cpu" }
-liquide-ime = { path = "../liquide-ime" }
+liquide-ui-core = { version = "0.1.0", path = "../liquide-ui-core" }
+liquide-platform = { version = "0.1.0", path = "../liquide-platform" }
+liquide-input = { version = "0.1.0", path = "../liquide-input" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
+liquide-renderer-cpu = { version = "0.1.0", path = "../liquide-renderer-cpu" }
+liquide-ime = { version = "0.1.0", path = "../liquide-ime" }

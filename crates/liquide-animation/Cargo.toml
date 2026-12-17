@@ -8,7 +8,7 @@ description = "CSS animation and transition engine for LiquiDE"
 
 [dependencies]
 serde = { workspace = true }
-liquide-compositor = { path = "../liquide-compositor" }
-liquide-theme-css = { path = "../liquide-theme-css" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
+liquide-theme-css = { version = "0.1.0", path = "../liquide-theme-css" }
 
 [dev-dependencies]

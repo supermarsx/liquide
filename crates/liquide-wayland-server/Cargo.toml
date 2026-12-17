@@ -8,8 +8,8 @@ rust-version.workspace = true
 description = "Wayland compositor server for LiquiDE standalone mode"
 
 [dependencies]
-liquide-wayland = { path = "../liquide-wayland" }
-liquide-compositor = { path = "../liquide-compositor" }
+liquide-wayland = { version = "0.1.0", path = "../liquide-wayland" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
 thiserror.workspace = true
 tracing.workspace = true
 

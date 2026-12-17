@@ -12,8 +12,8 @@ name = "liquide_ui_window"
 path = "src/lib.rs"
 
 [dependencies]
-liquide-ui-core = { path = "../liquide-ui-core" }
-liquide-compositor = { path = "../liquide-compositor" }
+liquide-ui-core = { version = "0.1.0", path = "../liquide-ui-core" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
 bitflags.workspace = true
 serde.workspace = true
 tracing.workspace = true

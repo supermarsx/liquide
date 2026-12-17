@@ -331,13 +331,13 @@ rust-version = "1.89"
 
 [workspace.dependencies]
 # Local crates
-liquide-cursor = { path = "crates/liquide-cursor" }
-liquide-ui-core = { path = "crates/liquide-ui-core" }
-liquide-ui-widgets = { path = "crates/liquide-ui-widgets" }
-liquide-ui-window = { path = "crates/liquide-ui-window" }
-liquide-tooltip = { path = "crates/liquide-tooltip" }
-liquide-statusbar = { path = "crates/liquide-statusbar" }
-liquide-app-components = { path = "crates/liquide-app-components" }
+liquide-cursor = { version = "0.1.0", path = "crates/liquide-cursor" }
+liquide-ui-core = { version = "0.1.0", path = "crates/liquide-ui-core" }
+liquide-ui-widgets = { version = "0.1.0", path = "crates/liquide-ui-widgets" }
+liquide-ui-window = { version = "0.1.0", path = "crates/liquide-ui-window" }
+liquide-tooltip = { version = "0.1.0", path = "crates/liquide-tooltip" }
+liquide-statusbar = { version = "0.1.0", path = "crates/liquide-statusbar" }
+liquide-app-components = { version = "0.1.0", path = "crates/liquide-app-components" }
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }
@@ -410,106 +410,106 @@ tokio-test = "0.4"
 tempfile = "3"
 
 # Internal crates
-liquide-common = { path = "crates/liquide-common" }
-liquide-protocol = { path = "crates/liquide-protocol" }
-liquide-transport = { path = "crates/liquide-transport" }
-liquide-crypto = { path = "crates/liquide-crypto" }
-liquide-auth = { path = "crates/liquide-auth" }
-liquide-authorization = { path = "crates/liquide-authorization" }
-liquide-authz-runtime = { path = "crates/liquide-authz-runtime" }
-liquide-policy = { path = "crates/liquide-policy" }
-liquide-compositor = { path = "crates/liquide-compositor" }
-liquide-renderer-cpu = { path = "crates/liquide-renderer-cpu" }
-liquide-renderer-gpu = { path = "crates/liquide-renderer-gpu" }
-liquide-renderer-css = { path = "crates/liquide-renderer-css" }
-liquide-theme-css = { path = "crates/liquide-theme-css" }
-liquide-encoder = { path = "crates/liquide-encoder" }
-liquide-encoder-hw = { path = "crates/liquide-encoder-hw" }
-liquide-fonts = { path = "crates/liquide-fonts" }
-liquide-context-menu = { path = "crates/liquide-context-menu" }
-liquide-dock = { path = "crates/liquide-dock" }
-liquide-shell = { path = "crates/liquide-shell" }
-liquide-shell-services = { path = "crates/liquide-shell-services" }
-liquide-plugin-host = { path = "crates/liquide-plugin-host" }
-liquide-plugin-abi = { path = "crates/liquide-plugin-abi" }
-liquide-wasm-host = { path = "crates/liquide-wasm-host" }
-liquide-script-host = { path = "crates/liquide-script-host" }
-liquide-session = { path = "crates/liquide-session" }
-liquide-supervisor = { path = "crates/liquide-supervisor" }
-liquide-client = { path = "crates/liquide-client" }
-liquide-client-renderer = { path = "crates/liquide-client-renderer" }
-liquide-mobile-core = { path = "crates/liquide-mobile-core" }
-liquide-recording = { path = "crates/liquide-recording" }
-liquide-assistance = { path = "crates/liquide-assistance" }
-liquide-audio = { path = "crates/liquide-audio" }
-liquide-clipboard = { path = "crates/liquide-clipboard" }
-liquide-usb = { path = "crates/liquide-usb" }
-liquide-input = { path = "crates/liquide-input" }
-liquide-libinput = { path = "crates/liquide-libinput" }
-liquide-interop = { path = "crates/liquide-interop" }
-liquide-platform = { path = "crates/liquide-platform" }
-liquide-a11y = { path = "crates/liquide-a11y" }
-liquide-a11y-bridge = { path = "crates/liquide-a11y-bridge" }
-liquide-ui = { path = "crates/liquide-ui" }
-liquide-gateway = { path = "crates/liquide-gateway" }
-liquide-manager = { path = "crates/liquide-manager" }
-liquide-manager-frontend = { path = "crates/liquide-manager-frontend" }
-liquide-ctl = { path = "crates/liquide-ctl" }
-liquide-bench = { path = "crates/liquide-bench" }
-liquide-conformance = { path = "crates/liquide-conformance" }
-liquide-render-coordinator = { path = "crates/liquide-render-coordinator" }
-liquide-cursor-vector = { path = "crates/liquide-cursor-vector" }
-liquide-text-engine = { path = "crates/liquide-text-engine" }
-liquide-ime = { path = "crates/liquide-ime" }
-liquide-dnd = { path = "crates/liquide-dnd" }
-liquide-bridge-gtk = { path = "crates/liquide-bridge-gtk" }
-liquide-bridge-qt = { path = "crates/liquide-bridge-qt" }
-liquide-render-thread = { path = "crates/liquide-render-thread" }
-liquide-font-rasterizer = { path = "crates/liquide-font-rasterizer" }
-liquide-platform-win32 = { path = "crates/liquide-platform-win32" }
-liquide-animation = { path = "crates/liquide-animation" }
-liquide-renderer-wgpu = { path = "crates/liquide-renderer-wgpu" }
-liquide-dom = { path = "crates/liquide-dom" }
-liquide-style-engine = { path = "crates/liquide-style-engine" }
-liquide-layout = { path = "crates/liquide-layout" }
-liquide-paint = { path = "crates/liquide-paint" }
-liquide-hit-test = { path = "crates/liquide-hit-test" }
-liquide-region = { path = "crates/liquide-region" }
-liquide-components = { path = "crates/liquide-components" }
-liquide-widgets = { path = "crates/liquide-widgets" }
-liquide-icons = { path = "crates/liquide-icons" }
-liquide-devtools = { path = "crates/liquide-devtools" }
-liquide-simd = { path = "crates/liquide-simd" }
-liquide-display = { path = "crates/liquide-display" }
-liquide-drm = { path = "crates/liquide-drm" }
-liquide-gbm = { path = "crates/liquide-gbm" }
-liquide-wayland = { path = "crates/liquide-wayland" }
-liquide-wayland-server = { path = "crates/liquide-wayland-server" }
-liquide-logind = { path = "crates/liquide-logind" }
-liquide-xwayland = { path = "crates/liquide-xwayland" }
-liquide-standalone = { path = "crates/liquide-standalone" }
-liquide-desktop-model = { path = "crates/liquide-desktop-model" }
-liquide-accounts = { path = "crates/liquide-accounts" }
-liquide-storage = { path = "crates/liquide-storage" }
-liquide-font-manager = { path = "crates/liquide-font-manager" }
-liquide-message-queue = { path = "crates/liquide-message-queue" }
-liquide-property-tree = { path = "crates/liquide-property-tree" }
-liquide-tile-raster = { path = "crates/liquide-tile-raster" }
-liquide-layout-cache = { path = "crates/liquide-layout-cache" }
-liquide-layers = { path = "crates/liquide-layers" }
-liquide-tiling = { path = "crates/liquide-tiling" }
-liquide-scroll = { path = "crates/liquide-scroll" }
-liquide-popups = { path = "crates/liquide-popups" }
-liquide-window-tree = { path = "crates/liquide-window-tree" }
-liquide-overview = { path = "crates/liquide-overview" }
-liquide-compositor-anim = { path = "crates/liquide-compositor-anim" }
-liquide-shortcut-manager = { path = "crates/liquide-shortcut-manager" }
-liquide-telemetry-viewer = { path = "crates/liquide-telemetry-viewer" }
-liquide-xdg = { path = "crates/liquide-xdg" }
-liquide-visual-test = { path = "crates/liquide-visual-test" }
-liquide-http = { path = "crates/liquide-http" }
-liquide-map = { path = "crates/liquide-map" }
-liquide-video = { path = "crates/liquide-video" }
+liquide-common = { version = "0.1.0", path = "crates/liquide-common" }
+liquide-protocol = { version = "0.1.0", path = "crates/liquide-protocol" }
+liquide-transport = { version = "0.1.0", path = "crates/liquide-transport" }
+liquide-crypto = { version = "0.1.0", path = "crates/liquide-crypto" }
+liquide-auth = { version = "0.1.0", path = "crates/liquide-auth" }
+liquide-authorization = { version = "0.1.0", path = "crates/liquide-authorization" }
+liquide-authz-runtime = { version = "0.1.0", path = "crates/liquide-authz-runtime" }
+liquide-policy = { version = "0.1.0", path = "crates/liquide-policy" }
+liquide-compositor = { version = "0.1.0", path = "crates/liquide-compositor" }
+liquide-renderer-cpu = { version = "0.1.0", path = "crates/liquide-renderer-cpu" }
+liquide-renderer-gpu = { version = "0.1.0", path = "crates/liquide-renderer-gpu" }
+liquide-renderer-css = { version = "0.1.0", path = "crates/liquide-renderer-css" }
+liquide-theme-css = { version = "0.1.0", path = "crates/liquide-theme-css" }
+liquide-encoder = { version = "0.1.0", path = "crates/liquide-encoder" }
+liquide-encoder-hw = { version = "0.1.0", path = "crates/liquide-encoder-hw" }
+liquide-fonts = { version = "0.1.0", path = "crates/liquide-fonts" }
+liquide-context-menu = { version = "0.1.0", path = "crates/liquide-context-menu" }
+liquide-dock = { version = "0.1.0", path = "crates/liquide-dock" }
+liquide-shell = { version = "0.1.0", path = "crates/liquide-shell" }
+liquide-shell-services = { version = "0.1.0", path = "crates/liquide-shell-services" }
+liquide-plugin-host = { version = "0.1.0", path = "crates/liquide-plugin-host" }
+liquide-plugin-abi = { version = "0.1.0", path = "crates/liquide-plugin-abi" }
+liquide-wasm-host = { version = "0.1.0", path = "crates/liquide-wasm-host" }
+liquide-script-host = { version = "0.1.0", path = "crates/liquide-script-host" }
+liquide-session = { version = "0.1.0", path = "crates/liquide-session" }
+liquide-supervisor = { version = "0.1.0", path = "crates/liquide-supervisor" }
+liquide-client = { version = "0.1.0", path = "crates/liquide-client" }
+liquide-client-renderer = { version = "0.1.0", path = "crates/liquide-client-renderer" }
+liquide-mobile-core = { version = "0.1.0", path = "crates/liquide-mobile-core" }
+liquide-recording = { version = "0.1.0", path = "crates/liquide-recording" }
+liquide-assistance = { version = "0.1.0", path = "crates/liquide-assistance" }
+liquide-audio = { version = "0.1.0", path = "crates/liquide-audio" }
+liquide-clipboard = { version = "0.1.0", path = "crates/liquide-clipboard" }
+liquide-usb = { version = "0.1.0", path = "crates/liquide-usb" }
+liquide-input = { version = "0.1.0", path = "crates/liquide-input" }
+liquide-libinput = { version = "0.1.0", path = "crates/liquide-libinput" }
+liquide-interop = { version = "0.1.0", path = "crates/liquide-interop" }
+liquide-platform = { version = "0.1.0", path = "crates/liquide-platform" }
+liquide-a11y = { version = "0.1.0", path = "crates/liquide-a11y" }
+liquide-a11y-bridge = { version = "0.1.0", path = "crates/liquide-a11y-bridge" }
+liquide-ui = { version = "0.1.0", path = "crates/liquide-ui" }
+liquide-gateway = { version = "0.1.0", path = "crates/liquide-gateway" }
+liquide-manager = { version = "0.1.0", path = "crates/liquide-manager" }
+liquide-manager-frontend = { version = "0.1.0", path = "crates/liquide-manager-frontend" }
+liquide-ctl = { version = "0.1.0", path = "crates/liquide-ctl" }
+liquide-bench = { version = "0.1.0", path = "crates/liquide-bench" }
+liquide-conformance = { version = "0.1.0", path = "crates/liquide-conformance" }
+liquide-render-coordinator = { version = "0.1.0", path = "crates/liquide-render-coordinator" }
+liquide-cursor-vector = { version = "0.1.0", path = "crates/liquide-cursor-vector" }
+liquide-text-engine = { version = "0.1.0", path = "crates/liquide-text-engine" }
+liquide-ime = { version = "0.1.0", path = "crates/liquide-ime" }
+liquide-dnd = { version = "0.1.0", path = "crates/liquide-dnd" }
+liquide-bridge-gtk = { version = "0.1.0", path = "crates/liquide-bridge-gtk" }
+liquide-bridge-qt = { version = "0.1.0", path = "crates/liquide-bridge-qt" }
+liquide-render-thread = { version = "0.1.0", path = "crates/liquide-render-thread" }
+liquide-font-rasterizer = { version = "0.1.0", path = "crates/liquide-font-rasterizer" }
+liquide-platform-win32 = { version = "0.1.0", path = "crates/liquide-platform-win32" }
+liquide-animation = { version = "0.1.0", path = "crates/liquide-animation" }
+liquide-renderer-wgpu = { version = "0.1.0", path = "crates/liquide-renderer-wgpu" }
+liquide-dom = { version = "0.1.0", path = "crates/liquide-dom" }
+liquide-style-engine = { version = "0.1.0", path = "crates/liquide-style-engine" }
+liquide-layout = { version = "0.1.0", path = "crates/liquide-layout" }
+liquide-paint = { version = "0.1.0", path = "crates/liquide-paint" }
+liquide-hit-test = { version = "0.1.0", path = "crates/liquide-hit-test" }
+liquide-region = { version = "0.1.0", path = "crates/liquide-region" }
+liquide-components = { version = "0.1.0", path = "crates/liquide-components" }
+liquide-widgets = { version = "0.1.0", path = "crates/liquide-widgets" }
+liquide-icons = { version = "0.1.0", path = "crates/liquide-icons" }
+liquide-devtools = { version = "0.1.0", path = "crates/liquide-devtools" }
+liquide-simd = { version = "0.1.0", path = "crates/liquide-simd" }
+liquide-display = { version = "0.1.0", path = "crates/liquide-display" }
+liquide-drm = { version = "0.1.0", path = "crates/liquide-drm" }
+liquide-gbm = { version = "0.1.0", path = "crates/liquide-gbm" }
+liquide-wayland = { version = "0.1.0", path = "crates/liquide-wayland" }
+liquide-wayland-server = { version = "0.1.0", path = "crates/liquide-wayland-server" }
+liquide-logind = { version = "0.1.0", path = "crates/liquide-logind" }
+liquide-xwayland = { version = "0.1.0", path = "crates/liquide-xwayland" }
+liquide-standalone = { version = "0.1.0", path = "crates/liquide-standalone" }
+liquide-desktop-model = { version = "0.1.0", path = "crates/liquide-desktop-model" }
+liquide-accounts = { version = "0.1.0", path = "crates/liquide-accounts" }
+liquide-storage = { version = "0.1.0", path = "crates/liquide-storage" }
+liquide-font-manager = { version = "0.1.0", path = "crates/liquide-font-manager" }
+liquide-message-queue = { version = "0.1.0", path = "crates/liquide-message-queue" }
+liquide-property-tree = { version = "0.1.0", path = "crates/liquide-property-tree" }
+liquide-tile-raster = { version = "0.1.0", path = "crates/liquide-tile-raster" }
+liquide-layout-cache = { version = "0.1.0", path = "crates/liquide-layout-cache" }
+liquide-layers = { version = "0.1.0", path = "crates/liquide-layers" }
+liquide-tiling = { version = "0.1.0", path = "crates/liquide-tiling" }
+liquide-scroll = { version = "0.1.0", path = "crates/liquide-scroll" }
+liquide-popups = { version = "0.1.0", path = "crates/liquide-popups" }
+liquide-window-tree = { version = "0.1.0", path = "crates/liquide-window-tree" }
+liquide-overview = { version = "0.1.0", path = "crates/liquide-overview" }
+liquide-compositor-anim = { version = "0.1.0", path = "crates/liquide-compositor-anim" }
+liquide-shortcut-manager = { version = "0.1.0", path = "crates/liquide-shortcut-manager" }
+liquide-telemetry-viewer = { version = "0.1.0", path = "crates/liquide-telemetry-viewer" }
+liquide-xdg = { version = "0.1.0", path = "crates/liquide-xdg" }
+liquide-visual-test = { version = "0.1.0", path = "crates/liquide-visual-test" }
+liquide-http = { version = "0.1.0", path = "crates/liquide-http" }
+liquide-map = { version = "0.1.0", path = "crates/liquide-map" }
+liquide-video = { version = "0.1.0", path = "crates/liquide-video" }
 
 [dev-dependencies]
 bytes.workspace = true
