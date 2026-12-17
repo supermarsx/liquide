@@ -132,6 +132,192 @@ pub struct ShadowMask {
     pub height: u32,
 }
 
+// For a rounded rectangle the center columns have identical coverage for
+// every row, and vice versa. Keep the edges and enough identical samples for
+// the whole blur kernel; expand the repeated output only after convolution.
+#[derive(Clone, Copy)]
+struct ShadowAxis {
+    representative: u32,
+    omitted: u32,
+}
+
+impl ShadowAxis {
+    fn new(origin: u32, length: u32, start: f32, end: f32, margin: f32, blur: u32) -> Self {
+        let lo = ((start + margin).ceil() as u32)
+            .saturating_sub(origin)
+            .min(length);
+        let hi = ((end - margin).floor() as u32)
+            .saturating_sub(origin)
+            .min(length);
+        let first = lo.saturating_add(blur);
+        let last = hi.saturating_sub(blur);
+        let omitted = last.saturating_sub(first).saturating_sub(1);
+        Self {
+            representative: if omitted == 0 { length } else { first },
+            omitted,
+        }
+    }
+
+    fn source(self, compact: u32) -> u32 {
+        if compact > self.representative {
+            compact + self.omitted
+        } else {
+            compact
+        }
+    }
+
+    fn compact(self, full: u32) -> u32 {
+        if full <= self.representative {
+            full
+        } else {
+            full.saturating_sub(self.omitted).max(self.representative)
+        }
+    }
+}
+
+fn shadow_texel(x: f32, y: f32, surface: &Rect, radius: f32, color: Color) -> [u8; 4] {
+    let coverage = sdf_rounded_rect_coverage(x, y, surface, radius);
+    let alpha = (color.a as f32 * coverage).round().clamp(0.0, 255.0) as u8;
+    [
+        ((color.b as u16 * alpha as u16 + 127) / 255) as u8,
+        ((color.g as u16 * alpha as u16 + 127) / 255) as u8,
+        ((color.r as u16 * alpha as u16 + 127) / 255) as u8,
+        alpha,
+    ]
+}
+
+#[derive(Clone, Copy)]
+struct MaskRaster {
+    x0: u32,
+    y0: u32,
+    width: u32,
+    height: u32,
+}
+
+fn compact_shadow_pixels(
+    raster: MaskRaster,
+    surface: &Rect,
+    corner: f32,
+    blur: u32,
+    color: Color,
+) -> Option<Vec<u8>> {
+    let MaskRaster {
+        x0,
+        y0,
+        width,
+        height,
+    } = raster;
+    let area = u64::from(width) * u64::from(height);
+    if area < 65_536
+        || !(1..=64).contains(&blur)
+        || surface.width <= 0.0
+        || surface.height <= 0.0
+        || ![
+            surface.x,
+            surface.y,
+            surface.right(),
+            surface.bottom(),
+            corner,
+        ]
+        .iter()
+        .all(|v| v.is_finite() && v.abs() <= 32_768.0)
+    {
+        return None;
+    }
+    // Two pixels of extra margin make the selected run strictly interior:
+    // qx <= -1 there. When qy >= -0.5 the rounded rectangle SDF no longer
+    // depends on qx; when qy is smaller, coverage is already saturated.
+    // Sample retained pixels at their original coordinates, including when
+    // the rectangle or corner radius is fractional.
+    let margin = corner + 2.0;
+    let x = ShadowAxis::new(x0, width, surface.x, surface.right(), margin, blur);
+    let y = ShadowAxis::new(y0, height, surface.y, surface.bottom(), margin, blur);
+    let cw = width - x.omitted;
+    let ch = height - y.omitted;
+    // Keep the original SIMD path when compacting would save little work.
+    if u64::from(cw) * u64::from(ch) > area / 2 {
+        return None;
+    }
+
+    let mut compact = Vec::with_capacity((cw * ch * 4) as usize);
+    for row in 0..ch {
+        let py = (y0 + y.source(row)) as f32 + 0.5;
+        for col in 0..cw {
+            let px = (x0 + x.source(col)) as f32 + 0.5;
+            compact.extend_from_slice(&shadow_texel(px, py, surface, corner, color));
+        }
+    }
+    // Same exact two-pass kernel and rounding as the full raster. Removing
+    // only redundant samples from the interior preserves every tap sequence.
+    blur::blur_buffer(&mut compact, cw, ch, blur);
+
+    let stride = cw as usize * 4;
+    let row_len = width as usize * 4;
+    let mut expanded = Vec::with_capacity((area * 4) as usize);
+    let mut previous = None;
+    for row in 0..height {
+        let source_row = y.compact(row);
+        if previous == Some(source_row) {
+            let tail = expanded.len();
+            expanded.extend_from_within(tail - row_len..tail);
+        } else {
+            let off = source_row as usize * stride;
+            let source = &compact[off..off + stride];
+            if x.omitted == 0 {
+                expanded.extend_from_slice(source);
+            } else {
+                let split = (x.representative as usize + 1) * 4;
+                expanded.extend_from_slice(&source[..split]);
+                let pixel = &source[split - 4..split];
+                for _ in 0..x.omitted {
+                    expanded.extend_from_slice(pixel);
+                }
+                expanded.extend_from_slice(&source[split..]);
+            }
+        }
+        previous = Some(source_row);
+    }
+    Some(expanded)
+}
+
+fn full_shadow_pixels(
+    raster: MaskRaster,
+    expanded_surface: &Rect,
+    r: f32,
+    blur_radius: u32,
+    shadow_color: Color,
+) -> Vec<u8> {
+    let MaskRaster {
+        x0,
+        y0,
+        width: w,
+        height: h,
+    } = raster;
+    let mut mask = vec![0u8; (w * h * 4) as usize];
+
+    for my in 0..h {
+        let fy = (y0 + my) as f32 + 0.5;
+        for mx in 0..w {
+            let fx = (x0 + mx) as f32 + 0.5;
+            let coverage = sdf_rounded_rect_coverage(fx, fy, expanded_surface, r);
+            if coverage > 0.0 {
+                let alpha = (shadow_color.a as f32 * coverage).round().clamp(0.0, 255.0) as u8;
+                let off = ((my * w + mx) * 4) as usize;
+                mask[off] = ((shadow_color.b as u16 * alpha as u16 + 127) / 255) as u8;
+                mask[off + 1] = ((shadow_color.g as u16 * alpha as u16 + 127) / 255) as u8;
+                mask[off + 2] = ((shadow_color.r as u16 * alpha as u16 + 127) / 255) as u8;
+                mask[off + 3] = alpha;
+            }
+        }
+    }
+
+    if blur_radius > 0 {
+        blur::blur_buffer(&mut mask, w, h, blur_radius);
+    }
+
+    mask
+}
+
 impl BoxShadow {
     /// Generate a shadow mask without compositing into the framebuffer.
     ///
@@ -212,27 +398,19 @@ impl BoxShadow {
             .min(expanded_surface.height / 2.0)
             .max(0.0);
 
-        let mut mask = vec![0u8; (w * h * 4) as usize];
-
-        for my in 0..h {
-            let fy = (y0 + my) as f32 + 0.5;
-            for mx in 0..w {
-                let fx = (x0 + mx) as f32 + 0.5;
-                let coverage = sdf_rounded_rect_coverage(fx, fy, &expanded_surface, r);
-                if coverage > 0.0 {
-                    let alpha = (shadow_color.a as f32 * coverage).round().clamp(0.0, 255.0) as u8;
-                    let off = ((my * w + mx) * 4) as usize;
-                    mask[off] = ((shadow_color.b as u16 * alpha as u16 + 127) / 255) as u8;
-                    mask[off + 1] = ((shadow_color.g as u16 * alpha as u16 + 127) / 255) as u8;
-                    mask[off + 2] = ((shadow_color.r as u16 * alpha as u16 + 127) / 255) as u8;
-                    mask[off + 3] = alpha;
-                }
-            }
-        }
-
-        if blur_radius > 0 {
-            blur::blur_buffer(&mut mask, w, h, blur_radius);
-        }
+        let raster = MaskRaster {
+            x0,
+            y0,
+            width: w,
+            height: h,
+        };
+        let mask = if let Some(compact) =
+            compact_shadow_pixels(raster, &expanded_surface, r, blur_radius, shadow_color)
+        {
+            compact
+        } else {
+            full_shadow_pixels(raster, &expanded_surface, r, blur_radius, shadow_color)
+        };
 
         Some(ShadowMask {
             pixels: mask,
@@ -569,6 +747,104 @@ fn sdf_rounded_rect(fx: f32, fy: f32, rect: &Rect, radius: f32) -> f32 {
 mod shadow_composite_tests {
     use super::*;
     use liquide_compositor::pixel::PixelFormat;
+
+    #[test]
+    fn compact_large_shadows_match_full_pixels() {
+        let colors = [Color::new(0, 0, 0, 120), Color::new(9, 47, 239, 177)];
+        let cases = [
+            (
+                100,
+                90,
+                753,
+                457,
+                Rect::new(111.0, 105.0, 704.0, 410.0),
+                12.0,
+                1,
+            ),
+            (
+                430,
+                92,
+                443,
+                477,
+                Rect::new(111.0, 105.0, 704.0, 410.0),
+                12.0,
+                12,
+            ),
+            (
+                91,
+                220,
+                745,
+                95,
+                Rect::new(111.0, 105.0, 704.0, 410.0),
+                3.0,
+                4,
+            ),
+            (
+                190,
+                25,
+                161,
+                605,
+                Rect::new(110.0, 125.0, 900.0, 416.0),
+                32.0,
+                8,
+            ),
+            (
+                0,
+                0,
+                511,
+                409,
+                Rect::new(-95.0, -117.0, 640.0, 400.0),
+                6.0,
+                2,
+            ),
+            (
+                350,
+                60,
+                1273,
+                1696,
+                Rect::new(192.25, 115.125, 1460.75, 1410.25),
+                12.0,
+                1,
+            ),
+            (
+                8,
+                24,
+                540,
+                461,
+                Rect::new(-40.75, 95.625, 490.875, 395.25),
+                12.625,
+                7,
+            ),
+            (
+                21840,
+                24023,
+                589,
+                493,
+                Rect::new(21900.001, 24001.125, 503.375, 482.875),
+                11.5,
+                10,
+            ),
+        ];
+        for (x, y, w, h, surface, corner, blur) in cases {
+            for color in colors {
+                let raster = MaskRaster {
+                    x0: x,
+                    y0: y,
+                    width: w,
+                    height: h,
+                };
+                let full = full_shadow_pixels(raster, &surface, corner, blur, color);
+                let compact = compact_shadow_pixels(raster, &surface, corner, blur, color)
+                    .expect("fixture should take the compact path");
+                let mismatch = full.iter().zip(&compact).position(|(a, b)| a != b);
+                assert_eq!(compact.len(), full.len());
+                assert!(
+                    mismatch.is_none(),
+                    "shadow {w}x{h} at {x},{y}, r={corner} blur={blur} first mismatch {mismatch:?}"
+                );
+            }
+        }
+    }
 
     /// Reference scalar composite — a verbatim copy of the HISTORIC per-pixel
     /// `composite_shadow_mask` (Color + `blend_src_over` + per-pixel
