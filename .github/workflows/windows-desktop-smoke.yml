@@ -41,6 +41,8 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
       - name: Present CPU pixels to a real Win32 window without DXGI
         run: cargo +1.100.1 test --locked -p liquide-platform --lib software_present_uses_gdi_without_a_dxgi_swap_chain
+      - name: Verify the GDI resize bypasses stale damage and cadence
+        run: cargo +1.100.1 test --locked -p liquide-platform --lib coalescer_
       - name: Exercise read-only local Files navigation through its widget actions
         run: cargo +1.100.1 test --locked -p liquide-apps-files --lib local_widget_loads_and_refreshes_directories_without_escaping_profile
       - name: Verify the Terminal app view polls its backend

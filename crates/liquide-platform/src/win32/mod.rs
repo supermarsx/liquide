@@ -351,6 +351,15 @@ impl RemotePresentCoalescer {
         }
     }
 
+    /// A differently sized surface cannot reuse the previous surface's damage
+    /// history. Present it whole, then start a new cadence from that flip.
+    fn on_surface_reallocated(&mut self, now_ms: u64) -> CoalesceDecision {
+        self.pending.clear();
+        self.pending_full = false;
+        self.last_flip_ms = Some(now_ms);
+        CoalesceDecision::PresentNow(None)
+    }
+
     /// Decide what to do with a present arriving at monotonic time `now_ms`.
     ///
     /// Returns `PresentNow(damage)` when a flip should happen now (carrying the
@@ -2571,12 +2580,13 @@ impl Win32Platform {
                 )
             });
 
-            // A realloc invalidates any prior on-screen content → force a full
-            // flip now (feed `None` so accumulated partial damage is subsumed).
+            // A realloc changes the coordinate space; the rebuilt DIB requires
+            // a full flip now, even inside the normal coalescing interval.
+            let now_ms = monotonic_ms();
             let blit_decision = if needs_realloc {
-                coalescer.on_present(None, monotonic_ms())
+                coalescer.on_surface_reallocated(now_ms)
             } else {
-                coalescer.on_present(damage, monotonic_ms())
+                coalescer.on_present(damage, now_ms)
             };
 
             let mut blit_ok = true;
@@ -3109,6 +3119,31 @@ mod tests {
             r1,
             vec![pr(4, 4, 4, 4)],
             "local path must not coalesce / add latency"
+        );
+    }
+
+    #[test]
+    fn coalescer_resize_forces_new_surface_to_flip_and_restarts_cadence() {
+        let mut c = RemotePresentCoalescer::new(true, 60);
+        let _ = c.on_present(None, 0);
+        let old_damage = pr(64, 64, 8, 8);
+        assert!(matches!(
+            c.on_present(Some(&[old_damage]), 2),
+            CoalesceDecision::Defer
+        ));
+        assert!(matches!(
+            c.on_surface_reallocated(4),
+            CoalesceDecision::PresentNow(None)
+        ));
+
+        let new_damage = pr(0, 0, 4, 4);
+        assert!(matches!(
+            c.on_present(Some(&[new_damage]), 16),
+            CoalesceDecision::Defer
+        ));
+        assert_eq!(
+            present_now_rects(c.on_present(Some(&[]), 20)),
+            Some(vec![new_damage])
         );
     }
 
