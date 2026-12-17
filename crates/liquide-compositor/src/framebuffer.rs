@@ -751,6 +751,9 @@ pub struct FrameMemoryPool {
     buffers: std::collections::HashMap<(u32, u32, PixelFormat), Vec<Vec<u8>>>,
     /// Soft cap on buffers retained per bucket.
     max_per_bucket: usize,
+    /// Global cap and currently retained allocation capacity, in bytes.
+    max_retained_bytes: usize,
+    retained_bytes: usize,
     /// Statistics: total allocations performed.
     allocations: u64,
     /// Statistics: total reuses satisfied from the pool.
@@ -758,23 +761,27 @@ pub struct FrameMemoryPool {
 }
 
 impl FrameMemoryPool {
+    /// Keep a recycled 4K BGRA frame, without retaining every past window size.
+    const DEFAULT_MAX_RETAINED_BYTES: usize = 32 * 1024 * 1024;
+
     /// Create a new pool with a default retention cap of 4 buffers per bucket.
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            buffers: std::collections::HashMap::new(),
-            max_per_bucket: 4,
-            allocations: 0,
-            reuses: 0,
-        }
+        Self::with_capacity(4)
     }
 
     /// Create a pool with an explicit retention cap.
     #[must_use]
     pub fn with_capacity(max_per_bucket: usize) -> Self {
+        Self::with_limits(max_per_bucket, Self::DEFAULT_MAX_RETAINED_BYTES)
+    }
+
+    fn with_limits(max_per_bucket: usize, max_retained_bytes: usize) -> Self {
         Self {
             buffers: std::collections::HashMap::new(),
             max_per_bucket,
+            max_retained_bytes,
+            retained_bytes: 0,
             allocations: 0,
             reuses: 0,
         }
@@ -789,17 +796,22 @@ impl FrameMemoryPool {
     pub fn acquire(&mut self, width: u32, height: u32, format: PixelFormat) -> FrameBuffer {
         let key = (width, height, format);
         let stride = width * format.bytes_per_pixel();
-        if let Some(bucket) = self.buffers.get_mut(&key) {
-            if let Some(mem) = bucket.pop() {
-                self.reuses += 1;
-                return FrameBuffer {
-                    memory: FrameMemory::Cpu(mem),
-                    width,
-                    height,
-                    stride,
-                    format,
-                };
+        if let Some((mem, bucket_empty)) = self.buffers.get_mut(&key).and_then(|bucket| {
+            let mem = bucket.pop()?;
+            Some((mem, bucket.is_empty()))
+        }) {
+            if bucket_empty {
+                self.buffers.remove(&key);
             }
+            self.retained_bytes -= mem.capacity();
+            self.reuses += 1;
+            return FrameBuffer {
+                memory: FrameMemory::Cpu(mem),
+                width,
+                height,
+                stride,
+                format,
+            };
         }
         self.allocations += 1;
         FrameBuffer::with_stride(width, height, stride, format)
@@ -807,19 +819,37 @@ impl FrameMemoryPool {
 
     /// Return a framebuffer to the pool for recycling.
     ///
-    /// GPU-backed framebuffers are dropped (the GPU handle cannot be
-    /// reclaimed here).  CPU-backed buffers are retained up to
-    /// `max_per_bucket` per `(width, height, format)` key.
+    /// GPU-backed or padded buffers are dropped. Tightly packed CPU buffers
+    /// are retained up to the per-size limit and the global byte cap.
     pub fn release(&mut self, fb: FrameBuffer) {
-        let key = (fb.width, fb.height, fb.format);
-        let FrameBuffer { memory, .. } = fb;
-        if let FrameMemory::Cpu(mem) = memory {
-            let bucket = self.buffers.entry(key).or_default();
-            if bucket.len() < self.max_per_bucket {
-                bucket.push(mem);
-            }
-            // else drop — bucket is full.
+        self.recycle(fb);
+    }
+
+    pub(crate) fn recycle(&mut self, fb: FrameBuffer) -> bool {
+        if self.max_per_bucket == 0
+            || fb.width.checked_mul(fb.format.bytes_per_pixel()) != Some(fb.stride)
+        {
+            return false;
         }
+        let key = (fb.width, fb.height, fb.format);
+        let FrameMemory::Cpu(mem) = fb.memory else {
+            return false;
+        };
+        let Some(new_bytes) = self.retained_bytes.checked_add(mem.capacity()) else {
+            return false;
+        };
+        if mem.is_empty()
+            || new_bytes > self.max_retained_bytes
+            || self
+                .buffers
+                .get(&key)
+                .is_some_and(|bucket| bucket.len() >= self.max_per_bucket)
+        {
+            return false;
+        }
+        self.buffers.entry(key).or_default().push(mem);
+        self.retained_bytes = new_bytes;
+        true
     }
 
     /// Total allocations performed by the pool.
@@ -837,6 +867,7 @@ impl FrameMemoryPool {
     /// Drop all retained buffers.
     pub fn clear(&mut self) {
         self.buffers.clear();
+        self.retained_bytes = 0;
     }
 }
 
@@ -853,6 +884,38 @@ impl std::fmt::Debug for FrameMemoryPool {
 #[cfg(test)]
 mod pool_tests {
     use super::*;
+
+    #[test]
+    fn framebuffer_pool_limits_total_capacity_across_sizes() {
+        let mut pool = FrameMemoryPool::with_limits(4, 176);
+        let small = FrameBuffer::new(4, 4, PixelFormat::Bgra8);
+        let other = FrameBuffer::new(5, 5, PixelFormat::Bgra8);
+        let large = FrameBuffer::new(6, 6, PixelFormat::Bgra8);
+        assert!(pool.recycle(small));
+        assert!(pool.recycle(other));
+        assert!(!pool.recycle(large));
+        assert_eq!(pool.retained_bytes, 164);
+        assert_eq!(pool.buffers.len(), 2);
+
+        let _reuse = pool.acquire(4, 4, PixelFormat::Bgra8);
+        assert_eq!(pool.reuses(), 1);
+        assert_eq!(pool.retained_bytes, 100);
+        assert_eq!(pool.buffers.len(), 1);
+        pool.clear();
+        assert_eq!(pool.retained_bytes, 0);
+        assert!(pool.buffers.is_empty());
+    }
+
+    #[test]
+    fn framebuffer_pool_does_not_relabel_padded_rows_as_tight() {
+        let mut pool = FrameMemoryPool::new();
+        let padded = FrameBuffer::with_stride(4, 4, 32, PixelFormat::Bgra8);
+        assert!(!pool.recycle(padded));
+        let tight = pool.acquire(4, 4, PixelFormat::Bgra8);
+        assert_eq!(tight.stride, 16);
+        assert_eq!(pool.reuses(), 0);
+        assert_eq!(tight.pixels().len(), 64);
+    }
 
     #[test]
     fn framebuffer_content_hash_tracks_pixel_changes() {

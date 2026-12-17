@@ -2216,6 +2216,39 @@ fn cursor_flat_node(cursor_x: f32, cursor_y: f32, cursor_shape: CursorShape) -> 
 // impl DesktopCompositor — rendering
 // ---------------------------------------------------------------------------
 
+/// Deliver through the channel before waking its consumer.
+struct RenderReplySender {
+    tx: mpsc::Sender<RenderReply>,
+    wake: Option<liquide_platform::EventLoopWake>,
+}
+
+impl RenderReplySender {
+    fn send(&self, reply: RenderReply) -> Result<(), mpsc::SendError<RenderReply>> {
+        self.tx.send(reply)?;
+        if let Some(wake) = &self.wake {
+            wake();
+        }
+        Ok(())
+    }
+}
+
+trait RenderReplySink {
+    fn deliver(&self, reply: RenderReply);
+}
+
+impl RenderReplySink for RenderReplySender {
+    fn deliver(&self, reply: RenderReply) {
+        let _ = self.send(reply);
+    }
+}
+
+#[cfg(test)]
+impl RenderReplySink for mpsc::Sender<RenderReply> {
+    fn deliver(&self, reply: RenderReply) {
+        let _ = self.send(reply);
+    }
+}
+
 impl DesktopCompositor {
     pub(super) fn refresh_present_pacing(
         &mut self,
@@ -3527,6 +3560,11 @@ impl DesktopCompositor {
         let (job_tx, job_rx) = mpsc::channel::<RenderMsg>();
         let (frame_tx, frame_rx) = mpsc::channel::<RenderReply>();
         let debug_perf = self.debug_perf;
+        let wake_on_exit = self.render_reply_wake.clone();
+        let frame_tx = RenderReplySender {
+            tx: frame_tx,
+            wake: self.render_reply_wake.clone(),
+        };
 
         let handle = match thread::Builder::new()
             .name("render-worker".into())
@@ -3551,6 +3589,10 @@ impl DesktopCompositor {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     Self::render_thread_fn(renderer, compositor, job_rx, frame_tx, debug_perf);
                 }));
+                // The reply sender is gone; wake the loop to observe disconnection.
+                if let Some(wake) = wake_on_exit {
+                    wake();
+                }
                 if result.is_err() {
                     // The panic message/location was already logged by the
                     // process panic hook; record the worker-exit cause here so
@@ -3589,7 +3631,7 @@ impl DesktopCompositor {
         mut renderer: Box<dyn Renderer>,
         mut compositor: Compositor,
         rx: mpsc::Receiver<RenderMsg>,
-        tx: mpsc::Sender<RenderReply>,
+        tx: RenderReplySender,
         debug_perf: bool,
     ) {
         // Count of full jobs handled, used only to throttle the periodic
@@ -3917,7 +3959,7 @@ impl DesktopCompositor {
         retained_flat: &mut Vec<FlatNode>,
         prev_blit_window: &mut Option<(u64, Rect)>,
         surface_cache: &mut SurfaceCache,
-        tx: &mpsc::Sender<RenderReply>,
+        tx: &impl RenderReplySink,
     ) {
         let t_total = Instant::now();
 
@@ -4491,7 +4533,33 @@ impl DesktopCompositor {
             content_hash,
             pending_glyphs,
         };
-        let _ = tx.send(RenderReply::Frame(result));
+        tx.deliver(RenderReply::Frame(result));
+    }
+}
+
+#[cfg(test)]
+mod render_reply_wake_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn renderer_wakes_only_after_reply_is_readable() {
+        let (tx, rx) = mpsc::channel();
+        let rx = Arc::new(Mutex::new(Some(rx)));
+        let called_rx = Arc::clone(&rx);
+        let sender = RenderReplySender {
+            tx,
+            wake: Some(Arc::new(move || {
+                let mut rx = called_rx.lock().unwrap();
+                let result = rx.as_ref().unwrap().try_recv();
+                assert!(matches!(result, Ok(RenderReply::CursorCacheMiss(Some(5)))));
+                // Drop the receiver. A failed next send must not wake again.
+                *rx = None;
+            })),
+        };
+        assert!(sender.send(RenderReply::CursorCacheMiss(Some(5))).is_ok());
+        assert!(rx.lock().unwrap().is_none());
+        assert!(sender.send(RenderReply::CursorCacheMiss(Some(6))).is_err());
     }
 }
 

@@ -140,6 +140,7 @@ pub struct DesktopCompositor {
     render_tx: Option<mpsc::Sender<RenderMsg>>,
     /// Channel to receive completed frames from the render thread.
     frame_rx: Option<mpsc::Receiver<RenderReply>>,
+    render_reply_wake: Option<liquide_platform::EventLoopWake>,
     /// Handle to the background render thread.
     render_thread: Option<thread::JoinHandle<()>>,
     /// Whether a render job is currently in flight (avoid double-submit).
@@ -290,6 +291,7 @@ impl DesktopCompositor {
             debug_perf: false,
             render_tx: None,
             frame_rx: None,
+            render_reply_wake: None,
             render_thread: None,
             render_in_flight: false,
             render_sequence: 0,

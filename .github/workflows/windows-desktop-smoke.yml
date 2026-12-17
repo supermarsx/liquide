@@ -41,6 +41,11 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
       - name: Present CPU pixels to a real Win32 window without DXGI
         run: cargo +1.100.1 test --locked -p liquide-platform --lib software_present_uses_gdi_without_a_dxgi_swap_chain
+      - name: Verify native event wait wakes on a render reply
+        run: |
+          cargo +1.100.1 test --locked -p liquide-platform --lib background_wake_is_consumed_by_the_native_timed_wait
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.100.1 test --locked -p liquide-session --lib renderer_wakes_only_after_reply_is_readable
       - name: Exercise read-only local Files navigation through its widget actions
         run: cargo +1.100.1 test --locked -p liquide-apps-files --lib local_widget_loads_and_refreshes_directories_without_escaping_profile
       - name: Verify the Terminal app view polls its backend
@@ -57,6 +62,13 @@ jobs:
           cargo +1.100.1 test --locked -p liquide-layout --lib fixed_explicit_width_popup_keeps_auto_height_and_flex_gap
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-shell --lib liquid_glass_launcher_children_fit_the_padded_panel
+      - name: Verify the frame pool cap and cursor pacing together
+        run: |
+          cargo +1.100.1 test --locked -p liquide-compositor --lib framebuffer_pool_
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.100.1 test --locked -p liquide-session --lib cursor_only_motion_uses_remaining_frame_wait_budget
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.100.1 test --locked -p liquide-session --lib render_shutdown_tests
       - name: Verify retained frame buffers under presenter contention
         if: success() || failure()
         run: cargo +1.100.1 test --locked -p liquide-session --lib snapshot_recycler_tests

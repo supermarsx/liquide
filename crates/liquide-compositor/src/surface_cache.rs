@@ -433,8 +433,9 @@ impl SurfaceCache {
                     stride,
                     format,
                 };
-                self.pool.release(fb);
-                self.stats.pooled += 1;
+                if self.pool.recycle(fb) {
+                    self.stats.pooled += 1;
+                }
             }
             Err(_shared) => { /* still referenced elsewhere — drop, no leak */ }
         }
