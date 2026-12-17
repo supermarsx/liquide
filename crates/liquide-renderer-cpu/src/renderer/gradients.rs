@@ -276,7 +276,6 @@ impl SoftwareRenderer {
                 // handful of distinct scalar f32 t values in an entire row.
                 // Reuse only proven equal runs, not approximately equal t.
                 if axis_fast_eligible
-                    && std::env::var_os("LIQUIDE_BENCH_CARDINAL_REFERENCE").is_none()
                     && !*repeating
                     && x1 - x0 >= 64
                     && dx.is_finite()
