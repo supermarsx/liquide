@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-audit-schema]
 
 concurrency:
   group: ci-${{ github.ref }}
