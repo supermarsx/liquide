@@ -1404,6 +1404,10 @@ impl SoftwareRenderer {
         // tested against everything painted ON TOP of it. The occluder rect for
         // a node is its guaranteed fully-painted opaque region (bounds ∩ clip),
         // or `None` if the node is not a safe opaque occluder.
+        let profiling = std::env::var_os("LIQUIDE_BENCH_NODE_PROFILE").is_some();
+        let mut elapsed = [0.0_f64; 12];
+        let mut painted = [0_u32; 12];
+        let loop_start = profiling.then(std::time::Instant::now);
         let occluders = occlusion::occluder_rects(nodes);
 
         // Start each walk with no open clip-path scopes (t149). The begin/apply
@@ -1441,7 +1445,33 @@ impl SoftwareRenderer {
             let distance = self.calculate_distance_from_center(&node.absolute_bounds);
             let lod_level = self.select_lod(node, distance);
 
-            self.render_node_with_lod(node, fb, lod_level);
+            if profiling {
+                let bucket = match node.kind_ref() {
+                    SceneNodeKind::Background { .. } | SceneNodeKind::BackgroundFill { .. } => 0,
+                    SceneNodeKind::Image { .. } | SceneNodeKind::Surface { .. }
+                    | SceneNodeKind::ChildSurface { .. } => 1,
+                    SceneNodeKind::GradientFill { .. } => 2,
+                    SceneNodeKind::BoxShadows { .. } | SceneNodeKind::Shadow { .. } => 3,
+                    SceneNodeKind::Glass(_) | SceneNodeKind::Tint { .. }
+                    | SceneNodeKind::BackdropFilter { .. } | SceneNodeKind::BlurBackdrop
+                    | SceneNodeKind::BlurCache => 4,
+                    SceneNodeKind::Border { .. } | SceneNodeKind::Decoration { .. }
+                    | SceneNodeKind::BorderImage { .. } | SceneNodeKind::Outline { .. } => 5,
+                    SceneNodeKind::Text { .. } | SceneNodeKind::Icon { .. } => 6,
+                    SceneNodeKind::RenderLayer { .. } | SceneNodeKind::FilterGroup { .. }
+                    | SceneNodeKind::Filter { .. } | SceneNodeKind::Mask { .. }
+                    | SceneNodeKind::ClipPath { .. } => 7,
+                    SceneNodeKind::Content | SceneNodeKind::Overlay | SceneNodeKind::ShellLayer => 8,
+                    SceneNodeKind::SvgPath { .. } => 9,
+                    _ => 10,
+                };
+                let start = std::time::Instant::now();
+                self.render_node_with_lod(node, fb, lod_level);
+                elapsed[bucket] += start.elapsed().as_secs_f64() * 1_000.0;
+                painted[bucket] += 1;
+            } else {
+                self.render_node_with_lod(node, fb, lod_level);
+            }
         }
 
         // Composite any still-open isolated render layers (group opacity) once,
@@ -1450,10 +1480,19 @@ impl SoftwareRenderer {
         // same/shallower layer are closed here at walk end.
         // An internal producer must balance the markers. Restore any saved
         // backdrop even if it did not, so an incomplete list cannot erase it.
+        let cleanup_start = profiling.then(std::time::Instant::now);
         while let Some(group) = self.filter_groups.pop() {
             self.finish_filter_group(group, &[], fb);
         }
         self.finish_layers(fb);
+        if let (Some(begin), Some(cleanup)) = (loop_start, cleanup_start) {
+            elapsed[11] = cleanup.elapsed().as_secs_f64() * 1000.0;
+            eprintln!(
+                "BENCH_NODES dims={}x{} skeleton={} total_ms={:.3} buckets_ms={elapsed:.3?} counts={painted:?} clip={:?}",
+                fb.width, fb.height, self.skeleton_window.is_some(),
+                begin.elapsed().as_secs_f64() * 1000.0, self.raster_clip
+            );
+        }
     }
 
     fn classify_damage_tiles(
