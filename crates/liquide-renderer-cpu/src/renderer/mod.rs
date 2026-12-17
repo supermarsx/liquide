@@ -667,14 +667,18 @@ impl SoftwareRenderer {
         unclamped: bool,
         mask: ShadowMask,
     ) {
-        if let Some(slot) = self.box_shadow_cache.iter_mut().find(|c| c.key == key) {
-            slot.shape_key = shape_key;
-            slot.unclamped = unclamped;
-            slot.mask = mask;
+        const BYTE_LIMIT: usize = 32 * 1024 * 1024;
+        let incoming = mask.pixels.capacity();
+        if incoming > BYTE_LIMIT {
             return;
         }
-        if self.box_shadow_cache.len() >= MAX_BOX_SHADOW_CACHE {
-            self.box_shadow_cache.remove(0);
+        self.box_shadow_cache.retain(|entry| entry.key != key);
+        let mut resident: usize = self.box_shadow_cache.iter()
+            .map(|entry| entry.mask.pixels.capacity()).sum();
+        while self.box_shadow_cache.len() >= MAX_BOX_SHADOW_CACHE
+            || resident + incoming > BYTE_LIMIT
+        {
+            resident -= self.box_shadow_cache.remove(0).mask.pixels.capacity();
         }
         self.box_shadow_cache.push(CachedBoxShadow {
             key,
@@ -684,63 +688,13 @@ impl SoftwareRenderer {
         });
     }
 
-    /// t179 position-translate fast path for a MOVING window's drop-shadow.
-    ///
-    /// On an exact-key MISS, look for an UNCLAMPED cache entry with the same
-    /// SHAPE (`shape_key`) — i.e. the identical shadow shape rendered at some
-    /// other position. If the move delta from the cached mask's origin to the
-    /// requested `(dst_x0, dst_y0)` is integral (always true for pixel positions)
-    /// and the requested position is itself unclamped (the mask rect at the new
-    /// spot is fully inside `[0,fb)`), TRANSLATE the cached mask's pixels to the
-    /// new origin and store it under the exact `key` — making subsequent identical
-    /// frames plain exact-key hits. Returns `true` when a translate was performed.
-    ///
-    /// Byte-identical basis (t178): `generate_shadow_mask` samples the SDF at
-    /// `(x0+mx)+0.5` against an `expanded_surface` anchored at `surface_rect - …`;
-    /// the coverage depends only on `(sample - centre)`. An integer move shifts
-    /// BOTH the sample grid and the surface centre by the same amount, so every
-    /// mask pixel is unchanged — only the origin moves. This holds ONLY when no
-    /// edge clamps at EITHER position (same `width`/`height`, no truncated edge),
-    /// hence the `unclamped` guard on both the source entry and the destination.
-    pub(crate) fn box_shadow_cache_translate(
-        &mut self,
-        key: u64,
-        shape_key: u64,
-        dst_unclamped: bool,
-        dst_x0: u32,
-        dst_y0: u32,
-    ) -> bool {
-        // The destination position must itself be unclamped: a clamped new spot
-        // would have a DIFFERENT (truncated) mask rect than the cached shape, so
-        // translating would paint a wrong/stale shape. Regenerate instead.
-        if !dst_unclamped {
-            return false;
-        }
-        // Find a same-shape, unclamped source entry (any position). The shape key
-        // already encodes width/height/radius/spread/blur/colour/offset/fb-dims,
-        // so a match guarantees the cached mask's pixels ARE this shape — only the
-        // origin differs. (The delta is integral by construction: both origins are
-        // `u32` framebuffer pixel coordinates.)
-        let src = self
-            .box_shadow_cache
-            .iter()
-            .find(|c| c.unclamped && c.shape_key == shape_key)
-            .map(|c| (c.mask.width, c.mask.height, c.mask.pixels.clone()));
-        let Some((width, height, pixels)) = src else {
-            return false;
-        };
-        let translated = ShadowMask {
-            pixels,
-            x0: dst_x0,
-            y0: dst_y0,
-            width,
-            height,
-        };
-        self.box_shadow_cache_insert(key, shape_key, dst_unclamped, translated);
-        true
+    /// Borrow an existing complete mask suitable for an integral move.
+    pub(crate) fn box_shadow_cache_shape(&self, shape_key: u64) -> Option<&ShadowMask> {
+        self.box_shadow_cache.iter()
+            .find(|entry| entry.unclamped && entry.shape_key == shape_key)
+            .map(|entry| &entry.mask)
     }
 
-    /// Insert a shadow into the cache, evicting the oldest half when at capacity.
     pub(crate) fn shadow_cache_insert(&mut self, node_id: NodeId, shadow: CachedShadow) {
         if self.shadow_cache.len() >= MAX_SHADOW_CACHE {
             let to_remove: Vec<NodeId> = self
