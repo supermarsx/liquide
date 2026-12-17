@@ -7,9 +7,9 @@ license.workspace = true
 description = "Tile-based incremental rasterization with damage tracking and LRU caching"
 
 [dependencies]
-liquide-paint = { path = "../liquide-paint" }
-liquide-layout = { path = "../liquide-layout" }
-liquide-compositor = { path = "../liquide-compositor" }
-liquide-common = { path = "../liquide-common" }
+liquide-paint = { version = "0.1.0", path = "../liquide-paint" }
+liquide-layout = { version = "0.1.0", path = "../liquide-layout" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
+liquide-common = { version = "0.1.0", path = "../liquide-common" }
 
 [dev-dependencies]

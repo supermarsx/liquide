@@ -23,10 +23,10 @@ thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
-liquide-app-harness = { path = "../liquide-app-harness" }
-liquide-interop = { path = "../liquide-interop" }
-liquide-ui-core = { path = "../liquide-ui-core" }
-liquide-ui-widgets = { path = "../liquide-ui-widgets" }
+liquide-app-harness = { version = "0.1.0", path = "../liquide-app-harness" }
+liquide-interop = { version = "0.1.0", path = "../liquide-interop" }
+liquide-ui-core = { version = "0.1.0", path = "../liquide-ui-core" }
+liquide-ui-widgets = { version = "0.1.0", path = "../liquide-ui-widgets" }
 
 zip = { version = "2", default-features = false, features = ["deflate"] }
 tar = "0.4"

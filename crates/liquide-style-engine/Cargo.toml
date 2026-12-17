@@ -8,8 +8,8 @@ description = "CSS style computation: cascade, specificity, inheritance, selecto
 
 [dependencies]
 liquide-common = { workspace = true }
-liquide-dom = { path = "../liquide-dom" }
-liquide-theme-css = { path = "../liquide-theme-css" }
-liquide-compositor = { path = "../liquide-compositor" }
+liquide-dom = { version = "0.1.0", path = "../liquide-dom" }
+liquide-theme-css = { version = "0.1.0", path = "../liquide-theme-css" }
+liquide-compositor = { version = "0.1.0", path = "../liquide-compositor" }
 serde = { workspace = true }
 tracing = { workspace = true }

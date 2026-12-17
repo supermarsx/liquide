@@ -5,4 +5,4 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-liquide-animation = { path = "../liquide-animation" }
+liquide-animation = { version = "0.1.0", path = "../liquide-animation" }
