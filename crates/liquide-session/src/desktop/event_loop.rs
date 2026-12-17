@@ -10,6 +10,10 @@ use tracing::{debug, info};
 use super::paint_state::TimerAction;
 use super::{DesktopCompositor, RenderMsg};
 
+#[cfg(all(test, target_os = "windows"))]
+#[path = "windows_latency_bench.rs"]
+mod windows_latency_bench;
+
 impl DesktopCompositor {
     /// Flush any in-flight render frame so the final desktop state is presented
     /// before the loop exits on quit (t60-runtime #1).

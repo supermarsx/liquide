@@ -1,7 +1,7 @@
 name: LiquiDE 4K and 8K CPU baseline
 on:
   push:
-    branches: [diagnostics/liquide-8k-cpu-baseline]
+    branches: [diagnostics/liquide-8k-cpu-baseline-native]
 permissions:
   contents: read
 jobs:
