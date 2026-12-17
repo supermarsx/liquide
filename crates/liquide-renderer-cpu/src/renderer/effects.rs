@@ -274,25 +274,23 @@ impl SoftwareRenderer {
                         shadow_color,
                     };
 
-                    // On a partial-damage frame `generate_shadow_mask` confines the
-                    // mask to (shadow rect ∩ scissor + blur margin) — byte-identical
-                    // inside the damage rect but CLIP-SPECIFIC, so it must NOT be
-                    // cached (a later frame with a different clip would wrongly reuse
-                    // it). Compute fresh + composite, exactly the Shadow-node
-                    // discipline. The FULL-frame path (no scissor) caches the mask by
-                    // a signature of all its inputs so a steady chrome drop-shadow
-                    // (statusbar/dock) reuses the once-computed SDF + blur instead of
-                    // regenerating it every full frame (the t173 ~35-50 ms culprit).
+                    let key = box_shadow_mask_key(fb.width, fb.height, &params);
                     if crate::rasterizer::write_scissor().is_some() {
-                        if let Some(mask) =
+                        // Only an exact full-mask hit is reusable here. The
+                        // compositor clips its writes without changing the mask.
+                        // A cold partial mask is clip-specific and never cached.
+                        if let Some(mask) = self.box_shadow_cache_get(key) {
+                            BoxShadow::composite_shadow_mask(fb, mask);
+                        } else if let Some(mask) =
                             BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
                         {
+                            #[cfg(test)]
+                            BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(c.get() + 1));
                             BoxShadow::composite_shadow_mask(fb, &mask);
                         }
                         continue;
                     }
 
-                    let key = box_shadow_mask_key(fb.width, fb.height, &params);
                     if self.box_shadow_cache_get(key).is_some() {
                         // Exact-key HIT: same shape AND same position — reuse as-is
                         // (the steady-chrome / identical-frame path, unchanged). The
@@ -1911,6 +1909,36 @@ mod tests {
                 base_fresh.pixels().to_vec(),
                 "mutator `{name}` did not change the mask — test is vacuous for it"
             );
+        }
+    }
+
+    #[test]
+    fn exact_full_shadow_reuses_mask_across_partial_clips() {
+        let bounds = Rect::new(67.25, 45.75, 120.0, 40.0);
+        let shadow = default_shadow();
+        let (w, h) = (310, 190);
+        let mut warm = SoftwareRenderer::new();
+        render_box_shadows_on(&mut warm, 1, bounds, shadow.clone(), w, h);
+        assert_eq!(warm.box_shadow_cache.len(), 1);
+        for clip in [
+            Rect::new(61.25, 34.75, 50.0, 27.0),
+            Rect::new(161.5, 64.5, 65.0, 39.0),
+        ] {
+            let prev = rasterizer::set_write_scissor(Some(clip));
+            let before = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
+            let actual = render_box_shadows_on(&mut warm, 2, bounds, shadow.clone(), w, h);
+            let after = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
+            let mut cold = SoftwareRenderer::new();
+            let expected = render_box_shadows_on(&mut cold, 3, bounds, shadow.clone(), w, h);
+            rasterizer::set_write_scissor(prev);
+            assert_eq!(after, before, "exact partial hit must not regenerate");
+            assert_eq!(
+                BOX_SHADOW_GENERATE_COUNT.with(|c| c.get()),
+                after + 1,
+                "cold clipped shadow must generate"
+            );
+            assert!(cold.box_shadow_cache.is_empty());
+            assert_eq!(actual.pixels(), expected.pixels());
         }
     }
 
