@@ -2672,6 +2672,49 @@ impl Win32Platform {
 mod tests {
     use super::*;
 
+    // Diagnostic only: a reply arrives just before the Win32 wait call.
+    #[test]
+    #[ignore = "same-host timing diagnostic; not a CI threshold"]
+    fn measure_win32_render_reply_already_queued_at_wait() {
+        use std::time::{Duration, Instant};
+
+        let mut platform = Win32Platform::new_software_present().expect("native Windows platform");
+        let wake = platform.event_loop_wake().expect("allocated wake event");
+        let event = platform.event_wake.take().unwrap();
+        let mut elapsed = [Vec::new(), Vec::new()];
+        for sample in 0..110 {
+            // Alternate order to distribute scheduler jitter across both variants.
+            for variant in [sample % 2, 1 - sample % 2] {
+                platform.event_wake = if variant == 1 { Some(event.clone()) } else { None };
+                while platform.poll_event().is_some() {}
+                wake();
+                let start = Instant::now();
+                let _ = platform.wait_event_timeout(Duration::from_micros(100));
+                let ns = start.elapsed().as_nanos();
+                // Both paths start the next iteration without a retained signal.
+                // SAFETY: this test owns the event, and a zero timeout cannot block.
+                let pending = unsafe { ffi::WaitForSingleObject(event.as_raw_handle(), 0) };
+                assert_eq!(
+                    pending,
+                    if variant == 1 { ffi::WAIT_TIMEOUT } else { 0 },
+                    "unrelated OS message interrupted the benchmark"
+                );
+                if sample >= 10 {
+                    elapsed[variant].push(ns);
+                }
+            }
+        }
+        for (label, values) in ["input_only", "render_event"].into_iter().zip(&mut elapsed) {
+            values.sort_unstable();
+            println!(
+                "win32_render_wait label={label} samples={} p50_ns={} p95_ns={}",
+                values.len(),
+                values[49],
+                values[94]
+            );
+        }
+    }
+
     #[test]
     fn background_wake_is_consumed_by_the_native_timed_wait() {
         let mut platform = Win32Platform::new_software_present().expect("native Windows platform");
