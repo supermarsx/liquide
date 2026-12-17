@@ -4463,8 +4463,12 @@ impl DesktopCompositor {
                 damage.dedup();
             }
         }
+        let bench_full_candidates = damage.is_full();
+        let bench_candidate_count = damage.len();
         let bench_trim_start = Instant::now();
-        let damage = tile_hash_tracker.trim_damage(latest_job.tile_size, framebuf, damage);
+        let changed = tile_hash_tracker.changed_tiles(latest_job.tile_size, framebuf, &damage);
+        let bench_crc_end = Instant::now();
+        let damage = trim_damage_to_changed_tiles(damage, &changed);
         let bench_trim_end = Instant::now();
 
         // Restore rendering quality.
@@ -4497,6 +4501,19 @@ impl DesktopCompositor {
         let pixels = snapshot_recycler.snapshot(framebuf, &damage);
         let bench_done = Instant::now();
         if latest_job.width == 7680 && latest_job.height == 4320 {
+            #[cfg(target_arch = "x86_64")]
+            let sse42 = std::is_x86_feature_detected!("sse4.2");
+            #[cfg(not(target_arch = "x86_64"))]
+            let sse42 = false;
+            eprintln!(
+                "BENCH_TRIM candidates={} full={} changed={} sse42={} crc_ms={:.3} filter_ms={:.3}",
+                bench_candidate_count,
+                bench_full_candidates,
+                changed.len(),
+                sse42,
+                (bench_crc_end - bench_trim_start).as_secs_f64() * 1000.0,
+                (bench_trim_end - bench_crc_end).as_secs_f64() * 1000.0,
+            );
             eprintln!(
                 "BENCH_WORKER up_to_damage_ms={:.3} damage_and_setup_ms={:.3} clear_ms={:.3} pre_trim_ms={:.3} trim_ms={:.3} hash_ms={:.3} snapshot_ms={:.3} worker_ms={:.3}",
                 (bench_damage_start - t_total).as_secs_f64() * 1000.0,
