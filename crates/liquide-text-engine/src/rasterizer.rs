@@ -10,26 +10,22 @@ use serde::{Deserialize, Serialize};
 use crate::font_fallback::FontId;
 
 /// How to hint glyph outlines during rasterization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HintingMode {
     /// No hinting—pure outlines.
     None,
     /// Slight hinting (vertical only).
+    #[default]
     Slight,
     /// Full hinting (grid-fitted).
     Full,
 }
 
-impl Default for HintingMode {
-    fn default() -> Self {
-        Self::Slight
-    }
-}
-
 /// Sub-pixel rendering mode for LCD displays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubpixelMode {
     /// Grayscale anti-aliasing only.
+    #[default]
     Grayscale,
     /// Horizontal RGB sub-pixel layout.
     HorizontalRgb,
@@ -37,12 +33,6 @@ pub enum SubpixelMode {
     HorizontalBgr,
     /// Vertical RGB sub-pixel layout.
     VerticalRgb,
-}
-
-impl Default for SubpixelMode {
-    fn default() -> Self {
-        Self::Grayscale
-    }
 }
 
 /// Font metrics for a specific font at a specific size.
@@ -163,9 +153,8 @@ impl RasterizedGlyph {
             GlyphPixels::SubPixel(data) => {
                 let base = idx * 3;
                 if base + 2 < data.len() {
-                    let avg = ((data[base] as u16 + data[base + 1] as u16 + data[base + 2] as u16)
-                        / 3) as u8;
-                    avg
+                    let sum = data[base] as u16 + data[base + 1] as u16 + data[base + 2] as u16;
+                    (sum / 3) as u8
                 } else {
                     0
                 }

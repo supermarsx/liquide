@@ -83,7 +83,7 @@ impl Script {
             // Armenian
             0x0530..=0x058F | 0xFB00..=0xFB17 => Self::Armenian,
             // Ethiopic
-            0x1200..=0x137F | 0x1380..=0x139F => Self::Ethiopic,
+            0x1200..=0x139F => Self::Ethiopic,
             // Hangul
             0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7AF => Self::Hangul,
             // Hiragana

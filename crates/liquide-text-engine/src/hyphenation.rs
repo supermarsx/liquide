@@ -115,14 +115,17 @@ impl Hyphenator {
         let char_indices: Vec<usize> = word.char_indices().map(|(i, _)| i).collect();
         let mut points = Vec::new();
 
-        for i in self.config.left_min..(n.saturating_sub(self.config.right_min)) {
-            if levels[i] % 2 == 1 {
-                if let Some(&byte_offset) = char_indices.get(i) {
-                    points.push(HyphenPoint {
-                        offset: byte_offset,
-                        priority: levels[i],
-                    });
-                }
+        for (&priority, &byte_offset) in levels
+            .iter()
+            .zip(&char_indices)
+            .take(n.saturating_sub(self.config.right_min))
+            .skip(self.config.left_min)
+        {
+            if !priority.is_multiple_of(2) {
+                points.push(HyphenPoint {
+                    offset: byte_offset,
+                    priority,
+                });
             }
         }
 

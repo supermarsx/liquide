@@ -28,18 +28,13 @@ impl From<usize> for TextOffset {
 }
 
 /// Selection affinity: which side of a line break the cursor is on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Affinity {
     /// Cursor is at the end of the previous line (upstream).
     Upstream,
     /// Cursor is at the start of the next line (downstream).
+    #[default]
     Downstream,
-}
-
-impl Default for Affinity {
-    fn default() -> Self {
-        Self::Downstream
-    }
 }
 
 /// A single selection: an anchor–focus pair.
@@ -280,13 +275,13 @@ impl SelectionSet {
         // Merge overlapping.
         let mut merged: Vec<Selection> = Vec::new();
         for sel in &self.selections {
-            if let Some(last) = merged.last_mut() {
-                if sel.start().0 <= last.end().0 {
-                    // Overlap: extend the last selection.
-                    let new_end = sel.end().0.max(last.end().0);
-                    *last = Selection::range(last.start().0, new_end);
-                    continue;
-                }
+            if let Some(last) = merged.last_mut()
+                && sel.start().0 <= last.end().0
+            {
+                // Overlap: extend the last selection.
+                let new_end = sel.end().0.max(last.end().0);
+                *last = Selection::range(last.start().0, new_end);
+                continue;
             }
             merged.push(*sel);
         }

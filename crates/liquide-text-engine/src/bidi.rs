@@ -142,7 +142,7 @@ impl BidiClass {
             | 0xF900..=0xFAFF => Self::L,
             // Default: most characters are strong LTR or neutral
             _ => {
-                if cp >= 0x0041 && cp <= 0x1FFFF {
+                if (0x0041..=0x1FFFF).contains(&cp) {
                     Self::L
                 } else {
                     Self::ON
@@ -208,7 +208,7 @@ impl BidiRun {
     /// The visual direction of this run.
     #[must_use]
     pub fn direction(&self) -> Direction {
-        if self.level % 2 == 0 {
+        if self.level.is_multiple_of(2) {
             Direction::Ltr
         } else {
             Direction::Rtl
@@ -280,11 +280,11 @@ impl BidiResolver {
         // W2: EN after AL becomes AN
         {
             let mut last_strong = base_dir_to_class(base_dir);
-            for i in 0..n {
-                if classes[i].is_strong() {
-                    last_strong = classes[i];
-                } else if classes[i] == BidiClass::EN && last_strong == BidiClass::AL {
-                    classes[i] = BidiClass::AN;
+            for class in &mut classes {
+                if class.is_strong() {
+                    last_strong = *class;
+                } else if *class == BidiClass::EN && last_strong == BidiClass::AL {
+                    *class = BidiClass::AN;
                 }
             }
         }
@@ -337,11 +337,11 @@ impl BidiResolver {
         // W7: EN with LTR context → L
         {
             let mut last_strong = base_dir_to_class(base_dir);
-            for i in 0..n {
-                if classes[i] == BidiClass::L || classes[i] == BidiClass::R {
-                    last_strong = classes[i];
-                } else if classes[i] == BidiClass::EN && last_strong == BidiClass::L {
-                    classes[i] = BidiClass::L;
+            for class in &mut classes {
+                if *class == BidiClass::L || *class == BidiClass::R {
+                    last_strong = *class;
+                } else if *class == BidiClass::EN && last_strong == BidiClass::L {
+                    *class = BidiClass::L;
                 }
             }
         }
@@ -356,7 +356,7 @@ impl BidiResolver {
                 classes[i],
                 BidiClass::ON | BidiClass::WS | BidiClass::S | BidiClass::B
             ) {
-                let embed_dir = if levels[i] % 2 == 0 {
+                let embed_dir = if levels[i].is_multiple_of(2) {
                     Direction::Ltr
                 } else {
                     Direction::Rtl
@@ -376,17 +376,17 @@ impl BidiResolver {
             let level = levels[i];
             match classes[i] {
                 BidiClass::L => {
-                    if level % 2 == 1 {
+                    if !level.is_multiple_of(2) {
                         levels[i] = level + 1;
                     }
                 }
                 BidiClass::R => {
-                    if level % 2 == 0 {
+                    if level.is_multiple_of(2) {
                         levels[i] = level + 1;
                     }
                 }
                 BidiClass::AN | BidiClass::EN => {
-                    if level % 2 == 0 {
+                    if level.is_multiple_of(2) {
                         levels[i] = level + 2;
                     } else {
                         levels[i] = level + 1;
@@ -495,9 +495,9 @@ fn find_prev_strong(classes: &[BidiClass], pos: usize, base_dir: Direction) -> B
 }
 
 fn find_next_strong(classes: &[BidiClass], pos: usize, n: usize, base_dir: Direction) -> BidiClass {
-    for i in (pos + 1)..n {
-        if classes[i] == BidiClass::L || classes[i] == BidiClass::R {
-            return classes[i];
+    for &class in classes.iter().take(n).skip(pos + 1) {
+        if class == BidiClass::L || class == BidiClass::R {
+            return class;
         }
     }
     base_dir_to_class(base_dir)
@@ -767,8 +767,8 @@ fn apply_explicit_levels(
 /// Scans from `start` looking for the first strong type, respecting nested isolates.
 fn determine_isolate_direction(chars: &[char], classes: &[BidiClass], start: usize) -> Direction {
     let mut isolate_depth: u32 = 0;
-    for i in start..chars.len() {
-        match classes[i] {
+    for &class in classes.iter().take(chars.len()).skip(start) {
+        match class {
             BidiClass::LRI | BidiClass::RLI | BidiClass::FSI => {
                 isolate_depth += 1;
             }
@@ -778,7 +778,7 @@ fn determine_isolate_direction(chars: &[char], classes: &[BidiClass], start: usi
                 }
                 isolate_depth -= 1;
             }
-            _ if isolate_depth == 0 => match classes[i] {
+            _ if isolate_depth == 0 => match class {
                 BidiClass::L => return Direction::Ltr,
                 BidiClass::R | BidiClass::AL => return Direction::Rtl,
                 _ => {}
@@ -798,7 +798,7 @@ fn apply_bracket_pairs(chars: &[char], classes: &mut [BidiClass], levels: &[Bidi
 
     for (open_pos, close_pos) in pairs {
         let embedding_level = levels[open_pos];
-        let embedding_dir = if embedding_level % 2 == 0 {
+        let embedding_dir = if embedding_level.is_multiple_of(2) {
             BidiClass::L
         } else {
             BidiClass::R
@@ -812,8 +812,7 @@ fn apply_bracket_pairs(chars: &[char], classes: &mut [BidiClass], levels: &[Bidi
         let mut found_embedding_dir = false;
         let mut found_opposite = false;
 
-        for i in (open_pos + 1)..close_pos {
-            let cls = classes[i];
+        for &cls in &classes[(open_pos + 1)..close_pos] {
             if cls == embedding_dir {
                 found_embedding_dir = true;
             } else if cls == opposite_dir {
@@ -833,8 +832,7 @@ fn apply_bracket_pairs(chars: &[char], classes: &mut [BidiClass], levels: &[Bidi
             embedding_dir
         } else if found_opposite {
             // N0c: check context before opening bracket
-            let context = find_strong_context_before(classes, open_pos, embedding_dir);
-            context
+            find_strong_context_before(classes, open_pos, embedding_dir)
         } else {
             // N0d: no strong types between brackets — leave as-is
             continue;

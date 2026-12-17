@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-font-library-strict-lint]
+    branches: [diagnostics/overnight-text-engine-strict-lint]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -58,6 +58,9 @@ jobs:
 
       - name: Verify the font library after lint refactoring
         run: cargo test --locked -p liquide-fonts --all-features
+
+      - name: Verify the text engine after lint refactoring
+        run: cargo test --locked -p liquide-text-engine --all-features
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings

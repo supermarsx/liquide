@@ -15,9 +15,10 @@ use crate::rasterizer::FontMetrics;
 use crate::shaping::ShapedGlyph;
 
 /// Text alignment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TextAlignment {
     /// Align to the start of the inline direction (left for LTR).
+    #[default]
     Start,
     /// Align to the end of the inline direction (right for LTR).
     End,
@@ -27,31 +28,21 @@ pub enum TextAlignment {
     Justify,
 }
 
-impl Default for TextAlignment {
-    fn default() -> Self {
-        Self::Start
-    }
-}
-
 /// Vertical alignment within a text block.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VerticalAlignment {
+    #[default]
     Top,
     Middle,
     Bottom,
     Baseline,
 }
 
-impl Default for VerticalAlignment {
-    fn default() -> Self {
-        Self::Top
-    }
-}
-
 /// Text overflow behavior.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TextOverflow {
     /// Clip at the boundary.
+    #[default]
     Clip,
     /// Show ellipsis (...) for overflowing text.
     Ellipsis,
@@ -59,29 +50,18 @@ pub enum TextOverflow {
     Visible,
 }
 
-impl Default for TextOverflow {
-    fn default() -> Self {
-        Self::Clip
-    }
-}
-
 /// Line wrapping mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WrapMode {
     /// No wrapping (single line).
     NoWrap,
     /// Wrap at word boundaries.
+    #[default]
     Word,
     /// Wrap at character boundaries.
     Character,
     /// Try word boundaries first, then break words.
     WordCharacter,
-}
-
-impl Default for WrapMode {
-    fn default() -> Self {
-        Self::Word
-    }
 }
 
 /// Configuration for paragraph layout.
@@ -353,10 +333,10 @@ impl ParagraphLayouter {
                 }
 
                 // Check max lines.
-                if let Some(max_lines) = self.style.max_lines {
-                    if lines.len() >= max_lines {
-                        return lines;
-                    }
+                if let Some(max_lines) = self.style.max_lines
+                    && lines.len() >= max_lines
+                {
+                    return lines;
                 }
             }
         }
@@ -579,7 +559,7 @@ impl ParagraphLayouter {
         let truncated = self
             .style
             .max_lines
-            .map_or(false, |max| raw_lines.len() >= max);
+            .is_some_and(|max| raw_lines.len() >= max);
 
         let finite_max = if max_width.is_finite() {
             max_width
