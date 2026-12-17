@@ -7043,10 +7043,26 @@ mod tests {
         desktop.dirty = false;
         desktop.dirty_damage = None;
 
-        // Now a hover MOVE inside the menu. Snapshot the overlay footprint before
-        // (as the real loop does), handle the move, then mark dirty.
+        // The real menu-open frame produces CSS layout before the next hover.
+        // Hit-test a real row center instead of guessing its location.
+        let _ = desktop.shell.build_scene();
+        let doc = desktop.shell.document();
+        let menu = doc.get_element_by_id("context-menu").expect("menu node");
+        let hit_test = desktop.shell.hit_test_engine().expect("menu hit-test layout");
+        let row = doc
+            .children(menu)
+            .iter()
+            .copied()
+            .filter(|&node| {
+                doc.tag_name(node).as_deref() == Some("menu-item")
+                    && doc.get_attribute(node, "disabled").is_none()
+                    && doc.get_attribute(node, "aria-disabled").as_deref() != Some("true")
+            })
+            .filter_map(|node| hit_test.bounds_for_node(node))
+            .find(|bounds| bounds.width > 0.0 && bounds.height > 0.0)
+            .expect("visible enabled menu row");
         let overlay_before = desktop.shell.interactive_overlay_damage();
-        let mv = move_event(420.0, 460.0);
+        let mv = move_event(row.x + row.width / 2.0, row.y + row.height / 2.0);
         let redrew = desktop.handle_event(&mv);
         assert!(redrew, "hovering a new menu item must request a redraw");
         desktop.mark_dirty_for_event(&mv, overlay_before);
