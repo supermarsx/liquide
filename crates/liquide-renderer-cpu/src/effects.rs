@@ -265,6 +265,10 @@ impl BoxShadow {
     /// `scissor_allows` test — an exact equivalent because the scissor is a single
     /// rectangular `[x0,x1) × [y0,y1)` window.
     pub fn composite_shadow_mask(fb: &mut FrameBuffer, mask: &ShadowMask) {
+        Self::composite_shadow_mask_at(fb, mask, mask.x0, mask.y0);
+    }
+
+    pub(crate) fn composite_shadow_mask_at(fb: &mut FrameBuffer, mask: &ShadowMask, x0: u32, y0: u32) {
         use liquide_compositor::pixel::PixelFormat;
 
         // Vectorized fast path: only valid when the framebuffer's byte order
@@ -278,8 +282,6 @@ impl BoxShadow {
             let stride = fb.stride as usize;
             let mw = mask.width;
             let mh = mask.height;
-            let x0 = mask.x0;
-            let y0 = mask.y0;
 
             let Some(pixels) = fb.pixels_mut() else {
                 return; // GPU-backed framebuffer: nothing to composite into.
@@ -331,8 +333,8 @@ impl BoxShadow {
                 if src.a == 0 {
                     continue;
                 }
-                let dx = mask.x0 + mx;
-                let dy = mask.y0 + my;
+                let dx = x0 + mx;
+                let dy = y0 + my;
                 // Confine to the per-thread write-scissor (t80) so a shadow does
                 // not paint outside the damage rect on a partial frame.
                 if !crate::rasterizer::scissor_allows(dx, dy) {

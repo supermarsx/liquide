@@ -315,18 +315,13 @@ impl SoftwareRenderer {
                         // translating the pixel grid preserves the sampled SDF.
                         // A rounded u32 origin alone does not establish this.
                         let can_translate = dst_unclamped && shadow_geometry_pixel_aligned(&params);
-                        if can_translate
-                            && self.box_shadow_cache_translate(
-                                key,
-                                shape_key,
-                                dst_unclamped,
-                                dst_x0,
-                                dst_y0,
-                            )
-                        {
-                            // Translated into the cache under `key`; composite it.
-                            let mask = self.box_shadow_cache_get(key).unwrap();
-                            BoxShadow::composite_shadow_mask(fb, mask);
+                        let translated = if can_translate {
+                            self.box_shadow_cache_shape(shape_key)
+                        } else {
+                            None
+                        };
+                        if let Some(mask) = translated {
+                            BoxShadow::composite_shadow_mask_at(fb, mask, dst_x0, dst_y0);
                         } else if let Some(mask) =
                             BoxShadow::generate_shadow_mask(fb.width, fb.height, &params)
                         {
@@ -2137,6 +2132,7 @@ mod tests {
             // counter, so measure the delta around the move render specifically).
             let before = BOX_SHADOW_GENERATE_COUNT.with(|c| c.get());
             let got = render_box_shadows_on(&mut renderer, 100 + i as u64, b, shadow.clone(), w, h);
+            assert_eq!(renderer.box_shadow_cache.len(), 1, "moves must not cache copies");
             assert_eq!(
                 BOX_SHADOW_GENERATE_COUNT.with(|c| c.get()),
                 before,
@@ -2298,13 +2294,11 @@ mod tests {
         // base mask under the big-shape's exact key. The base shape key must use
         // the BASE shadow's inputs (the cached entry's shape), not the big one.
         let base_shape_key = box_shadow_shape_key(w, h, &params_for(base_bounds, &base));
-        assert!(
-            renderer.box_shadow_cache_translate(key, base_shape_key, unclamped, ox, oy),
-            "forced translate of the base shape should succeed (bug simulation)"
-        );
         let mut wrong = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         paint_backdrop(&mut wrong);
-        BoxShadow::composite_shadow_mask(&mut wrong, renderer.box_shadow_cache_get(key).unwrap());
+        BoxShadow::composite_shadow_mask_at(
+            &mut wrong, renderer.box_shadow_cache_shape(base_shape_key).unwrap(), ox, oy,
+        );
 
         // The correct render for the BIG shape at `moved`.
         let fresh = render_box_shadows_fresh(moved, big.clone(), w, h);
@@ -2341,13 +2335,11 @@ mod tests {
 
         // Force the bug: translate the interior mask to the clamped origin under
         // the clamped key, BYPASSING the dst_unclamped guard (passing `true`).
-        assert!(
-            renderer.box_shadow_cache_translate(key, shape_key, true, ox, oy),
-            "forced translate onto a clamped spot should succeed (bug simulation)"
-        );
         let mut wrong = FrameBuffer::new(w, h, PixelFormat::Bgra8);
         paint_backdrop(&mut wrong);
-        BoxShadow::composite_shadow_mask(&mut wrong, renderer.box_shadow_cache_get(key).unwrap());
+        BoxShadow::composite_shadow_mask_at(
+            &mut wrong, renderer.box_shadow_cache_shape(shape_key).unwrap(), ox, oy,
+        );
 
         let fresh = render_box_shadows_fresh(clamped, shadow.clone(), w, h);
         assert_ne!(

@@ -1,7 +1,7 @@
 name: Fractional shadow cache correctness
 on:
   push:
-    branches: [diagnostics/liquide-fractional-shadow]
+    branches: [diagnostics/liquide-borrowed-shadow]
 permissions:
   contents: read
 jobs:
