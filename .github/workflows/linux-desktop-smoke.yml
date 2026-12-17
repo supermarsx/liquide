@@ -2,7 +2,7 @@ name: Linux native desktop build
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-dependency-updates]
     paths:
       - '.github/workflows/linux-desktop-smoke.yml'
       - 'Cargo.toml'
@@ -83,3 +83,6 @@ jobs:
 
       - name: Check focused native text fallback
         run: cargo +1.100.1 test --locked -p liquide-shell --lib native_focused_text_tests
+
+      - name: Validate stylesheet and style engine tests without optional CSS tooling
+        run: cargo +1.100.1 test --locked -p liquide-theme-css -p liquide-style-engine

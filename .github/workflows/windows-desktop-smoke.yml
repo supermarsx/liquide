@@ -2,7 +2,7 @@ name: Windows native desktop smoke
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-dependency-updates]
     paths:
       - '.github/workflows/windows-desktop-smoke.yml'
       - 'Cargo.toml'
