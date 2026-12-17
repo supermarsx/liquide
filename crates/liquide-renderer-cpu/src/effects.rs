@@ -212,6 +212,9 @@ impl BoxShadow {
             .min(expanded_surface.height / 2.0)
             .max(0.0);
 
+        let clock = (u64::from(w) * u64::from(h) >= 500_000
+            && std::env::var_os("LIQUIDE_BENCH_NODE_PROFILE").is_some())
+        .then(std::time::Instant::now);
         let mut mask = vec![0u8; (w * h * 4) as usize];
 
         for my in 0..h {
@@ -230,8 +233,14 @@ impl BoxShadow {
             }
         }
 
+        let generated = clock.map(|start| start.elapsed().as_secs_f64() * 1000.0);
+        let blur_clock = clock.map(|_| std::time::Instant::now());
         if blur_radius > 0 {
             blur::blur_buffer(&mut mask, w, h, blur_radius);
+        }
+        if let (Some(sdf_ms), Some(start)) = (generated, blur_clock) {
+            eprintln!("BENCH_SHADOW_BUILD w={w} h={h} r={r:.3} blur={blur_radius} sdf_ms={sdf_ms:.3} blur_ms={:.3}",
+                start.elapsed().as_secs_f64() * 1000.0);
         }
 
         Some(ShadowMask {
