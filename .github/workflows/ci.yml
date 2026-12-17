@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main, "release/**"]
   push:
-    branches: [diagnostics/overnight-next-workspace-lint]
+    branches: [diagnostics/overnight-formatted-workspace-lint]
 
 concurrency:
   group: ci-${{ github.ref }}

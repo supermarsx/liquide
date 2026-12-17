@@ -7048,7 +7048,10 @@ mod tests {
         let _ = desktop.shell.build_scene();
         let doc = desktop.shell.document();
         let menu = doc.get_element_by_id("context-menu").expect("menu node");
-        let hit_test = desktop.shell.hit_test_engine().expect("menu hit-test layout");
+        let hit_test = desktop
+            .shell
+            .hit_test_engine()
+            .expect("menu hit-test layout");
         let row = doc
             .children(menu)
             .iter()
