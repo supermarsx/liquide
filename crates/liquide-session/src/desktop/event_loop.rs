@@ -83,7 +83,9 @@ impl DesktopCompositor {
              releasing and re-marking dirty"
         );
         self.render_in_flight = false;
+        self.active_render_sequence = None;
         self.render_inflight_since = None;
+        self.recover_abandoned_render_damage = true;
         self.mark_full_dirty();
         true
     }

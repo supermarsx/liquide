@@ -144,6 +144,10 @@ pub struct DesktopCompositor {
     render_thread: Option<thread::JoinHandle<()>>,
     /// Whether a render job is currently in flight (avoid double-submit).
     render_in_flight: bool,
+    /// Correlates a worker reply with the submission that owns the pacing slot.
+    render_sequence: u64,
+    active_render_sequence: Option<u64>,
+    recover_abandoned_render_damage: bool,
     /// When the current in-flight render job was submitted. Used by the event
     /// loop's watchdog to recover from a hung (non-panicking) render thread that
     /// would otherwise leave `render_in_flight` stuck true and spin the main
@@ -288,6 +292,9 @@ impl DesktopCompositor {
             frame_rx: None,
             render_thread: None,
             render_in_flight: false,
+            render_sequence: 0,
+            active_render_sequence: None,
+            recover_abandoned_render_damage: false,
             render_inflight_since: None,
             present_pacing: PresentPacingState::default(),
             present_gate_counter: 0,

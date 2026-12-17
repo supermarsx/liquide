@@ -83,3 +83,6 @@ jobs:
 
       - name: Check focused native text fallback
         run: cargo +1.100.1 test --locked -p liquide-shell --lib native_focused_text_tests
+
+      - name: Verify stale render replies cannot release a newer submission
+        run: cargo +1.100.1 test --locked -p liquide-session --lib abandoned_renderer_reply_does_not_clear_newer_submission

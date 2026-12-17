@@ -229,6 +229,7 @@ fn note_retained_flatten_engagement(full: bool) {
 
 /// A render job sent from the main thread to the render thread.
 pub(super) struct RenderJob {
+    submission: Option<u64>,
     nested_revision: Option<u64>,
     pub(super) scene: SceneNode,
     pub(super) cursor_x: f32,
@@ -291,7 +292,7 @@ pub(super) struct RenderJob {
 /// Completion of a worker job, including jobs that cannot produce pixels.
 pub(super) enum RenderReply {
     Frame(RenderedFrame),
-    CursorCacheMiss,
+    CursorCacheMiss(Option<u64>),
 }
 
 #[cfg(test)]
@@ -299,13 +300,14 @@ impl RenderReply {
     fn expect_frame(self) -> RenderedFrame {
         match self {
             Self::Frame(frame) => frame,
-            Self::CursorCacheMiss => panic!("expected a rendered frame"),
+            Self::CursorCacheMiss(_) => panic!("expected a rendered frame"),
         }
     }
 }
 
 /// A completed rendered frame sent back from the render thread.
 pub(super) struct RenderedFrame {
+    submission: Option<u64>,
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     nested_revision: Option<u64>,
     pub(super) pixels: Arc<Vec<u8>>,
@@ -354,6 +356,7 @@ pub struct CapturedFrame {
 
 /// A lightweight cursor-only update that reuses the cached scene.
 pub(super) struct CursorOnlyJob {
+    submission: Option<u64>,
     pub(super) cursor_x: f32,
     pub(super) cursor_y: f32,
     pub(super) prev_cursor_x: f32,
@@ -3061,7 +3064,9 @@ impl DesktopCompositor {
         let nested_revision = self.nested_scene_revision(&scene, dragged_window.is_some());
         #[cfg(not(target_os = "linux"))]
         let nested_revision = None;
+        let submission = self.next_render_submission();
         let job = RenderJob {
+            submission: Some(submission),
             nested_revision,
             scene,
             cursor_x: self.cursor.x,
@@ -3092,6 +3097,7 @@ impl DesktopCompositor {
             let submitted_at = Instant::now();
             match tx.send(RenderMsg::Job(job)) {
                 Ok(()) => {
+                    self.active_render_sequence = Some(submission);
                     self.render_in_flight = true;
                     self.render_inflight_since = Some(submitted_at);
                     self.render_metrics.record_submission();
@@ -3127,7 +3133,9 @@ impl DesktopCompositor {
             return;
         }
 
+        let submission = self.next_render_submission();
         let job = CursorOnlyJob {
+            submission: Some(submission),
             cursor_x: self.cursor.x,
             cursor_y: self.cursor.y,
             prev_cursor_x: self.cursor.prev_x,
@@ -3144,11 +3152,17 @@ impl DesktopCompositor {
         if let Some(ref tx) = self.render_tx {
             let submitted_at = Instant::now();
             if tx.send(RenderMsg::CursorOnly(job)).is_ok() {
+                self.active_render_sequence = Some(submission);
                 self.render_in_flight = true;
                 self.render_inflight_since = Some(submitted_at);
                 self.render_metrics.record_submission();
             }
         }
+    }
+
+    fn next_render_submission(&mut self) -> u64 {
+        self.render_sequence = self.render_sequence.wrapping_add(1);
+        self.render_sequence
     }
 
     /// Check for a completed frame from the render thread and present it.
@@ -3169,13 +3183,24 @@ impl DesktopCompositor {
         };
 
         match rx.try_recv() {
-            Ok(RenderReply::CursorCacheMiss) => {
+            Ok(RenderReply::CursorCacheMiss(submission)) => {
+                if submission.is_some() && self.active_render_sequence != submission {
+                    return false;
+                }
+                self.active_render_sequence = None;
                 self.render_in_flight = false;
                 self.render_inflight_since = None;
                 self.mark_full_dirty();
                 false
             }
             Ok(RenderReply::Frame(frame)) => {
+                if frame.submission.is_some() && self.active_render_sequence != frame.submission {
+                    // The worker's baseline includes pixels we did not present.
+                    // Recover both output paths from the next accepted snapshot.
+                    self.recover_abandoned_render_damage = true;
+                    return false;
+                }
+                self.active_render_sequence = None;
                 self.render_in_flight = false;
                 let submitted_at = self.render_inflight_since.take();
                 let dequeued_at = self.debug_perf.then(Instant::now);
@@ -3242,7 +3267,8 @@ impl DesktopCompositor {
                 // the last frame we submitted. A skipped frame can contain
                 // changes absent from this frame's damage. Recover both outputs
                 // once from the complete snapshot instead of losing those tiles.
-                let recover_deferred = self.pending_glyph_defers != 0;
+                let recover_abandoned = std::mem::take(&mut self.recover_abandoned_render_damage);
+                let recover_deferred = self.pending_glyph_defers != 0 || recover_abandoned;
                 self.pending_glyph_defers = 0;
                 let recover_native = recover_deferred || self.retry_full_native_present;
 
@@ -3443,6 +3469,7 @@ impl DesktopCompositor {
             let _ = handle.join();
         }
         self.render_in_flight = false;
+        self.active_render_sequence = None;
         self.render_inflight_since = None;
         self.present_pacing = PresentPacingState::default();
 
@@ -3681,7 +3708,10 @@ impl DesktopCompositor {
                         None => {
                             // Complete even without pixels so the event loop can
                             // submit a full scene without waiting for its watchdog.
-                            if tx.send(RenderReply::CursorCacheMiss).is_err() {
+                            if tx
+                                .send(RenderReply::CursorCacheMiss(cursor_job.submission))
+                                .is_err()
+                            {
                                 break;
                             }
                             continue;
@@ -3788,6 +3818,7 @@ impl DesktopCompositor {
                     // instead of a full 8 MB `pixels().to_vec()`.
                     let pixels = snapshot_recycler.snapshot(framebuf, &damage);
                     let result = RenderedFrame {
+                        submission: cursor_job.submission,
                         nested_revision: None,
                         pixels,
                         width: framebuf.width,
@@ -4446,6 +4477,7 @@ impl DesktopCompositor {
         let content_hash = framebuf.content_hash_damaged(&damage);
         let pixels = snapshot_recycler.snapshot(framebuf, &damage);
         let result = RenderedFrame {
+            submission: latest_job.submission,
             nested_revision: latest_job.nested_revision,
             pixels,
             width: framebuf.width,
@@ -5553,6 +5585,7 @@ mod tests {
         ));
 
         RenderJob {
+            submission: None,
             nested_revision: None,
             scene: root,
             cursor_x: 0.0,
@@ -5580,6 +5613,7 @@ mod tests {
 
     fn test_render_job(id: u64) -> RenderJob {
         RenderJob {
+            submission: None,
             nested_revision: None,
             scene: SceneNode::new(
                 id,
@@ -5614,6 +5648,7 @@ mod tests {
         }
 
         RenderedFrame {
+            submission: None,
             nested_revision: None,
             pixels: Arc::new(pixels),
             width,
@@ -6436,6 +6471,42 @@ mod tests {
             platform.presents[0].first_pixel, platform.presents[1].first_pixel,
             "each present must carry its own (distinct) pixel snapshot"
         );
+    }
+
+    #[test]
+    fn abandoned_renderer_reply_does_not_clear_newer_submission() {
+        let mut desktop = DesktopCompositor::new(64, 64);
+        desktop.window_handle = Some(liquide_platform::NativeWindowHandle(7));
+        let (tx, rx) = mpsc::channel();
+        desktop.frame_rx = Some(rx);
+        let mut platform = RecordingPresentPlatform::default();
+        desktop.active_render_sequence = Some(2);
+        desktop.render_in_flight = true;
+        let submitted_at = Instant::now();
+        desktop.render_inflight_since = Some(submitted_at);
+
+        let mut abandoned = test_rendered_frame(11, 0x1111);
+        abandoned.submission = Some(1);
+        tx.send(RenderReply::Frame(abandoned)).unwrap();
+        tx.send(RenderReply::CursorCacheMiss(Some(1))).unwrap();
+        for _ in 0..2 {
+            assert!(!desktop.try_present(&mut platform));
+            assert!(desktop.render_in_flight);
+            assert_eq!(desktop.active_render_sequence, Some(2));
+            assert_eq!(desktop.render_inflight_since, Some(submitted_at));
+            assert!(platform.presents.is_empty());
+        }
+
+        let mut current = test_rendered_frame(29, 0x2222);
+        current.submission = Some(2);
+        current.damage = Some(cursor_damage(64, &[]));
+        tx.send(RenderReply::Frame(current)).unwrap();
+        assert!(desktop.try_present(&mut platform));
+        assert!(!desktop.render_in_flight);
+        assert!(desktop.active_render_sequence.is_none());
+        assert_eq!(platform.presents.len(), 1);
+        assert_eq!(platform.presents[0].first_pixel, [29, 30, 31, 32]);
+        assert!(platform.presents[0].damage.is_none());
     }
 
     #[test]
@@ -7868,6 +7939,7 @@ mod blit_move_tests {
 
     fn drag_job(scene: SceneNode, wid: u64, new_bounds: Option<Rect>) -> RenderJob {
         RenderJob {
+            submission: None,
             nested_revision: None,
             scene,
             cursor_x: 0.0,
