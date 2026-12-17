@@ -546,6 +546,14 @@ impl FrameSnapshotRecycler {
             self.layout = Some(layout);
         }
 
+        // Empty damage with the same layout means the last immutable snapshot
+        // is already the desired frame, even while another reader owns it.
+        if damage.is_empty() {
+            if let Some(snapshot) = &self.prev {
+                return Arc::clone(snapshot);
+            }
+        }
+
         let full = |set: &DamageSet| {
             set.is_full() || damage_covers_frame(set, framebuf.width, framebuf.height)
         };
@@ -4513,6 +4521,23 @@ mod snapshot_recycler_tests {
             class: DamageClass::CursorOnly,
         });
         d
+    }
+
+    #[test]
+    fn unchanged_snapshot_shares_pixels_while_the_presenter_holds_it() {
+        let mut recycler = FrameSnapshotRecycler::default();
+        let mut frame = fb_128();
+        frame.clear(Color::new(1, 2, 3, 255));
+        let full = DamageSet::full(64, 2, 2, DamageClass::UiPrimitive);
+        let held = recycler.snapshot(&frame, &full);
+        let unchanged = recycler.snapshot(&frame, &DamageSet::new(64));
+        assert!(Arc::ptr_eq(&held, &unchanged));
+
+        frame.set_pixel(5, 5, Color::new(99, 99, 99, 255));
+        let changed = recycler.snapshot(&frame, &small_damage());
+        assert!(!Arc::ptr_eq(&held, &changed));
+        assert_eq!(changed.as_slice(), frame.pixels());
+        assert_ne!(held.as_slice(), changed.as_slice());
     }
 
     // (d) On a small-damage steady frame the recycler REUSES the previously
