@@ -227,6 +227,7 @@ impl SoftwareRenderer {
                     format!("linear from=({start_x},{start_y}) to=({end_x},{end_y}) stops={} repeating={repeating}", stops.len()),
                 GradientSpec::Radial { .. } => "radial".to_string(),
                 GradientSpec::Conic { .. } => "conic".to_string(),
+                GradientSpec::Mesh { .. } => "mesh".to_string(),
             };
             eprintln!("BENCH_GRADIENT_SHAPE size={}x{} clip=({x0},{y0})-({x1},{y1}) radius={corner_radius:?} fmt={:?} opacity={opacity} {shape}",
                 bounds.width, bounds.height, fb.format);
