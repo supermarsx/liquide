@@ -2,7 +2,7 @@ name: Windows native desktop smoke
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/overnight-bounded-render-windows]
     paths:
       - '.github/workflows/windows-desktop-smoke.yml'
       - 'Cargo.toml'
@@ -57,6 +57,8 @@ jobs:
           cargo +1.100.1 test --locked -p liquide-layout --lib fixed_explicit_width_popup_keeps_auto_height_and_flex_gap
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.100.1 test --locked -p liquide-shell --lib liquid_glass_launcher_children_fit_the_padded_panel
+      - name: Check renderer shutdown is bounded
+        run: cargo +1.100.1 test --locked -p liquide-session --lib render_shutdown_tests
       - name: Verify retained frame buffers under presenter contention
         if: success() || failure()
         run: cargo +1.100.1 test --locked -p liquide-session --lib snapshot_recycler_tests
