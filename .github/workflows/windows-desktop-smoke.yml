@@ -160,3 +160,6 @@ jobs:
 
       - name: Check hot reload after adding a theme directory
         run: cargo +1.100.1 test --locked -p liquide-theme-css --lib hot_reload_watches_a_root_added_after_start
+
+      - name: Verify unchanged frames share immutable pixels
+        run: cargo +1.100.1 test --locked -p liquide-session --lib snapshot_recycler_tests
