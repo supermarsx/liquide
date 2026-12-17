@@ -21,8 +21,8 @@ fn native_windows_latency_bench() {
         use liquide_compositor::pixel::Color;
         use liquide_renderer_cpu::effects::{BoxShadow, ShadowParams};
         for (case, rect, spread, blur, offset, radius, clip) in [
-            ("resize", Rect::new(430.0, 260.0, 1907.0, 1216.0), 2.0, 12, 4.0, 12.0, None),
-            ("partial", Rect::new(430.0, 260.0, 1907.0, 1216.0), 0.0, 1, 0.0, 12.0,
+            ("resize", Rect::new(430.25, 260.125, 1907.75, 1216.625), 2.0, 12, 4.0, 12.625, None),
+            ("partial", Rect::new(430.375, 260.5, 1907.25, 1216.75), 0.0, 1, 0.0, 12.25,
              Some(Rect::new(685.25, 205.5, 751.0, 1165.0))),
             ("edge", Rect::new(-95.0, -117.0, 640.0, 400.0), 2.0, 2, 0.0, 6.0, None),
         ] {

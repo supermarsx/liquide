@@ -220,13 +220,15 @@ fn compact_shadow_pixels(
             corner,
         ]
         .iter()
-        .all(|v| v.is_finite() && v.abs() <= 32_768.0 && v.fract() == 0.0)
+        .all(|v| v.is_finite() && v.abs() <= 32_768.0)
     {
         return None;
     }
     // Two pixels of extra margin make the selected run strictly interior:
     // qx <= -1 there. When qy >= -0.5 the rounded rectangle SDF no longer
     // depends on qx; when qy is smaller, coverage is already saturated.
+    // Sample retained pixels at their original coordinates, including when
+    // the rectangle or corner radius is fractional.
     let margin = corner + 2.0;
     let x = ShadowAxis::new(x0, width, surface.x, surface.right(), margin, blur);
     let y = ShadowAxis::new(y0, height, surface.y, surface.bottom(), margin, blur);
@@ -246,7 +248,7 @@ fn compact_shadow_pixels(
         }
     }
     if area >= 500_000 {
-        eprintln!("BENCH_SHADOW_COMPACT w={width} h={height} cw={cw} ch={ch} blur={blur}");
+        eprintln!("BENCH_SHADOW_COMPACT w={width} h={height} cw={cw} ch={ch} blur={blur} geometry={surface:?} r={corner}");
     }
     // Same exact two-pass kernel and rounding as the full raster. Removing
     // only redundant samples from the interior preserves every tap sequence.
@@ -413,6 +415,9 @@ impl BoxShadow {
         let mask = if let Some(compact) = compact {
             compact
         } else {
+            if u64::from(w) * u64::from(h) >= 500_000 {
+                eprintln!("BENCH_SHADOW_FALLBACK w={w} h={h} geometry={expanded_surface:?} r={r} blur={blur_radius}");
+            }
             full_shadow_pixels(raster, &expanded_surface, r, blur_radius, shadow_color)
         };
 
@@ -801,6 +806,9 @@ mod shadow_composite_tests {
                 6.0,
                 2,
             ),
+            (350, 60, 1273, 1696, Rect::new(192.25, 115.125, 1460.75, 1410.25), 12.0, 1),
+            (8, 24, 540, 461, Rect::new(-40.75, 95.625, 490.875, 395.25), 12.625, 7),
+            (21840, 24023, 589, 493, Rect::new(21900.001, 24001.125, 503.375, 482.875), 11.5, 10),
         ];
         for (x, y, w, h, surface, corner, blur) in cases {
             for color in colors {
