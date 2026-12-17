@@ -1,0 +1,43 @@
+name: Unchanged snapshot benchmark
+on:
+  push:
+    branches: [diagnostics/overnight-snapshot-benchmark]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Install host display headers and link libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libwayland-dev pkg-config
+      - name: Measure exact baseline and candidate on the same host
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=b0b189babe45bb8e5374001fb77b8d325c6c58b4
+          candidate=bf3ec56dde0fa7fa90919eb608f0f897904b8104
+          measure() {
+            local label=$1 sha=$2
+            local work="$RUNNER_TEMP/work-$label"
+            git worktree add --detach "$work" "$sha"
+            mkdir -p "$work/crates/liquide-session/examples"
+            cp crates/liquide-session/examples/measure_snapshot_copy.rs "$work/crates/liquide-session/examples/"
+            (
+              cd "$work"
+              CARGO_TARGET_DIR="$RUNNER_TEMP/snapshot-target" \
+                cargo +1.100.1 run --locked -p liquide-session --example measure_snapshot_copy -- "$label"
+            )
+          }
+          measure baseline "$baseline"
+          measure candidate "$candidate"
