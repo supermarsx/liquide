@@ -1,0 +1,59 @@
+name: Diagnostic recycled framebuffer capacity
+on:
+  push:
+    branches: [diagnostics/overnight-frame-pool-benchmark]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
+      - name: Replay identical resize sequence against both revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/frame-baseline" b0b189babe45bb8e5374001fb77b8d325c6c58b4
+          git worktree add --detach "$RUNNER_TEMP/frame-bounded" 63b5e3ace2574bdd0b254eced4a8989231d64041
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/frame-cargo-target"
+          for label in baseline bounded; do
+            (
+              cd "$RUNNER_TEMP/frame-$label"
+              export FRAME_POOL_LABEL="$label"
+              cat >> crates/liquide-compositor/src/framebuffer.rs <<'RUST'
+
+          #[cfg(test)]
+          mod diagnostic_resize_capacity {
+              use super::*;
+
+              #[test]
+              fn frame_pool_resize_sample() {
+                  let mut pool = FrameMemoryPool::new();
+                  for width in 640..736 {
+                      let fb = pool.acquire(width, 480, PixelFormat::Bgra8);
+                      pool.release(fb);
+                  }
+                  let retained_bytes = pool.buffers.values().flatten().map(Vec::capacity).sum::<usize>();
+                  let sizes = pool.buffers.len();
+                  let reuse_before = pool.reuses();
+                  let _frame = pool.acquire(640, 480, PixelFormat::Bgra8);
+                  let reuse_first_size = pool.reuses() - reuse_before;
+                  println!(
+                      "frame_pool_capacity label={} retained_bytes={retained_bytes} distinct_sizes={sizes} reuse_first_size={reuse_first_size}",
+                      std::env::var("FRAME_POOL_LABEL").unwrap()
+                  );
+                  assert_eq!(reuse_first_size, 1);
+              }
+          }
+          RUST
+              cargo +1.100.1 test --locked -p liquide-compositor --lib frame_pool_resize_sample -- --nocapture
+            )
+          done
