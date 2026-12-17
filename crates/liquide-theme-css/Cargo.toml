@@ -11,7 +11,7 @@ license = "MIT OR Apache-2.0"
 liquide-common = { path = "../liquide-common" }
 
 # CSS parsing
-lightningcss = { version = "1.0.0-alpha.70", features = ["serde"] }
+lightningcss = { version = "1.0.0-alpha.70", default-features = false, features = ["serde"] }
 cssparser = "0.33"
 
 # Color handling
