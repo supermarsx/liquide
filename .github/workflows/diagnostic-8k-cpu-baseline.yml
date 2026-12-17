@@ -1,7 +1,7 @@
-name: LiquiDE 8K cardinal CSS gradient comparison
+name: LiquiDE 8K bilinear sampling comparison
 on:
   push:
-    branches: [diagnostics/liquide-8k-cardinal-gradient]
+    branches: [diagnostics/liquide-8k-bilinear-axes]
 permissions:
   contents: read
 jobs:
@@ -22,20 +22,20 @@ jobs:
       - name: Verify native gradient rows against scalar and existing gradient tests
         run: cargo +1.100.1 test --locked --release -p liquide-renderer-cpu gradient
       - name: Verify the exact CSS direction contract
-        run: cargo +1.100.1 test --locked --release -p liquide-style-engine css_gradient_direction_tests
+        run: cargo +1.100.1 test --locked --release -p liquide-renderer-cpu renderer::images
       - name: Alternate native and scalar on the same 8K runner
         shell: pwsh
         run: |
           $env:LIQUIDE_BENCH_NODE_PROFILE = '1'
           $env:LIQUIDE_ASSETS_DIR = (Resolve-Path assets).Path
-          $env:LIQUIDE_THEME = "macos-dark"
+          $env:LIQUIDE_THEME = "liquid-glass"
           $env:LIQUIDE_BENCH_WIDTH = "7680"
           $env:LIQUIDE_BENCH_HEIGHT = "4320"
           New-Item -ItemType Directory -Force -Path bench | Out-Null
           $failed = 0
           foreach ($trial in @("axes-1","reference-1","reference-2","axes-2")) {
-            if ($trial -like "reference-*") { $env:LIQUIDE_BENCH_CARDINAL_REFERENCE = '1' }
-            else { Remove-Item Env:LIQUIDE_BENCH_CARDINAL_REFERENCE -ErrorAction SilentlyContinue }
+            if ($trial -like "reference-*") { $env:LIQUIDE_BENCH_IMAGE_REFERENCE = '1' }
+            else { Remove-Item Env:LIQUIDE_BENCH_IMAGE_REFERENCE -ErrorAction SilentlyContinue }
             Write-Output "BENCH_VARIANT $trial"
             $log = "bench/$trial.txt"
             cargo +1.100.1 test --locked --release -p liquide-session --lib native_windows_latency_bench -- --ignored --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath $log
