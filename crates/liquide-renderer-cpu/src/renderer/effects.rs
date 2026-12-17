@@ -311,7 +311,11 @@ impl SoftwareRenderer {
                         let shape_key = box_shadow_shape_key(fb.width, fb.height, &params);
                         let (dst_x0, dst_y0, dst_unclamped) =
                             box_shadow_mask_origin(fb.width, fb.height, &params);
-                        if dst_unclamped
+                        // Integer-aligned input geometry is the domain in which
+                        // translating the pixel grid preserves the sampled SDF.
+                        // A rounded u32 origin alone does not establish this.
+                        let can_translate = dst_unclamped && shadow_geometry_pixel_aligned(&params);
+                        if can_translate
                             && self.box_shadow_cache_translate(
                                 key,
                                 shape_key,
@@ -333,7 +337,7 @@ impl SoftwareRenderer {
                             #[cfg(test)]
                             BOX_SHADOW_GENERATE_COUNT.with(|c| c.set(c.get() + 1));
                             BoxShadow::composite_shadow_mask(fb, &mask);
-                            self.box_shadow_cache_insert(key, shape_key, dst_unclamped, mask);
+                            self.box_shadow_cache_insert(key, shape_key, can_translate, mask);
                         }
                     }
                 }
@@ -834,6 +838,17 @@ fn box_shadow_mask_key(fb_width: u32, fb_height: u32, params: &ShadowParams) -> 
     params.shadow_color.a.hash(&mut h);
     h.finish()
 }
+
+fn shadow_geometry_pixel_aligned(params: &ShadowParams) -> bool {
+    let rect = params.surface_rect;
+    [
+        rect.x, rect.y, rect.width, rect.height, params.corner_radius,
+        params.spread, params.offset_x, params.offset_y,
+    ]
+    .iter()
+    .all(|v| v.abs() <= 32768.0 && v.fract() == 0.0)
+}
+
 
 /// Derive a POSITION-INDEPENDENT signature of a chrome box-shadow mask's SHAPE:
 /// every input [`box_shadow_mask_key`] hashes EXCEPT `surface_rect.x`/`.y`. Two

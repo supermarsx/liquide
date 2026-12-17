@@ -13,4 +13,4 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.100.1 --profile minimal --no-self-update
-      - run: cargo +1.100.1 test --locked -p liquide-renderer-cpu shadow_fractional_move_should_match_fresh
+      - run: cargo +1.100.1 test --locked -p liquide-renderer-cpu renderer::effects
