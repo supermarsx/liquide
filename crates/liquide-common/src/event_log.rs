@@ -47,14 +47,14 @@ impl EventLevel {
     /// Parse a level from its stable lowercase label (inverse of
     /// [`EventLevel::as_str`]). Returns `None` for an unknown label.
     #[must_use]
-    pub fn from_str(label: &str) -> Option<Self> {
-        match label {
-            "trace" => Some(Self::Trace),
-            "debug" => Some(Self::Debug),
-            "info" => Some(Self::Info),
-            "warn" => Some(Self::Warn),
-            "error" => Some(Self::Error),
-            "critical" => Some(Self::Critical),
+    pub const fn from_str(label: &str) -> Option<Self> {
+        match label.as_bytes() {
+            b"trace" => Some(Self::Trace),
+            b"debug" => Some(Self::Debug),
+            b"info" => Some(Self::Info),
+            b"warn" => Some(Self::Warn),
+            b"error" => Some(Self::Error),
+            b"critical" => Some(Self::Critical),
             _ => None,
         }
     }
@@ -109,19 +109,19 @@ impl EventCategory {
     /// Parse a category from its stable lowercase label (inverse of
     /// [`EventCategory::as_str`]). Returns `None` for an unknown label.
     #[must_use]
-    pub fn from_str(label: &str) -> Option<Self> {
-        match label {
-            "system" => Some(Self::System),
-            "security" => Some(Self::Security),
-            "session" => Some(Self::Session),
-            "authorization" => Some(Self::Authorization),
-            "input" => Some(Self::Input),
-            "rendering" => Some(Self::Rendering),
-            "transport" => Some(Self::Transport),
-            "storage" => Some(Self::Storage),
-            "configuration" => Some(Self::Configuration),
-            "accessibility" => Some(Self::Accessibility),
-            "custom" => Some(Self::Custom),
+    pub const fn from_str(label: &str) -> Option<Self> {
+        match label.as_bytes() {
+            b"system" => Some(Self::System),
+            b"security" => Some(Self::Security),
+            b"session" => Some(Self::Session),
+            b"authorization" => Some(Self::Authorization),
+            b"input" => Some(Self::Input),
+            b"rendering" => Some(Self::Rendering),
+            b"transport" => Some(Self::Transport),
+            b"storage" => Some(Self::Storage),
+            b"configuration" => Some(Self::Configuration),
+            b"accessibility" => Some(Self::Accessibility),
+            b"custom" => Some(Self::Custom),
             _ => None,
         }
     }
@@ -330,45 +330,54 @@ impl EventFilter {
     /// Return true when `record` satisfies this filter.
     #[must_use]
     pub fn matches(&self, record: &EventRecord) -> bool {
-        if let Some(from_us) = self.from_us {
-            if record.timestamp_us < from_us {
-                return false;
-            }
+        if self
+            .from_us
+            .is_some_and(|from_us| record.timestamp_us < from_us)
+        {
+            return false;
         }
-        if let Some(to_us) = self.to_us {
-            if record.timestamp_us > to_us {
-                return false;
-            }
+        if self.to_us.is_some_and(|to_us| record.timestamp_us > to_us) {
+            return false;
         }
-        if let Some(min_level) = self.min_level {
-            if record.level < min_level {
-                return false;
-            }
+        if self
+            .min_level
+            .is_some_and(|min_level| record.level < min_level)
+        {
+            return false;
         }
-        if let Some(category) = self.category {
-            if record.category != category {
-                return false;
-            }
+        if self
+            .category
+            .is_some_and(|category| record.category != category)
+        {
+            return false;
         }
-        if let Some(component) = self.component.as_deref() {
-            if record.component != component {
-                return false;
-            }
+        if self
+            .component
+            .as_deref()
+            .is_some_and(|component| record.component != component)
+        {
+            return false;
         }
-        if let Some(session_id) = self.session_id.as_deref() {
-            if record.session_id.as_deref() != Some(session_id) {
-                return false;
-            }
+        if self
+            .session_id
+            .as_deref()
+            .is_some_and(|session_id| record.session_id.as_deref() != Some(session_id))
+        {
+            return false;
         }
-        if let Some(resource_id) = self.resource_id.as_deref() {
-            if record.resource_id.as_deref() != Some(resource_id) {
-                return false;
-            }
+        if self
+            .resource_id
+            .as_deref()
+            .is_some_and(|resource_id| record.resource_id.as_deref() != Some(resource_id))
+        {
+            return false;
         }
-        if let Some(correlation_id) = self.correlation_id.as_deref() {
-            if record.correlation_id.as_deref() != Some(correlation_id) {
-                return false;
-            }
+        if self
+            .correlation_id
+            .as_deref()
+            .is_some_and(|correlation_id| record.correlation_id.as_deref() != Some(correlation_id))
+        {
+            return false;
         }
         true
     }

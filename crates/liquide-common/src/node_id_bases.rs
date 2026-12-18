@@ -66,6 +66,17 @@ pub const DIALOG_BASE: u64 = 9_000;
 /// Starting ID for application-owned scene nodes.
 pub const APPLICATION_BASE: u64 = 10_000;
 
+// Catch invalid child ID ranges in every build, not only in unit tests.
+const _: () = {
+    assert!(DOCK_ITEM_BASE >= DOCK_BASE && DOCK_ITEM_BASE < DOCK_BASE + 1_000);
+    assert!(TRAY_ITEM_BASE >= TRAY_BASE && TRAY_ITEM_BASE < TRAY_BASE + 1_000);
+    assert!(
+        CONTEXT_MENU_ITEM_BASE >= CONTEXT_MENU_BASE
+            && CONTEXT_MENU_ITEM_BASE < CONTEXT_MENU_BASE + 1_000
+    );
+    assert!(OVERVIEW_SLOT_BASE >= OVERVIEW_BASE && OVERVIEW_SLOT_BASE < OVERVIEW_BASE + 1_000);
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -87,16 +98,5 @@ mod tests {
         for w in bases.windows(2) {
             assert!(w[0] + 1_000 <= w[1], "ranges overlap: {} → {}", w[0], w[1]);
         }
-    }
-
-    #[test]
-    fn item_bases_lie_within_component_range() {
-        assert!(DOCK_ITEM_BASE >= DOCK_BASE && DOCK_ITEM_BASE < DOCK_BASE + 1_000);
-        assert!(TRAY_ITEM_BASE >= TRAY_BASE && TRAY_ITEM_BASE < TRAY_BASE + 1_000);
-        assert!(
-            CONTEXT_MENU_ITEM_BASE >= CONTEXT_MENU_BASE
-                && CONTEXT_MENU_ITEM_BASE < CONTEXT_MENU_BASE + 1_000
-        );
-        assert!(OVERVIEW_SLOT_BASE >= OVERVIEW_BASE && OVERVIEW_SLOT_BASE < OVERVIEW_BASE + 1_000);
     }
 }

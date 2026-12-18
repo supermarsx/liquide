@@ -54,9 +54,10 @@ impl std::fmt::Display for ResizeDirection {
 /// Standard cursor shapes for the Liquide desktop.
 ///
 /// Includes 27 predefined cursor types covering all common use cases.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum CursorShape {
     /// Default arrow pointer (normal selection).
+    #[default]
     Arrow,
 
     /// Four-way move cursor (window dragging).
@@ -130,12 +131,6 @@ pub enum CursorShape {
 
     /// Hidden / invisible cursor.
     Hidden,
-}
-
-impl Default for CursorShape {
-    fn default() -> Self {
-        Self::Arrow
-    }
 }
 
 impl CursorShape {
