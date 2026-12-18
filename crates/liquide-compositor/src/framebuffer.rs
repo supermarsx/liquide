@@ -789,17 +789,15 @@ impl FrameMemoryPool {
     pub fn acquire(&mut self, width: u32, height: u32, format: PixelFormat) -> FrameBuffer {
         let key = (width, height, format);
         let stride = width * format.bytes_per_pixel();
-        if let Some(bucket) = self.buffers.get_mut(&key) {
-            if let Some(mem) = bucket.pop() {
-                self.reuses += 1;
-                return FrameBuffer {
-                    memory: FrameMemory::Cpu(mem),
-                    width,
-                    height,
-                    stride,
-                    format,
-                };
-            }
+        if let Some(mem) = self.buffers.get_mut(&key).and_then(Vec::pop) {
+            self.reuses += 1;
+            return FrameBuffer {
+                memory: FrameMemory::Cpu(mem),
+                width,
+                height,
+                stride,
+                format,
+            };
         }
         self.allocations += 1;
         FrameBuffer::with_stride(width, height, stride, format)

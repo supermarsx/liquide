@@ -263,8 +263,7 @@ pub struct PropertyTree<T> {
 impl<T: Default> PropertyTree<T> {
     /// Create a new tree with just the root node.
     pub fn new() -> Self {
-        let mut nodes = Vec::new();
-        nodes.push(T::default()); // root node at index 0
+        let nodes = vec![T::default()]; // root node at index 0
         Self { nodes }
     }
 

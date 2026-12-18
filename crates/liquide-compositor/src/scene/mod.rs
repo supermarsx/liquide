@@ -23,6 +23,12 @@ use crate::geometry::{Affine2D, Rect};
 use crate::pixel::{Color, PixelFormat};
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Copy, Default)]
+struct SceneClip {
+    bounds: Option<Rect>,
+    radius: (f32, f32, f32, f32),
+}
+
 /// Unique identifier for a scene graph node.
 pub type NodeId = u64;
 
@@ -588,8 +594,8 @@ impl SceneNode {
         } else if n <= 16 {
             // Small child count — use stack array
             let mut indices = [0u16; 16];
-            for i in 0..n {
-                indices[i] = i as u16;
+            for (i, index) in indices[..n].iter_mut().enumerate() {
+                *index = i as u16;
             }
             indices[..n].sort_by(|&a, &b| {
                 self.children[a as usize]
@@ -792,8 +798,8 @@ impl SceneNode {
             }
         } else if n <= 16 {
             let mut indices = [0u16; 16];
-            for i in 0..n {
-                indices[i] = i as u16;
+            for (i, index) in indices[..n].iter_mut().enumerate() {
+                *index = i as u16;
             }
             indices[..n].sort_by(|&a, &b| {
                 self.children[a as usize]
@@ -843,8 +849,7 @@ impl SceneNode {
         self.flatten_walk(
             &Affine2D::identity(),
             1.0,
-            None,
-            (0.0, 0.0, 0.0, 0.0),
+            SceneClip::default(),
             output,
             0,
             &mut sorted_indices_scratch,
@@ -857,8 +862,7 @@ impl SceneNode {
         &self,
         parent_transform: &Affine2D,
         parent_opacity: f32,
-        parent_clip: Option<Rect>,
-        parent_clip_radius: (f32, f32, f32, f32),
+        parent_clip: SceneClip,
         output: &mut Vec<FlatNode>,
         depth: u32,
         sorted_indices_scratch: &mut Vec<usize>,
@@ -907,7 +911,7 @@ impl SceneNode {
         // (and its descendants) silently invisible — a visual "hole" in
         // non-overlapping clip hierarchies. Detect the empty intersection and
         // prune the subtree instead (CRITICAL-002).
-        let effective_clip = match (parent_clip, node_abs_clip) {
+        let effective_clip = match (parent_clip.bounds, node_abs_clip) {
             (Some(pc), Some(nc)) => match pc.intersection(&nc) {
                 Some(clip) => Some(clip),
                 // Empty intersection: nothing here (or below) is visible.
@@ -920,10 +924,8 @@ impl SceneNode {
         // A clip that is itself zero-area (e.g. a node clipping to an empty
         // rect, or a parent clip already collapsed to nothing) is equally
         // unpaintable; prune it too rather than emit an invisible node.
-        if let Some(clip) = effective_clip {
-            if clip.width <= 0.0 || clip.height <= 0.0 {
-                return;
-            }
+        if effective_clip.is_some_and(|clip| clip.width <= 0.0 || clip.height <= 0.0) {
+            return;
         }
 
         // Accumulate clip radius: if the child has its own clip with a
@@ -931,8 +933,8 @@ impl SceneNode {
         // when the parent's clip is still in effect.
         let effective_clip_radius = if self.properties.clip.is_some() {
             self.properties.clip_radius
-        } else if parent_clip.is_some() {
-            parent_clip_radius
+        } else if parent_clip.bounds.is_some() {
+            parent_clip.radius
         } else {
             (0.0, 0.0, 0.0, 0.0)
         };
@@ -971,8 +973,10 @@ impl SceneNode {
                 child.flatten_walk(
                     &abs_transform,
                     effective_opacity,
-                    effective_clip,
-                    effective_clip_radius,
+                    SceneClip {
+                        bounds: effective_clip,
+                        radius: effective_clip_radius,
+                    },
                     output,
                     depth + 1,
                     sorted_indices_scratch,
@@ -980,8 +984,8 @@ impl SceneNode {
             }
         } else if n <= 16 {
             let mut indices = [0u16; 16];
-            for i in 0..n {
-                indices[i] = i as u16;
+            for (i, index) in indices[..n].iter_mut().enumerate() {
+                *index = i as u16;
             }
             indices[..n].sort_by(|&a, &b| {
                 self.children[a as usize]
@@ -998,8 +1002,10 @@ impl SceneNode {
                 self.children[i as usize].flatten_walk(
                     &abs_transform,
                     effective_opacity,
-                    effective_clip,
-                    effective_clip_radius,
+                    SceneClip {
+                        bounds: effective_clip,
+                        radius: effective_clip_radius,
+                    },
                     output,
                     depth + 1,
                     sorted_indices_scratch,
@@ -1020,8 +1026,10 @@ impl SceneNode {
                 self.children[i].flatten_walk(
                     &abs_transform,
                     effective_opacity,
-                    effective_clip,
-                    effective_clip_radius,
+                    SceneClip {
+                        bounds: effective_clip,
+                        radius: effective_clip_radius,
+                    },
                     output,
                     depth + 1,
                     sorted_indices_scratch,

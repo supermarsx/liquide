@@ -88,17 +88,22 @@ pub enum BackgroundImage {
 }
 
 /// CSS background-size.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub enum BackgroundSize {
+    #[default]
     Auto,
     Cover,
     Contain,
-    Explicit { width: f32, height: f32 },
+    Explicit {
+        width: f32,
+        height: f32,
+    },
 }
 
 /// CSS background-repeat.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum BackgroundRepeat {
+    #[default]
     Repeat,
     RepeatX,
     RepeatY,
@@ -127,7 +132,7 @@ pub enum BorderImageRepeat {
 }
 
 /// Per-side border specification for CSS box model borders.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct BorderSides {
     pub top: BorderSide,
     pub right: BorderSide,
@@ -168,29 +173,6 @@ impl Default for BorderSide {
     }
 }
 
-impl Default for BorderSides {
-    fn default() -> Self {
-        Self {
-            top: BorderSide::default(),
-            right: BorderSide::default(),
-            bottom: BorderSide::default(),
-            left: BorderSide::default(),
-        }
-    }
-}
-
-impl Default for BackgroundRepeat {
-    fn default() -> Self {
-        Self::Repeat
-    }
-}
-
-impl Default for BackgroundSize {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 /// Outline specification (CSS outline).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutlineSpec {
@@ -215,19 +197,14 @@ pub enum OutlineStyle {
 }
 
 /// CSS overflow behavior.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum Overflow {
+    #[default]
     Visible,
     Hidden,
     Scroll,
     Auto,
     Clip,
-}
-
-impl Default for Overflow {
-    fn default() -> Self {
-        Self::Visible
-    }
 }
 
 /// CSS mask specification.
