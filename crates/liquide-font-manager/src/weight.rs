@@ -1,7 +1,7 @@
 //! Font weight representation (CSS `font-weight` numeric values).
 
 /// Numeric font weight following the CSS `font-weight` scale (100--900).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FontWeight {
     /// Thin — 100.
     Thin,
@@ -10,6 +10,7 @@ pub enum FontWeight {
     /// Light — 300.
     Light,
     /// Regular (Normal) — 400.
+    #[default]
     Regular,
     /// Medium — 500.
     Medium,
@@ -124,12 +125,6 @@ impl FontWeight {
         let a = self.value();
         let b = other.value();
         a.abs_diff(b)
-    }
-}
-
-impl Default for FontWeight {
-    fn default() -> Self {
-        Self::Regular
     }
 }
 

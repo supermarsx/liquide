@@ -3,7 +3,7 @@
 /// How condensed or expanded a font face is.
 ///
 /// Values correspond to the CSS `font-stretch` percentage scale.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FontStretch {
     /// 50%.
     UltraCondensed,
@@ -14,6 +14,7 @@ pub enum FontStretch {
     /// 87.5%.
     SemiCondensed,
     /// 100% — the normal width.
+    #[default]
     Normal,
     /// 112.5%.
     SemiExpanded,
@@ -110,12 +111,6 @@ impl FontStretch {
             Self::ExtraExpanded => "ExtraExpanded",
             Self::UltraExpanded => "UltraExpanded",
         }
-    }
-}
-
-impl Default for FontStretch {
-    fn default() -> Self {
-        Self::Normal
     }
 }
 

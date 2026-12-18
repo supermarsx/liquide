@@ -45,10 +45,10 @@ impl FontManager {
         for dir in platform::system_font_dirs() {
             let paths = platform::scan_font_dir(&dir);
             for path in paths {
-                if let Some(path_str) = path.to_str() {
-                    if let Some(info) = FontInfo::from_path(path_str, true) {
-                        self.add_font(info);
-                    }
+                if let Some(path_str) = path.to_str()
+                    && let Some(info) = FontInfo::from_path(path_str, true)
+                {
+                    self.add_font(info);
                 }
             }
         }
@@ -57,10 +57,10 @@ impl FontManager {
         if let Some(user_dir) = platform::user_font_dir() {
             let paths = platform::scan_font_dir(&user_dir);
             for path in paths {
-                if let Some(path_str) = path.to_str() {
-                    if let Some(info) = FontInfo::from_path(path_str, false) {
-                        self.add_font(info);
-                    }
+                if let Some(path_str) = path.to_str()
+                    && let Some(info) = FontInfo::from_path(path_str, false)
+                {
+                    self.add_font(info);
                 }
             }
         }
@@ -91,14 +91,13 @@ impl FontManager {
     /// Sorted list of unique family names.
     #[must_use]
     pub fn families(&self) -> Vec<String> {
-        let mut names: Vec<String> = self
-            .family_index
-            .values()
-            .filter_map(|indices| indices.first().map(|&i| self.fonts[i].family.clone()))
-            .collect();
-        names.sort_unstable_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()));
-        names.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
-        names
+        // The index already stores a unique folded name for each family.
+        let mut families: Vec<_> = self.family_index.iter().collect();
+        families.sort_unstable_by_key(|(name, _)| *name);
+        families
+            .into_iter()
+            .filter_map(|(_, indices)| indices.first().map(|&i| self.fonts[i].family.clone()))
+            .collect()
     }
 
     /// All fonts belonging to the given family (case-insensitive).
@@ -267,5 +266,22 @@ impl FontManager {
 impl Default for FontManager {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn families_sort_by_folded_name_without_losing_display_spelling() {
+        let mut manager = FontManager::new();
+        for name in ["zulu", "ALPHA", "alpha", "éclair", "Beta"] {
+            let mut font = FontInfo::from_path("Fixture.ttf", false).unwrap();
+            font.family = name.to_string();
+            manager.add(font);
+        }
+        assert_eq!(manager.families(), ["ALPHA", "Beta", "zulu", "éclair"]);
+        assert_eq!(manager.fonts_in_family("AlPhA").len(), 2);
     }
 }
