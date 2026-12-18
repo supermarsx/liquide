@@ -96,21 +96,12 @@ impl Event {
 // ─── Listener registration ────────────────────────────────────────
 
 /// Options for an event listener.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct ListenerOptions {
     /// If true, the listener fires during the capture phase.
     pub capture: bool,
     /// If true, the listener is removed after it fires once.
     pub once: bool,
-}
-
-impl Default for ListenerOptions {
-    fn default() -> Self {
-        Self {
-            capture: false,
-            once: false,
-        }
-    }
 }
 
 /// A registered event listener with its options.
@@ -229,12 +220,12 @@ pub fn dispatch_event(doc: &Document, targets: &mut EventTargetMap, event: &mut 
 
     // ── Capturing phase: root → target (exclusive) ──
     event.phase = EventPhase::Capturing;
-    for i in 0..target_index {
+    for &ancestor in &path[..target_index] {
         if event.is_propagation_stopped() {
             break;
         }
-        event.current_target = path[i];
-        fire_listeners(targets, path[i], event, true);
+        event.current_target = ancestor;
+        fire_listeners(targets, ancestor, event, true);
     }
 
     // ── Target phase ──
@@ -278,7 +269,7 @@ fn fire_listeners(targets: &mut EventTargetMap, node_id: NodeId, event: &mut Eve
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             (listener.callback)(event);
         }));
-        if let Err(_) = result {
+        if result.is_err() {
             eprintln!(
                 "event listener panicked during '{}' on node {:?}",
                 event.event_type, node_id,

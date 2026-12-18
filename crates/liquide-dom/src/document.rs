@@ -501,11 +501,11 @@ impl Document {
     /// Remove an inline style property.
     pub fn remove_inline_style(&mut self, node_id: NodeId, property: &str) {
         let mut removed = false;
-        if let Some(node) = self.nodes.get_mut(&node_id) {
-            if node.inline_styles.remove(property).is_some() {
-                removed = true;
-                node.dirty.mark_style_dirty_for_property(property);
-            }
+        if let Some(node) = self.nodes.get_mut(&node_id)
+            && node.inline_styles.remove(property).is_some()
+        {
+            removed = true;
+            node.dirty.mark_style_dirty_for_property(property);
         }
         if removed {
             self.dirty.mark_style_for_property(node_id, property);
@@ -514,11 +514,11 @@ impl Document {
 
     /// Clear all inline styles from a node.
     pub fn clear_inline_styles(&mut self, node_id: NodeId) {
-        if let Some(node) = self.nodes.get_mut(&node_id) {
-            if !node.inline_styles.is_empty() {
-                node.inline_styles.clear();
-                node.dirty.mark_style_dirty();
-            }
+        if let Some(node) = self.nodes.get_mut(&node_id)
+            && !node.inline_styles.is_empty()
+        {
+            node.inline_styles.clear();
+            node.dirty.mark_style_dirty();
         }
         self.dirty.mark_style(node_id);
     }
@@ -603,7 +603,7 @@ impl Document {
         let has_class = self
             .nodes
             .get(&node_id)
-            .map_or(false, |n| n.classes.contains(class));
+            .is_some_and(|n| n.classes.contains(class));
         if has_class {
             self.remove_class(node_id, class);
             false
