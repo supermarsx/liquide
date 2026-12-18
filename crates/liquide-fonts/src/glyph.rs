@@ -22,7 +22,7 @@ pub struct GlyphInfo {
 }
 
 /// Summary of a font's glyph coverage.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GlyphCoverage {
     /// Total number of glyphs in the font.
     pub total_glyphs: u32,
@@ -42,22 +42,6 @@ pub struct GlyphCoverage {
     pub has_arabic: bool,
     /// Whether Devanagari is covered.
     pub has_devanagari: bool,
-}
-
-impl Default for GlyphCoverage {
-    fn default() -> Self {
-        Self {
-            total_glyphs: 0,
-            blocks: Vec::new(),
-            scripts: Vec::new(),
-            has_basic_latin: false,
-            has_latin_extended: false,
-            has_cyrillic: false,
-            has_cjk: false,
-            has_arabic: false,
-            has_devanagari: false,
-        }
-    }
 }
 
 /// OpenType feature information.

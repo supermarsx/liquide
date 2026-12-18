@@ -278,16 +278,17 @@ fn collect_font_files(
         };
         if file_type.is_dir() {
             collect_font_files(&path, seen, unreadable);
-        } else if file_type.is_file() && is_font_file(&path) {
-            if let Ok(meta) = entry.metadata() {
-                seen.insert(
-                    path,
-                    FileSnapshot {
-                        len: meta.len(),
-                        modified: meta.modified().ok(),
-                    },
-                );
-            }
+        } else if file_type.is_file()
+            && is_font_file(&path)
+            && let Ok(meta) = entry.metadata()
+        {
+            seen.insert(
+                path,
+                FileSnapshot {
+                    len: meta.len(),
+                    modified: meta.modified().ok(),
+                },
+            );
         }
     }
 }
