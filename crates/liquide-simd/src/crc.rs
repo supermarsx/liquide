@@ -257,10 +257,10 @@ pub fn crc32c_tile(
     tile_x: u32,
     tile_y: u32,
     tile_size: u32,
-    fb_width: u32,
-    fb_height: u32,
+    extent: (u32, u32),
     bpp: u32,
 ) -> u32 {
+    let (fb_width, fb_height) = extent;
     let px_x = tile_x * tile_size;
     let px_y = tile_y * tile_size;
 
@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn tile_crc_out_of_bounds() {
         let pixels = vec![0u8; 64 * 64 * 4];
-        let result = crc32c_tile(&pixels, 64 * 4, 100, 100, 16, 64, 64, 4);
+        let result = crc32c_tile(&pixels, 64 * 4, 100, 100, 16, (64, 64), 4);
         assert_eq!(result, 0);
     }
 
@@ -447,7 +447,7 @@ mod tests {
     fn tile_crc_matches_flat() {
         // 4x4 image, single tile = entire image
         let pixels: Vec<u8> = (0..64).map(|i| i as u8).collect();
-        let tile = crc32c_tile(&pixels, 16, 0, 0, 4, 4, 4, 4);
+        let tile = crc32c_tile(&pixels, 16, 0, 0, 4, (4, 4), 4);
         let flat = crc32c(&pixels);
         assert_eq!(tile, flat);
     }
@@ -457,7 +457,7 @@ mod tests {
         // 8x8 image, tile at (1,1) of size 4 should hash a sub-region
         let stride = 8 * 4u32;
         let pixels: Vec<u8> = (0..(8 * 8 * 4)).map(|i| (i % 256) as u8).collect();
-        let result = crc32c_tile(&pixels, stride, 1, 1, 4, 8, 8, 4);
+        let result = crc32c_tile(&pixels, stride, 1, 1, 4, (8, 8), 4);
         assert_ne!(result, 0);
 
         // Manually extract the same region and hash it

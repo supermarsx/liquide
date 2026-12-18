@@ -446,8 +446,8 @@ mod tests {
             features::AVX512_PIXEL,
             features::AVX512F | features::AVX512BW | features::AVX512VL
         );
-        assert!(features::HASWELL & features::AVX2 != 0);
-        assert!(features::HASWELL & features::FMA != 0);
-        assert!(features::HASWELL & features::POPCNT != 0);
+        const { assert!(features::HASWELL & features::AVX2 != 0) };
+        const { assert!(features::HASWELL & features::FMA != 0) };
+        const { assert!(features::HASWELL & features::POPCNT != 0) };
     }
 }

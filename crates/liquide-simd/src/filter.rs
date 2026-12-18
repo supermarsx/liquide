@@ -12,7 +12,7 @@ pub fn brightness(buf: &mut [u8], factor: f32) {
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return brightness_sse2(buf, factor) }
+        unsafe { brightness_sse2(buf, factor) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     brightness_scalar(buf, factor);
@@ -36,7 +36,7 @@ pub fn contrast(buf: &mut [u8], factor: f32) {
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return contrast_sse2(buf, factor) }
+        unsafe { contrast_sse2(buf, factor) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     contrast_scalar(buf, factor);
@@ -60,7 +60,7 @@ pub fn grayscale(buf: &mut [u8]) {
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return grayscale_sse2(buf) }
+        unsafe { grayscale_sse2(buf) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     grayscale_scalar(buf);
@@ -126,7 +126,7 @@ pub fn color_matrix(buf: &mut [u8], m: &[f32; 20]) {
 
     #[cfg(target_arch = "x86_64")]
     {
-        unsafe { return color_matrix_sse2(buf, m) }
+        unsafe { color_matrix_sse2(buf, m) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     color_matrix_scalar(buf, m);

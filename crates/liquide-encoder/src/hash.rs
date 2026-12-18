@@ -30,8 +30,7 @@ pub fn crc32c_tile(pixels: &[u8], stride: u32, region: &TileRegion) -> u32 {
         region.tile_x,
         region.tile_y,
         region.tile_size,
-        region.fb_width,
-        region.fb_height,
+        (region.fb_width, region.fb_height),
         region.bpp,
     )
 }

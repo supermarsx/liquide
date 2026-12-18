@@ -27,7 +27,7 @@ pub fn swap_rb(buf: &mut [u8]) {
 }
 
 fn swap_rb_scalar(buf: &mut [u8]) {
-    for pixel in buf.chunks_exact_mut(4) {
+    for pixel in buf.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2); // swap B and R
     }
 }
@@ -133,14 +133,14 @@ pub fn unpremultiply_alpha(buf: &mut [u8]) {
             unsafe { return unpremultiply_alpha_avx2(buf) }
         }
         // SSE2 is always available on x86-64
-        unsafe { return unpremultiply_alpha_sse2(buf) }
+        unsafe { unpremultiply_alpha_sse2(buf) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     unpremultiply_alpha_scalar(buf);
 }
 
 pub fn unpremultiply_alpha_scalar(buf: &mut [u8]) {
-    for pixel in buf.chunks_exact_mut(4) {
+    for pixel in buf.as_chunks_mut::<4>().0 {
         let a = pixel[3] as u16;
         if a == 0 || a == 255 {
             continue;
@@ -303,7 +303,7 @@ pub fn upsample_2x_bilinear(src: &[u8], width: u32, height: u32) -> (Vec<u8>, u3
         unsafe {
             upsample_2x_bilinear_sse2(src, width, height, &mut dst, dst_w);
         }
-        return (dst, dst_w, dst_h);
+        (dst, dst_w, dst_h)
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
@@ -583,7 +583,7 @@ unsafe fn upsample_2x_bilinear_avx2(
 
         // dx (even): sx_f = dx*0.5 = integer → sx0 = dx/2, fx = 0
         // dx+1:      sx_f = (dx+1)*0.5 = sx0 + 0.5 → same sx0, fx = 0.5
-        let sx0 = ((dx / 2) as usize).min(w - 1);
+        let sx0 = (dx / 2).min(w - 1);
         let sx1 = (sx0 + 1).min(w - 1);
         // fx for lane group 0 (dx) = 0.0, lane group 1 (dx+1) = 0.5
         let fx = _mm256_set_m128(_mm_set1_ps(0.5), _mm_set1_ps(0.0));
@@ -665,7 +665,7 @@ pub fn blend_constant_src_over(dst: &mut [u8], color: [u8; 4]) {
             unsafe { return blend_constant_src_over_avx2(dst, color) }
         }
         // SSE2 is always available on x86-64
-        unsafe { return blend_constant_src_over_sse2(dst, color) }
+        unsafe { blend_constant_src_over_sse2(dst, color) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     blend_constant_src_over_scalar(dst, color);
@@ -677,13 +677,13 @@ fn blend_constant_src_over_scalar(dst: &mut [u8], color: [u8; 4]) {
         return;
     }
     if sa == 255 {
-        for pixel in dst.chunks_exact_mut(4) {
+        for pixel in dst.as_chunks_mut::<4>().0 {
             pixel.copy_from_slice(&color);
         }
         return;
     }
     let inv_a = 255 - sa;
-    for pixel in dst.chunks_exact_mut(4) {
+    for pixel in dst.as_chunks_mut::<4>().0 {
         for c in 0..4 {
             let d = pixel[c] as u16;
             pixel[c] = (color[c] as u16 + (d * inv_a + 127) / 255).min(255) as u8;
@@ -1153,7 +1153,7 @@ mod tests {
     fn blend_constant_opaque_fills() {
         let mut dst = vec![100u8, 150, 200, 255, 50, 50, 50, 128];
         blend_constant_src_over(&mut dst, [10, 20, 30, 255]);
-        for pixel in dst.chunks_exact(4) {
+        for pixel in dst.as_chunks::<4>().0 {
             assert_eq!(pixel, &[10, 20, 30, 255]);
         }
     }

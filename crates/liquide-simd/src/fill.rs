@@ -16,7 +16,7 @@ pub fn fill_pattern(buf: &mut [u8], pattern: [u8; 4]) {
         if crate::detect::has_avx2() {
             unsafe { return fill_pattern_avx2(buf, pattern) }
         }
-        unsafe { return fill_pattern_sse2(buf, pattern) }
+        unsafe { fill_pattern_sse2(buf, pattern) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     fill_pattern_scalar(buf, pattern);
@@ -109,7 +109,7 @@ pub fn fill_zero(buf: &mut [u8]) {
         if crate::detect::has_avx2() {
             unsafe { return fill_zero_avx2(buf) }
         }
-        unsafe { return fill_zero_sse2(buf) }
+        unsafe { fill_zero_sse2(buf) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     buf.fill(0);
@@ -130,9 +130,7 @@ unsafe fn fill_zero_sse2(buf: &mut [u8]) {
         offset += 16;
     }
 
-    for i in offset..len {
-        buf[i] = 0;
-    }
+    buf[offset..len].fill(0);
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -212,7 +210,7 @@ pub fn premultiply_alpha(buf: &mut [u8]) {
         if crate::detect::has_avx2() {
             unsafe { return premultiply_alpha_avx2(buf) }
         }
-        unsafe { return premultiply_alpha_sse2(buf) }
+        unsafe { premultiply_alpha_sse2(buf) }
     }
     #[cfg(not(target_arch = "x86_64"))]
     premultiply_alpha_scalar(buf);
