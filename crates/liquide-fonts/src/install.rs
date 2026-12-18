@@ -197,6 +197,45 @@ fn scan_dir_recursive(dir: &Path, fonts: &mut Vec<PathBuf>) -> Result<()> {
     Ok(())
 }
 
+/// Parse a font family name, style, weight, and italic flag from a filename stem.
+fn parse_font_name(stem: &str) -> (String, String, u16, bool) {
+    // Common patterns: "FontFamily-Style", "FontFamily_Style", "FontFamilyStyle"
+    let parts: Vec<&str> = stem.split(['-', '_']).collect();
+
+    if parts.len() >= 2 {
+        let family = parts[0].to_string();
+        let style_part = parts[1..].join(" ");
+        let lower = style_part.to_lowercase();
+        let italic = lower.contains("italic") || lower.contains("oblique");
+        let weight = weight_from_style(&lower);
+        (family, style_part, weight, italic)
+    } else {
+        (stem.to_string(), "Regular".into(), 400, false)
+    }
+}
+
+fn weight_from_style(style: &str) -> u16 {
+    if style.contains("thin") || style.contains("hairline") {
+        100
+    } else if style.contains("extralight") || style.contains("ultralight") {
+        200
+    } else if style.contains("light") {
+        300
+    } else if style.contains("medium") {
+        500
+    } else if style.contains("semibold") || style.contains("demibold") {
+        600
+    } else if style.contains("extrabold") || style.contains("ultrabold") {
+        800
+    } else if style.contains("bold") {
+        700
+    } else if style.contains("black") || style.contains("heavy") {
+        900
+    } else {
+        400
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,44 +292,5 @@ mod tests {
     fn scan_nonexistent_directory() {
         let fonts = scan_directory(Path::new("/nonexistent/fonts")).unwrap();
         assert!(fonts.is_empty());
-    }
-}
-
-/// Parse a font family name, style, weight, and italic flag from a filename stem.
-fn parse_font_name(stem: &str) -> (String, String, u16, bool) {
-    // Common patterns: "FontFamily-Style", "FontFamily_Style", "FontFamilyStyle"
-    let parts: Vec<&str> = stem.split(['-', '_']).collect();
-
-    if parts.len() >= 2 {
-        let family = parts[0].to_string();
-        let style_part = parts[1..].join(" ");
-        let lower = style_part.to_lowercase();
-        let italic = lower.contains("italic") || lower.contains("oblique");
-        let weight = weight_from_style(&lower);
-        (family, style_part, weight, italic)
-    } else {
-        (stem.to_string(), "Regular".into(), 400, false)
-    }
-}
-
-fn weight_from_style(style: &str) -> u16 {
-    if style.contains("thin") || style.contains("hairline") {
-        100
-    } else if style.contains("extralight") || style.contains("ultralight") {
-        200
-    } else if style.contains("light") {
-        300
-    } else if style.contains("medium") {
-        500
-    } else if style.contains("semibold") || style.contains("demibold") {
-        600
-    } else if style.contains("extrabold") || style.contains("ultrabold") {
-        800
-    } else if style.contains("bold") {
-        700
-    } else if style.contains("black") || style.contains("heavy") {
-        900
-    } else {
-        400
     }
 }

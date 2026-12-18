@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn from_entries_basic() {
-        let entries = vec![
+        let entries = [
             entry("Manrope", 400, false),
             entry("Manrope", 700, false),
             entry("Manrope", 400, true),
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn from_entries_no_italic() {
-        let entries = vec![entry("Inter", 400, false)];
+        let entries = [entry("Inter", 400, false)];
         let refs: Vec<&FontEntry> = entries.iter().collect();
         let family = FontFamily::from_entries("Inter", &refs);
         assert!(!family.has_italic);

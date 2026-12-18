@@ -272,8 +272,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Poll.ttf"), b"poll-font").unwrap();
 
-        let mut config = FontConfig::default();
-        config.watch_dirs = vec![dir.clone()];
+        let config = FontConfig {
+            watch_dirs: vec![dir.clone()],
+            ..FontConfig::default()
+        };
         let mut manager = FontManager::from_config(config);
         manager.watcher.start();
         manager.watcher.set_poll_interval(0);
