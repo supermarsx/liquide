@@ -2,7 +2,7 @@ name: Linux native desktop build
 
 on:
   push:
-    branches: [main]
+    branches: [diagnostics/font-library-compat-current-main-ci]
     paths:
       - '.github/workflows/linux-desktop-smoke.yml'
       - 'Cargo.toml'
@@ -89,3 +89,11 @@ jobs:
 
       - name: Check targeted damage using a laid-out menu row
         run: cargo +1.100.1 test --locked -p liquide-session --lib t80_hover_over_open_menu_produces_small_targeted_damage_not_full
+
+      - name: Check font library regressions
+        run: cargo +1.100.1 test --locked -p liquide-fonts --all-features
+
+      - name: Check strict font library lint
+        run: |
+          rustup component add clippy --toolchain 1.100.1
+          cargo +1.100.1 clippy --locked -p liquide-fonts --all-targets --all-features -- -D warnings
